@@ -18,7 +18,6 @@
 .moments-list .moment-head > div { min-width: 0; }
 .moments-list .moment-time,
 .moments-list .moment-loc { color: var(--swiss-muted); }
-.moments-list .moment-actions .moment-manage { margin-inline-start: auto; }
 .site-main .moments-list .moment-actions .bs-btn {
   --bs-btn-padding-x: .625rem;
   --bs-btn-padding-y: .25rem;
