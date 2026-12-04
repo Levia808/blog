@@ -379,6 +379,7 @@
         if (isLibraryTrack(track)) {
           // Do not restore an unpublished song from an old extension queue.
           if (libraryReady) audio.pause();
+          else syncTransport(track);
           return;
         }
         tracks.unshift(track);
@@ -427,8 +428,8 @@
     });
   }
 
-  function syncTransport() {
-    var track = tracks[state.current];
+  function syncTransport(activeTrack) {
+    var track = activeTrack || tracks[state.current];
     if (!track) {
       player.classList.remove('has-tracks');
       transportCoverShell.hidden = true;
