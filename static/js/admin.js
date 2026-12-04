@@ -481,15 +481,7 @@
       'roundness: 0.4',
       'borderSize: 0.05',
       'circleSize: 0.55',
-      'circleEdge: 0.35',
-      '# Sparks 火花',
-      'sparkColor: "#9A9A9A"',
-      'sparkSize: 10',
-      'sparkRadius: 15',
-      'sparkCount: 8',
-      'sparkDuration: 400',
-      'sparkEasing: "ease-out"',
-      'sparkExtraScale: 1.0'
+      'circleEdge: 0.35'
     ].join('\n') + '\n';
 
     var btn = document.getElementById('cfgSaveBtn');

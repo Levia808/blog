@@ -96,7 +96,7 @@ git push origin main
 
 | 功能 | 位置 | 说明 |
 |------|------|------|
-| 欢迎页 | `layouts/index.html` + `theme.js` | 打字机、ShapeBlur(Three.js)、Sparks、VariableProximity 字重、**管理员头像**（Supabase profiles 动态查询 + 磁性吸附 + `mix-blend-mode: difference` 反相） |
+| 欢迎页 | `layouts/index.html` + `theme.js` | 打字机、ShapeBlur(Three.js)、VariableProximity 字重、**管理员头像**（Supabase profiles 动态查询 + 磁性吸附 + `mix-blend-mode: difference` 反相） |
 | 卡片三模式 | `data/cards.yaml` + `partials/post-card.html` | grid / horizontal / fullscreen（100vw×100vh 全屏翻页） |
 | 全屏卡封面 | post-card.html | 封面图（webp 压缩）/ **封面视频**（`cover.video` 字段，muted 循环无控件 + 细进度条 + 加载动效）/ 背景懒加载 |
 | 标题自定义 | post-card.html + single.html | `entry_title_font`（内置 9 项或**字体文件路径值**）、`entry_title_color/opacity`、5 行 clamp、`|`/`<br>` 手动换行、乱码 hover（`data-scramble` 开关） |

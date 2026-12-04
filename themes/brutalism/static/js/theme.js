@@ -1073,74 +1073,6 @@
     };
   }
 
-  /* ── Sparks 火花 (全局点击迸发, Vue Bits ClickSpark 移植, 苔绿) ── */
-  function initClickSparks() {
-    if (reducedMotion) return;
-    var canvas = document.createElement('canvas');
-    canvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:999';
-    document.body.appendChild(canvas);
-    var ctx = canvas.getContext('2d');
-
-    var cfg = window.welcomeCfg || {};
-    var sparkColor = cfg.sparkColor || '#9A9A9A';
-    var sparkSize = cfg.sparkSize || 10;
-    var sparkRadius = cfg.sparkRadius || 15;
-    var sparkCount = cfg.sparkCount || 8;
-    var duration = cfg.sparkDuration || 400;
-    var extraScale = cfg.sparkExtraScale || 1.0;
-    var easing = cfg.sparkEasing || 'ease-out';
-
-    function easeOut(t) { return t * (2 - t); }
-    function easeIn(t) { return t * t; }
-    function easeInOut(t) { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
-    function easeFn(t) {
-      if (easing === 'linear') return t;
-      if (easing === 'ease-in') return easeIn(t);
-      if (easing === 'ease-in-out') return easeInOut(t);
-      return easeOut(t);
-    }
-
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    resize();
-    window.addEventListener('resize', resize);
-
-    var sparks = [];
-    var rafId;
-    function draw(timestamp) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      sparks = sparks.filter(function (spark) {
-        var elapsed = timestamp - spark.startTime;
-        if (elapsed >= duration) return false;
-        var progress = elapsed / duration;
-        var eased = easeFn(progress);
-        var dist = eased * sparkRadius * extraScale;
-        var lineLen = sparkSize * (1 - eased);
-        var x1 = spark.x + dist * Math.cos(spark.angle);
-        var y1 = spark.y + dist * Math.sin(spark.angle);
-        var x2 = spark.x + (dist + lineLen) * Math.cos(spark.angle);
-        var y2 = spark.y + (dist + lineLen) * Math.sin(spark.angle);
-        ctx.strokeStyle = sparkColor;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        return true;
-      });
-      rafId = requestAnimationFrame(draw);
-    }
-    rafId = requestAnimationFrame(draw);
-
-    document.addEventListener('click', function (e) {
-      for (var i = 0; i < sparkCount; i++) {
-        sparks.push({ x: e.clientX, y: e.clientY, angle: (2 * Math.PI * i) / sparkCount, startTime: performance.now() });
-      }
-    });
-  }
-
   /* ── 文本乱码转化 hover (韩/日/西里尔字符池 → 原标题, 参考 noartmusic.com) ── */
   function initScrambleHover() {
     if (reducedMotion) return;
@@ -2068,7 +2000,6 @@
     initHomeHero();
     initWelcomeAvatar();
     initShapeBlur();
-    initClickSparks();
     initFullscreenCards();
     initScrambleHover();
     initCoverParallax();

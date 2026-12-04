@@ -353,7 +353,7 @@ supabase functions deploy threads-login --no-verify-jwt
 |------|------|----------|
 | `data/site.yaml` | 作者/头像URL/描述/功能开关/社交 | 站点设置 |
 | `data/cards.yaml` | 卡片样式 grid/horizontal/fullscreen（当前 **fullscreen**） | 卡片样式 |
-| `data/welcome.yaml` | 打字机/字重插值/ShapeBlur/火花参数 | 欢迎页配置 |
+| `data/welcome.yaml` | 打字机/字重插值/ShapeBlur 参数 | 欢迎页配置 |
 | `static/fonts.json` | **字体清单（单一权威）**：构建扫描 + 上传增量更新 | — |
 | `data/player.yaml` | 悬浮播放器配置（enabled/playlistId/proxyBase/level/side 等） | 播放器配置（后台） |
 | `static/fonts/*.css|woff2` | Playfair/Grotesk/Mono 自托管字体 | — |
@@ -366,7 +366,7 @@ supabase functions deploy threads-login --no-verify-jwt
 ## 6. 功能清单（当前全量）
 
 ### 前端
-- 终端欢迎页：打字机、VariableProximity 字重插值、ShapeBlur(THREE)、火花、**管理员头像**（Supabase `profiles` 动态查询，居中 280px 圆形，标题 `mix-blend-mode: difference` 重合反相，磁性吸附 ±18px）
+- 终端欢迎页：打字机、VariableProximity 字重插值、ShapeBlur(THREE)、**管理员头像**（Supabase `profiles` 动态查询，居中 280px 圆形，标题 `mix-blend-mode: difference` 重合反相，磁性吸附 ±18px）
 - 文章卡片三样式；**fullscreen 全屏杂志封面**：封面图(webp 懒加载)/**封面视频**(muted 循环自动播放、2px 细进度条、进入视口播放、首帧+spinner 占位)；hover 乱码转化(韩/日/西里尔) + 封面视差
 - 文章页：底图(webp)或视频横幅、**悬浮目录**(固定于文章容器顶部、滚动弹性回弹 ±26px、scrollspy 高亮)、**标题只展示 md 正文**(front matter 标题不显示)
 - 标题系统：**字体选择**(9 内置 + 自定义上传)、最多 5 行换行(`\|` 或 `<br>` 手动断行)、颜色/不透明度、`entry_scramble` 乱码开关
