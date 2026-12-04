@@ -67,7 +67,7 @@
 
   var bootConfig = Object.assign({}, defaults, window.__FLOAT_PLAYER_CONFIG || {});
 
-  function initPlayer(runtimeConfig) {
+  function initPlayer(runtimeConfig, background) {
     var cfg = Object.assign({}, bootConfig, runtimeConfig || {});
     window.__FLOAT_PLAYER_RUNTIME_CONFIG = cfg;
     if (cfg.enabled === false || document.querySelector('.fp-wheel-player')) return;
@@ -136,7 +136,7 @@
       '<audio id="fpAudio" slot="media" preload="none"></audio>',
       '</media-controller>'
     ].join('');
-    document.body.appendChild(root);
+    if (!background) document.body.appendChild(root);
     return root;
   }
 
@@ -151,6 +151,14 @@
   var transportTitle = player.querySelector('#fpTransportTitle');
   var transportArtist = player.querySelector('#fpTransportArtist');
   var audio = player.querySelector('#fpAudio');
+  if (background) {
+    var placeholder = audio;
+    audio = window.createBlogBackgroundAudio(background, function () {
+      return { track: tracks[state.current], next: tracks.slice(state.current + 1) };
+    }, showBackgroundTrack);
+    placeholder.replaceWith(audio);
+    document.body.appendChild(player);
+  }
 
   transportCover.addEventListener('load', function () {
     transportCoverShell.classList.remove('is-loading', 'is-error');
@@ -309,6 +317,19 @@
     });
   }
 
+  function showBackgroundTrack(track) {
+    state.playing = !audio.paused;
+    if (track) {
+      var index = tracks.findIndex(function (item) { return String(item.id || item.url) === track.id; });
+      if (index < 0) {
+        tracks.unshift(track);
+        index = 0;
+      }
+      state.current = state.selected = state.pos = state.target = index;
+    }
+    render(true);
+  }
+
   function render(keepSource) {
     songWheel.innerHTML = tracks.map(function (track, index) {
       var cover = safeImageUrl(track.cover);
@@ -433,8 +454,9 @@
     var previousId = previous && previous.id;
     var selectedTrack = previousTracks[state.selected];
     var selectedId = selectedTrack && selectedTrack.id;
-    var keepSource = options.preservePlayback && previousId && !audio.error
-      && (!audio.paused || (audio.currentTime > 0 && !audio.ended));
+    var preserveTrack = options.preservePlayback || Boolean(background);
+    var keepSource = previousId && (background ? Boolean(audio.currentSrc)
+      : preserveTrack && !audio.error && (!audio.paused || (audio.currentTime > 0 && !audio.ended)));
     var normalized = normalizeTracks(nextTracks);
     if (!normalized.length) return false;
     // The background list can omit a track that is already playing.
@@ -442,17 +464,17 @@
       normalized.unshift(previous);
     }
     tracks = normalized;
-    var nextIndex = options.preservePlayback && previousId
+    var nextIndex = preserveTrack && previousId
       ? tracks.findIndex(function (track) { return track.id === previousId; })
       : -1;
-    var nextSelected = options.preservePlayback && selectedId
+    var nextSelected = preserveTrack && selectedId
       ? tracks.findIndex(function (track) { return track.id === selectedId; })
       : -1;
     state.current = nextIndex >= 0 ? nextIndex : 0;
     state.selected = nextSelected >= 0 ? nextSelected : state.current;
     state.pos = state.selected;
     state.target = state.selected;
-    if (!options.preservePlayback || nextIndex < 0) {
+    if (!background && (!options.preservePlayback || nextIndex < 0)) {
       state.playing = false;
       audio.pause();
       audio.removeAttribute('src');
@@ -598,6 +620,7 @@
 
   function expand() {
     if (state.expanded) return;
+    if (background) audio.watch(true);
     state.expanded = true;
     lockPageScroll();
     player.classList.add('is-expanded');
@@ -613,6 +636,7 @@
   }
 
   function collapse() {
+    if (background) audio.watch(false);
     if (!state.expanded) return;
     state.expanded = false;
     restorePageScroll();
@@ -949,7 +973,8 @@
   };
 
   setUI({ anchorX: 0, anchorOpacity: 1, anchorScale: 1, wheelX: -28 * sideSign(), wheelOpacity: 0 });
-  render();
+  if (background && background.state && background.state.track) showBackgroundTrack(background.state.track);
+  else render();
   if (cfg.autoLoad && cfg.playlistId) {
     loadPlaylistWithRetry(cfg.playlistId, { limit: cfg.initialLimit || cfg.limit, level: cfg.level }).then(function () {
       schedulePlaylistRefresh(cfg.playlistId);
@@ -959,9 +984,13 @@
 
   // Inline Hugo config is the fast path. An explicitly supplied URL keeps the
   // legacy override semantics without making the normal blog page wait for it.
-  if (window.__FLOAT_PLAYER_CONFIG_URL) {
-    loadRuntimeConfig().then(function (runtimeConfig) {
-      initPlayer(runtimeConfig);
+  var connect = window.connectBlogBackgroundAudio;
+  if (window.__FLOAT_PLAYER_CONFIG_URL || connect) {
+    Promise.all([
+      window.__FLOAT_PLAYER_CONFIG_URL ? loadRuntimeConfig() : {},
+      connect ? connect() : null
+    ]).then(function (config) {
+      initPlayer(config[0], config[1]);
     });
   } else {
     initPlayer({});

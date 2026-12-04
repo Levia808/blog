@@ -38,5 +38,7 @@ window.__FLOAT_PLAYER_CONFIG = {{ . | jsonify | safeJS }};
   window.__FLOAT_PLAYER_BOOTSTRAP = { url: url, promise: request, used: false };
 })();
 </script>
+{{- $backgroundPlayer := resources.Get "js/float-player-background.js" | fingerprint }}
+<script src="{{ $backgroundPlayer.RelPermalink }}" defer></script>
 <script src="{{ "float-player/float-player.js" | relURL }}?v={{ $playerJsVersion }}" defer></script>
 {{- end -}}
