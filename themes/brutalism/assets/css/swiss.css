@@ -3209,7 +3209,7 @@ html.pwa-splash-seen .welcome-avatar { animation: none; }
 .site-main .moment-action-btn .action-glyph,
 .site-main .mcc-act .action-glyph {
   font-size: 1.15rem;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: ui-sans-serif, system-ui, var(--font-emoji), sans-serif;
   font-weight: 400;
 }
 .site-main .moment-action-btn .ma-count,

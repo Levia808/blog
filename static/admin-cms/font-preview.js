@@ -1,14 +1,14 @@
 (function () {
   var FONT_OPTIONS = [
-    { value: 'display', label: 'Playfair Display', detail: '杂志衬线，默认', font: "'Playfair Display', Georgia, serif" },
-    { value: 'grotesk', label: 'Space Grotesk', detail: '几何无衬线', font: "'Space Grotesk', system-ui, sans-serif" },
-    { value: 'mono', label: 'JetBrains Mono', detail: '等宽标题', font: "'JetBrains Mono', ui-monospace, monospace", weight: 700 },
-    { value: 'serif', label: 'Georgia', detail: '系统衬线', font: "Georgia, 'Times New Roman', serif" },
-    { value: 'sans', label: '系统无衬线', detail: '苹方/雅黑', font: "system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif" },
-    { value: 'song', label: '宋体', detail: 'Songti/SimSun', font: "'Songti SC', 'Noto Serif SC', 'SimSun', serif" },
-    { value: 'kai', label: '楷体', detail: 'Kaiti/KaiTi', font: "'Kaiti SC', 'KaiTi', 'STKaiti', serif" },
-    { value: 'black', label: '特粗黑体', detail: '900 字重', font: "'Space Grotesk', system-ui, sans-serif", weight: 900 },
-    { value: 'custom', label: '自定义字体', detail: '读取下方字体文件', font: "Georgia, serif" }
+    { value: 'display', label: 'Playfair Display', detail: '杂志衬线，默认', font: "'Playfair Display', Georgia, var(--font-emoji), serif" },
+    { value: 'grotesk', label: 'Space Grotesk', detail: '几何无衬线', font: "'Space Grotesk', system-ui, var(--font-emoji), sans-serif" },
+    { value: 'mono', label: 'JetBrains Mono', detail: '等宽标题', font: "'JetBrains Mono', ui-monospace, var(--font-emoji), monospace", weight: 700 },
+    { value: 'serif', label: 'Georgia', detail: '系统衬线', font: "Georgia, 'Times New Roman', var(--font-emoji), serif" },
+    { value: 'sans', label: '系统无衬线', detail: '苹方/雅黑', font: "system-ui, 'PingFang SC', 'Microsoft YaHei', var(--font-emoji), sans-serif" },
+    { value: 'song', label: '宋体', detail: 'Songti/SimSun', font: "'Songti SC', 'Noto Serif SC', 'SimSun', var(--font-emoji), serif" },
+    { value: 'kai', label: '楷体', detail: 'Kaiti/KaiTi', font: "'Kaiti SC', 'KaiTi', 'STKaiti', var(--font-emoji), serif" },
+    { value: 'black', label: '特粗黑体', detail: '900 字重', font: "'Space Grotesk', system-ui, var(--font-emoji), sans-serif", weight: 900 },
+    { value: 'custom', label: '自定义字体', detail: '读取下方字体文件', font: "Georgia, var(--font-emoji), serif" }
   ];
 
   var FONT_EXT = /\.(ttf|otf|woff2?|eot)$/i;
@@ -292,7 +292,7 @@
       var family = 'fpTitle_' + hash(path);
       var version = local ? local.version : state.remoteVersions[path];
       var source = local ? local.url : path;
-      preview.style.fontFamily = "'" + family + "', Georgia, serif";
+      preview.style.fontFamily = "'" + family + "', Georgia, var(--font-emoji), serif";
       preview.style.fontWeight = '400';
       stage.classList.add('is-loading');
       setState(root, 'loading', local ? '本地预览' : '加载字体');
@@ -493,7 +493,7 @@
       panel.appendChild(item);
       ensureFontFace(font.url, family).then(function (ok) {
         var sample = item.querySelector('.fp-lib-sample');
-        if (ok && sample) sample.style.fontFamily = "'" + family + "', serif";
+        if (ok && sample) sample.style.fontFamily = "'" + family + "', var(--font-emoji), serif";
       });
     });
   }

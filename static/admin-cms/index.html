@@ -10,9 +10,15 @@
   <link href="../fonts/Playfair_Display.css" rel="stylesheet">
   <link href="../fonts/Space_Grotesk.css" rel="stylesheet">
   <link href="../fonts/JetBrains_Mono.css" rel="stylesheet">
+  <link href="../fonts/emoji/emoji.css?v=17" rel="stylesheet">
   <link href="font-preview.css" rel="stylesheet">
   <style>
-    html, body { margin: 0; min-height: 100%; font-family: system-ui, sans-serif; }
+    html, body { margin: 0; min-height: 100%; font-family: system-ui, var(--font-emoji), sans-serif; }
+    /* Sveltia uses these tokens for editable fields and rich text previews. */
+    :root:root {
+      --sui-font-family-default: "Source Sans 3", system-ui, var(--font-emoji), sans-serif;
+      --sui-font-family-monospace: "Noto Sans Mono", ui-monospace, var(--font-emoji), monospace;
+    }
     .cms-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #1f1f1f; background: #f0f0f0; }
     .cms-gate[hidden] { display: none; }
     .cms-gate-card { max-width: 460px; padding: 28px; border: 1px solid #d2d2d2; background: #fff; }

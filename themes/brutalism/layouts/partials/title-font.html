@@ -23,7 +23,7 @@
   {{- $fcSlug := strings.TrimSuffix (path.Ext $fcBase) $fcBase }}
   {{- $fcSlug = replaceRE "[^\\w\\p{Han}-]" "-" $fcSlug }}
   {{- $fcSlug = lower $fcSlug }}
-  {{- $tStyle = printf "font-family:'f-%s', Georgia, serif;" $fcSlug }}
+  {{- $tStyle = printf "font-family:'f-%s', Georgia, var(--font-emoji), serif;" $fcSlug }}
 {{- end }}
 {{- with .entry_title_color }}{{ $tStyle = printf "%s color:%s;" $tStyle . }}{{ end }}
 {{- with .entry_title_opacity }}{{ $tStyle = printf "%s opacity:%.2f;" $tStyle (div (float .) 100) }}{{ end }}
