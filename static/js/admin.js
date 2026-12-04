@@ -2731,15 +2731,10 @@
       var firstFailure = '';
       coverBatchBusy = true;
       report.hidden = false;
-      report.textContent = '正在核对曲目的发布状态…';
+      report.textContent = '正在准备读取原音频…';
       renderMusic();
       try {
-        var [pending, visible] = await Promise.all([readMusicPublications(), readLiveMusic()]);
-        tracks = tracks.filter(function (track) {
-          var eligible = !pending.has(track.id) && !visible.has('library:' + track.id);
-          if (!eligible) skipped++;
-          return eligible;
-        });
+        // The library and the deployed playlist have separate cover data.
         var metadata = await import(metadataModuleUrl.href);
         for (var track of tracks) {
           report.textContent = '正在补全封面 ' + (++done) + '/' + tracks.length + ' · ' + trackTitle(track);
@@ -2765,7 +2760,7 @@
           }
         }
         report.textContent = '已补全 ' + saved + ' 首' + (missing ? ' · 无内嵌封面 ' + missing + ' 首' : '') +
-          (unreadable ? ' · 封面无法解码 ' + unreadable + ' 首' : '') + (skipped ? ' · 跳过 ' + skipped + ' 首（已发布或封面已变更）' : '') +
+          (unreadable ? ' · 封面无法解码 ' + unreadable + ' 首' : '') + (skipped ? ' · 跳过 ' + skipped + ' 首（封面已变更或曲目已移除）' : '') +
           (failed ? ' · 失败 ' + failed + ' 首：' + firstFailure : '');
       } catch (error) {
         report.textContent = '无法批量补全封面：' + errorText(error);
@@ -2884,16 +2879,18 @@
         var track = editingTrack;
         var changes = { title: fields.title.value.trim() || unnamedTrack, artist: fields.artist.value.trim() || null,
           album: fields.album.value.trim() || null, cover_url: draftCover, duration: draftDuration || 0 };
-        var entry = await readMusicPublication(track);
         var { error } = await window.blogSupabase.from('music_library').update(changes)
           .eq('id', track.id).eq('user_id', adminProfile.id).select('id').single();
         if (error) throw error;
         Object.assign(track, changes);
         if (playingId === track.id) showNowPlaying(track);
         renderMusic();
-        if (entry) {
-          try { await writeMusicPublication(track, entry, musicManifestTrack(track)); }
-          catch (error) { throw new Error('音乐库已保存，公开歌单未更新。再次保存可重试。' + errorText(error)); }
+        var entry;
+        try {
+          entry = await readMusicPublication(track);
+          if (entry) await writeMusicPublication(track, entry, musicManifestTrack(track));
+        } catch (error) {
+          throw new Error('音乐库已保存，公开歌单未更新。再次保存可重试。' + errorText(error));
         }
         editor.close();
         showToast(entry ? '已保存；公开歌单将在部署后更新。' : '曲目信息已保存', 'success');
