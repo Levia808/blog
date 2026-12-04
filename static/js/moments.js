@@ -1510,7 +1510,9 @@
       heartMarkup() + '<span class="ma-label visually-hidden">' + (liked ? '已赞' : '点赞') + '</span><span class="ma-count">' + likeCount + '</span></button>' +
       '<button type="button" class="moment-action-btn bs-btn" data-moment-toggle-comments="' + moment.id + '" aria-expanded="false" aria-label="展开评论">' + commentMarkup() + '<span class="ma-count">' + commentCount + '</span></button>' +
       (canManage ? '<div class="moment-manage">' +
-      '<button type="button" class="moment-action-btn moment-manage-toggle bs-btn" data-moment-manage-toggle aria-label="编辑动态选项" aria-haspopup="menu" aria-expanded="false"><span class="action-glyph" aria-hidden="true">•••</span></button>' +
+      '<button type="button" class="moment-action-btn moment-manage-toggle bs-btn" data-moment-manage-toggle aria-label="编辑动态选项" aria-haspopup="menu" aria-expanded="false">' +
+      /* Bootstrap Icons 1.13.1 (MIT): icons/three-dots.svg */
+      '<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-three-dots" viewBox="0 0 16 16"><path d="M3 9.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3"/></svg></button>' +
       '<div class="moment-manage-menu" data-moment-manage-menu role="menu" hidden>' +
       '<button type="button" class="moment-manage-item" data-moment-edit="' + moment.id + '" role="menuitem">' + textIconMarkup('✎') + '<span>编辑</span></button>' +
       (currentProfile && currentProfile.role === 'superadmin' ? '<button type="button" class="moment-manage-item" data-moment-visibility="' + moment.id + '" role="menuitem">' + visibilityMarkup() + '<span>可见性</span></button>' : '') +

@@ -3570,7 +3570,6 @@ html.pwa-splash-seen .welcome-avatar { animation: none; }
 .site-main .moment-action-btn.is-danger:hover { color: var(--swiss-danger); }
 
 .site-main .moment-manage { position: relative; display: inline-flex; align-items: center; }
-.site-main .moment-manage-toggle { min-width: 40px; letter-spacing: .12em; }
 .site-main .moment-manage-menu {
   position: absolute;
   z-index: 30;
