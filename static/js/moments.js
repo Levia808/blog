@@ -1479,7 +1479,7 @@
     });
   }
 
-  function renderMoment(moment) {
+  function renderMoment(moment, commentsOpen) {
     var p = moment.profiles || {};
     var name = p.display_name || p.username || '博客读者';
     var liked = false;
@@ -1488,6 +1488,7 @@
     }
     var likeCount = (moment.moment_likes && moment.moment_likes.length) || 0;
     var commentCount = (moment.moment_comments && moment.moment_comments.length) || 0;
+    if (commentsOpen === undefined) commentsOpen = commentCount > 0;
     var canManage = canManageMoment(moment);
     return '<article class="moment-card card" data-moment-id="' + moment.id + '">' +
       '<div class="moment-head card-header">' + avatarHtml(p, 'moment-avatar', 'moment-avatar-fallback') +
@@ -1510,7 +1511,7 @@
       '<div class="moment-actions">' +
       '<button type="button" class="moment-action-btn bs-btn lk' + (liked ? ' is-liked' : '') + '" data-moment-like="' + moment.id + '" aria-label="' + likeLabel(false, liked, likeCount) + '" aria-pressed="' + liked + '">' +
       likeMarkup(likeCount) + '</button>' +
-      '<button type="button" class="moment-action-btn bs-btn" data-moment-toggle-comments="' + moment.id + '" aria-expanded="false" aria-label="展开评论">' + commentMarkup() + '<span class="ma-count">' + commentCount + '</span></button>' +
+      '<button type="button" class="moment-action-btn bs-btn" data-moment-toggle-comments="' + moment.id + '" aria-expanded="' + commentsOpen + '" aria-label="' + (commentsOpen ? '收起评论' : '展开评论') + '">' + commentMarkup() + '<span class="ma-count">' + commentCount + '</span></button>' +
       (canManage ? '<div class="moment-manage">' +
       '<button type="button" class="moment-action-btn moment-manage-toggle bs-btn" data-moment-manage-toggle aria-label="编辑动态选项" aria-haspopup="menu" aria-expanded="false">' +
       /* Bootstrap Icons 1.13.1 (MIT): icons/three-dots.svg */
@@ -1521,7 +1522,7 @@
       '<button type="button" class="moment-manage-item is-danger" data-moment-delete="' + moment.id + '" role="menuitem">' + textIconMarkup('×') + '<span>删除</span></button>' +
       '</div></div>' : '') +
       '</div>' +
-      '<div class="moment-comments" data-moment-comments="' + moment.id + '" hidden>' +
+      '<div class="moment-comments" data-moment-comments="' + moment.id + '"' + (commentsOpen ? '' : ' hidden') + '>' +
       renderComments(moment) +
       '<div class="moment-comment-input"><input type="text" placeholder="写评论…" data-moment-comment-input="' + moment.id + '">' +
       '<button type="button" data-moment-comment-submit="' + moment.id + '">发送</button></div>' +
@@ -1939,8 +1940,9 @@
         prevSibling = existing;
         return;
       }
+      var previousPanel = existing && existing.querySelector('[data-moment-comments]');
       var holder = document.createElement('div');
-      holder.innerHTML = renderMoment(m);
+      holder.innerHTML = renderMoment(m, previousPanel ? !previousPanel.hidden : undefined);
       var node = holder.firstElementChild;
       node.dataset.ck = key;
       if (existing) {
@@ -3186,6 +3188,7 @@
       if (panel) {
         panel.hidden = !panel.hidden;
         toggleBtn.setAttribute('aria-expanded', String(!panel.hidden));
+        toggleBtn.setAttribute('aria-label', panel.hidden ? '展开评论' : '收起评论');
         if (!panel.hidden) animateIn(panel);
       }
       return;
