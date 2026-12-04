@@ -29,12 +29,40 @@ async function run() {
       assert.ok(track.duration > 0, ext);
       assert.equal(track.coverDataUrl, null, ext);
     }
+    // Match a real import: Vorbis UTF-8 tags, an embedded JPEG, and a generic browser MIME type.
+    const artwork = path.join(dir, 'artwork.jpg');
+    const flac = path.join(dir, 'with-cover.flac');
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=firebrick:s=640x640', '-frames:v', '1', '-threads', '1', artwork]);
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=1.4', '-i', artwork, '-map', '0:a', '-map', '1:v',
+      '-c:a', 'flac', '-c:v', 'copy', '-disposition:v', 'attached_pic', '-metadata', 'title=标题 = Title',
+      '-metadata', 'artist=Artist, 路灯', '-metadata', 'album=专辑', flac]);
+    let embeddedImage;
+    const canvas = {
+      getContext: () => ({ fillRect() {}, drawImage() {} }),
+      toDataURL: () => 'data:image/jpeg;base64,' + fs.readFileSync(artwork).toString('base64')
+    };
+    global.Image = class {
+      naturalWidth = 640;
+      naturalHeight = 640;
+      async decode() { embeddedImage = await fetch(this.src).then(response => response.blob()); }
+    };
+    global.document = { createElement: () => canvas };
+    try {
+      const track = await extract(new Blob([fs.readFileSync(flac)], { type: 'application/octet-stream' }));
+      assert.equal(track.title, '标题 = Title');
+      assert.equal(track.artist, 'Artist, 路灯');
+      assert.equal(track.album, '专辑');
+      assert.equal(track.duration, 1);
+      assert.equal(embeddedImage?.type, 'image/jpeg');
+      assert.deepEqual(Buffer.from(await embeddedImage.arrayBuffer()), fs.readFileSync(artwork));
+      assert.match(track.coverDataUrl, /^data:image\/jpeg;base64,/);
+    } finally { delete global.Image; delete global.document; }
     const bytes = execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=1', '-c:a', 'libmp3lame', '-f', 'mp3', 'pipe:1']);
     const untagged = await extract(new File([bytes], '不是歌名.mp3', { type: 'audio/mpeg' }));
     assert.equal(untagged.title, '');
     assert.equal(untagged.artist, '');
     assert.equal(untagged.coverDataUrl, null);
-    console.log('Metadata: MP3, M4A, OGG, FLAC, WAV tags and untagged filename fallback verified.');
+    console.log('Metadata: MP3, M4A, OGG, FLAC, WAV tags, FLAC embedded cover, and untagged filename fallback verified.');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 run().catch((error) => { console.error(error); process.exitCode = 1; });
