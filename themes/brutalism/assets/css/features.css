@@ -1143,7 +1143,8 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
 .moment-edit-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .moment-edit-error { margin: 0; font-size: 12px; }
 
-.moment-comments { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+.moment-comments { display: flex; flex-direction: column; gap: 10px; }
+.moment-comments[data-moment-comments] { border-top: 1px solid var(--border); padding-top: 12px; }
 .moment-comment { display: flex; gap: 10px; }
 .moment-comment .mc-avatar {
   width: 26px; height: 26px;

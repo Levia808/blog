@@ -3569,7 +3569,7 @@ html[data-theme="dark"] .site-main .moment-manage-item:focus-visible { backgroun
   .site-main .moment-manage-menu { animation: none; }
 }
 
-.site-main .moment-comments {
+.site-main .moment-comments[data-moment-comments] {
   margin-top: 4px;
   padding-top: 14px;
   border-top: 1px solid var(--swiss-line);
