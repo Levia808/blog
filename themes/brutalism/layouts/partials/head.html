@@ -101,9 +101,9 @@
 {{- if eq .Layout "moments" }}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css" media="print" onload="this.onload=null;this.media='all'">
 {{- end }}
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/css/glightbox.min.css" media="print" onload="this.onload=null;this.media='all'">
-<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/css/glightbox.min.css"></noscript>
-<script async src="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/js/glightbox.min.js" onload="window.dispatchEvent(new Event('glightbox:ready'))"></script>
+<link rel="stylesheet" href="{{ "vendor/glightbox-3.3.0.min.css" | relURL }}" media="print" onload="this.onload=null;this.media='all'">
+<noscript><link rel="stylesheet" href="{{ "vendor/glightbox-3.3.0.min.css" | relURL }}"></noscript>
+<script async src="{{ "vendor/glightbox-3.3.0.min.js" | relURL }}" onload="window.dispatchEvent(new Event('glightbox:ready'))"></script>
 {{- if .IsHome }}
 <link rel="stylesheet" href="{{ "fonts/Playfair_Display.css" | relURL }}">
 <script async src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" onload="window.dispatchEvent(new Event('three:ready'))"></script>

@@ -25,6 +25,9 @@
 <script defer src="{{ "js/upload-status.js" | relURL }}?v={{ now.Unix }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "moments") (fileExists "static/js/moments.js") }}
+{{- with resources.Get "media-feed.json" }}
+<script>window.BLOG_REVIEWED_MEDIA = {{ . | transform.Unmarshal | jsonify | safeJS }};</script>
+{{- end }}
 <script defer src="{{ "js/moments.js" | relURL }}?v={{ now.Unix }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "profile") (fileExists "static/js/profile.js") }}

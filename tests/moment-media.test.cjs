@@ -19,3 +19,27 @@ assert.equal(context.isVideoUrl('https://pages.test/clip.mp4#t=2'), true);
 const changed = context.taskMediaForView({ id: 'task' }, [{ file, fileType: 'video/mp4', operationId: 'op2' }]);
 assert.notEqual(changed[0], urls[0], 'a coalesced edit gets the new file preview');
 console.log('Moment media: local video types, preview URLs, changed files and deployment previews passed.');
+
+const project = 'https://iyquixzprfwkglaqptxj.supabase.co';
+const root = 'https://site.test/blog/';
+const publishedKey = 'media/owner/a b.jpg';
+const old = project + '/storage/v1/object/public/media/owner/a%20b.jpg';
+const full = root + 'media/media/owner/a%20b.jpg.webp';
+const preview = root + 'media/feed-v1/hash.webp';
+const viewer = vm.createContext({
+  URL, siteRoot: new URL(root), pendingMediaMimeByUrl: {}, escapeHtml: String,
+  reviewedMedia: { [publishedKey]: [full.slice(root.length), preview.slice(root.length), 760, 520] }
+});
+vm.runInContext(source.slice(helpersStart, helpersEnd), viewer);
+const reviewed = viewer.mediaForDisplay(old, true);
+assert.equal(reviewed.full, full);
+assert.equal(reviewed.preview, preview);
+assert.equal(viewer.mediaForDisplay(old + '#sample', true).full, full + '#sample');
+for (const [url, visible] of [
+  [old, false], [old.replace('a%20b', 'private'), true], [old + '?token=kept', true],
+  [old.replace('object/public', 'object/sign'), true], [old.replace('object/public', 'render/image/public'), true],
+  [old.replace(project, 'https://other.test'), true], ['blob:synthetic/file', true]
+]) assert.equal(viewer.mediaForDisplay(url, visible).full, url);
+assert.match(viewer.momentAttachmentHtml(reviewed, 'test', false), /src="https:\/\/site.test\/blog\/media\/feed-v1\/hash.webp".*data-orig=.*width="760".*loading="lazy"/);
+assert.match(viewer.momentAttachmentHtml({ full: root + 'clip.mp4' }, 'test', false), /controls playsinline preload="none"/);
+console.log('Moment media: reviewed paths, private and signed URL isolation, lazy images and deferred video passed.');

@@ -4,6 +4,8 @@
   var root = document.querySelector('.moments-wrap');
   if (!root) return;
   var momentsScriptURL = document.currentScript && document.currentScript.src;
+  var siteRoot = new URL('../', momentsScriptURL || window.location.href);
+  var reviewedMedia = window.BLOG_REVIEWED_MEDIA || {};
   var heartAnimationURL = new URL('../vendor/lottie-icons/heart.json', momentsScriptURL || window.location.href).href;
   var activityAnimationURL = new URL('../vendor/lottie-icons/activity.json', momentsScriptURL || window.location.href).href;
   var visibilityAnimationURL = new URL('../vendor/lottie-icons/visibility.json', momentsScriptURL || window.location.href).href;
@@ -1133,13 +1135,14 @@
   function avatarHtml(profile, cls, fallbackCls) {
     var name = (profile && (profile.display_name || profile.username)) || '?';
     if (profile && profile.avatar_url) {
-      return '<img class="' + cls + '" src="' + escapeHtml(profile.avatar_url) + '" alt="" loading="lazy" decoding="async" data-fb="' + escapeHtml(name.slice(0, 1).toUpperCase()) + '">';
+      return '<img class="' + cls + '" src="' + escapeHtml(mediaForDisplay(profile.avatar_url, true).full) + '" alt="" loading="lazy" decoding="async" data-fb="' + escapeHtml(name.slice(0, 1).toUpperCase()) + '">';
     }
     return '<span class="' + cls + ' ' + fallbackCls + '">' + escapeHtml(name.slice(0, 1)) + '</span>';
   }
 
   function renderMedia(moment) {
     var media = moment.media || [];
+    var isPublic = !moment.visibility || moment.visibility === 'public';
     var single = media.length === 1;
     var momentId = moment.id;
     /* 单图: 原比例完整显示; 多图: 方形网格裁切
@@ -1161,22 +1164,15 @@
       extra = media.length - 9;
     }
     var items = displayMedia.map(function (url, i) {
-      var isVideo = isVideoUrl(url);
-      /* 1-3 张: 原图显示 (不压缩); ≥4 张: 预览图压缩显示 */
-      var useOriginal = media.length <= 3;
-      var imgUrl = useOriginal ? url : mediaPreviewUrl(url);
-      var imgAttrs = isGrid
-        ? 'src="' + escapeHtml(imgUrl) + '" loading="lazy"'
-        : 'data-src="' + escapeHtml(imgUrl) + '"';
-      var item = isVideo
-        ? '<video src="' + escapeHtml(url) + '" controls preload="metadata"></video>'
-        : '<img data-gallery="moment-' + momentId + '" ' + imgAttrs + ' data-orig="' + escapeHtml(url) + '" alt="" decoding="async">';
+      var attachment = mediaForDisplay(url, isPublic);
+      var isVideo = isVideoUrl(attachment.full);
+      var item = momentAttachmentHtml(attachment, momentId, displayMedia.length >= 4);
       if (extra > 0 && i === displayMedia.length - 1) {
         item = '<div class="moment-media-more">' + item +
           '<span class="mm-more-badge">+' + extra + '</span></div>';
       }
       /* 等大占位 + 加载动画 */
-      item = '<div class="media-frame' + (isGrid ? ' media-frame--grid' : '') + '" data-frame style="--media-index:' + i + '">' +
+      item = '<div class="media-frame' + (isGrid ? ' media-frame--grid' : '') + (isVideo ? ' loaded' : '') + '" data-frame style="--media-index:' + i + '">' +
         '<span class="media-spinner" aria-hidden="true"><i></i></span>' + item + '</div>';
       return item;
     }).join('');
@@ -1335,23 +1331,20 @@
   var editMediaFiles = {};
   var editMediaSeq = 0;
 
-  function editMediaItemHtml(url) {
-    var isVideo = isVideoUrl(url);
-    var preview = isVideo
-      ? '<video src="' + escapeHtml(url) + '" muted playsinline preload="metadata"></video>'
-      : '<img src="' + escapeHtml(mediaPreviewUrl(url)) + '" data-orig="' + escapeHtml(url) + '" alt="" decoding="async">';
+  function editMediaItemHtml(url, isPublic) {
+    var media = mediaForDisplay(url, isPublic);
+    var preview = isVideoUrl(media.full)
+      ? '<video src="' + escapeHtml(media.full) + '" muted playsinline preload="none"></video>'
+      : '<img src="' + escapeHtml(media.preview || (media.reviewed ? media.full : mediaPreviewUrl(media.full))) + '" data-orig="' + escapeHtml(media.full) + '" alt="" loading="lazy" decoding="async">';
     return '<div class="mem-item" data-url="' + escapeHtml(url) + '">' +
       '<div class="mem-preview">' + preview +
       '<button type="button" class="mem-remove" data-edit-media-remove title="删除">×</button>' +
       '</div></div>';
   }
 
-  function renderEditMedia(moment) {
-    var media = moment.media || [];
+  function renderEditMedia() {
     return '<div class="mem-hint mono">拖动缩略图调整顺序 · 右上角 × 删除</div>' +
-      '<div class="mem-list" data-edit-media-list>' +
-      media.map(editMediaItemHtml).join('') +
-      '</div>' +
+      '<div class="mem-list" data-edit-media-list></div>' +
       '<label class="mem-add">+ 添加图片 / 视频' +
       '<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>';
   }
@@ -1486,7 +1479,7 @@
       renderMedia(moment) +
       (canManage ? '<div class="moment-edit-panel" data-moment-edit-panel="' + moment.id + '" hidden>' +
       '<textarea class="moment-edit-input" rows="4" maxlength="2000" data-moment-edit-input="' + moment.id + '">' + escapeHtml(moment.content || '') + '</textarea>' +
-      renderEditMedia(moment) +
+      renderEditMedia() +
       renderEditLoc(moment) +
       '<div class="moment-edit-actions">' +
       '<button type="button" class="moment-action-btn is-primary" data-moment-save="' + moment.id + '" aria-label="保存编辑">' + textIconMarkup('✓') + '</button>' +
@@ -1940,7 +1933,6 @@
     if (fresh.length) {
       fresh.forEach(function (card) {
         transformThreadsLinks(card);
-        preloadSingleImages(card);
         markLongImages(card);
       });
       animateCardsIn(fresh);
@@ -2476,12 +2468,48 @@
     return u.slice(0, i + 1) + 'preview-' + u.slice(i + 1);
   }
 
+  function mediaForDisplay(url, isPublic) {
+    // Match a reviewed object key only on the original project's public route.
+    // Signed URLs, transformed URLs, restricted entries and other hosts keep their original route.
+    try {
+      var parsed = new URL(url);
+      if (isPublic && parsed.origin === 'https://iyquixzprfwkglaqptxj.supabase.co' && !parsed.username && !parsed.password) {
+        var prefix = '/storage/v1/object/public/';
+        if (parsed.pathname.indexOf(prefix) === 0 && !parsed.search) {
+          var key = decodeURIComponent(parsed.pathname.slice(prefix.length));
+          var entry = Object.prototype.hasOwnProperty.call(reviewedMedia, key) && reviewedMedia[key];
+          if (entry) return { full: new URL(entry[0], siteRoot).href + parsed.hash,
+            preview: entry[1] ? new URL(entry[1], siteRoot).href : '', w: entry[2], h: entry[3], reviewed: true };
+        }
+      }
+    } catch (_) { /* Keep local drafts and unrecognized media unchanged. */ }
+    return { full: url };
+  }
+
+  function momentAttachmentHtml(media, momentId, useLegacyPreview) {
+    var dimensions = media.w && media.h ? ' width="' + media.w + '" height="' + media.h + '"' : '';
+    if (isVideoUrl(media.full)) {
+      return '<video src="' + escapeHtml(media.full) + '" controls playsinline preload="none"' + dimensions + '></video>';
+    }
+    var src = media.preview || (useLegacyPreview && !media.reviewed ? mediaPreviewUrl(media.full) : media.full);
+    return '<img data-gallery="moment-' + momentId + '" src="' + escapeHtml(src) + '" data-orig="' + escapeHtml(media.full) + '"' +
+      (media.reviewed ? ' data-reviewed' : '') + dimensions + ' alt="" loading="lazy" decoding="async">';
+  }
+
+  function displayAttachments(card) {
+    var id = card.dataset.momentId;
+    var moment = momentDataCache[id];
+    return (momentMediaCache[id] || []).map(function (url) {
+      return mediaForDisplay(url, !moment || !moment.visibility || moment.visibility === 'public');
+    });
+  }
+
   function loadGlightboxLib() {
     if (window.GLightbox) return Promise.resolve(window.GLightbox);
     if (glightboxLibPromise) return glightboxLibPromise;
     glightboxLibPromise = new Promise(function (resolve) {
       var s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/js/glightbox.min.js';
+      s.src = new URL('vendor/glightbox-3.3.0.min.js', siteRoot).href;
       s.onload = function () { resolve(window.GLightbox); };
       s.onerror = function () { resolve(null); };
       document.head.appendChild(s);
@@ -2583,18 +2611,12 @@
 
   /* 终极兜底: glightbox 不可用时, 把收起图展开渲染进预览 */
   function expandMomentMedia(card) {
-    var allMedia = momentMediaCache[card.dataset.momentId] || [];
+    var allMedia = displayAttachments(card);
     var wrap = card.querySelector('.moment-media');
-    if (!wrap || allMedia.length <= 9) return false;
-    var extraHtml = allMedia.slice(9).map(function (url) {
-      if (isVideoUrl(url)) {
-        return '<video src="' + escapeHtml(url) + '" controls preload="metadata"></video>';
-      }
-      var useOriginal2 = allMedia.length <= 3;
-      return '<img data-gallery="moment-' + card.dataset.momentId + '" src="' + escapeHtml(useOriginal2 ? url : mediaPreviewUrl(url)) + '" data-orig="' + escapeHtml(url) + '" alt="" loading="lazy" decoding="async">';
-    }).map(function (item) {
-      return '<div class="media-frame media-frame--grid" data-frame>' +
-        '<span class="media-spinner" aria-hidden="true"><i></i></span>' + item + '</div>';
+    if (!wrap || allMedia.length <= 9 || !wrap.querySelector('.mm-more-badge')) return false;
+    var extraHtml = allMedia.slice(9).map(function (media) {
+      return '<div class="media-frame media-frame--grid' + (isVideoUrl(media.full) ? ' loaded' : '') + '" data-frame>' +
+        '<span class="media-spinner" aria-hidden="true"><i></i></span>' + momentAttachmentHtml(media, card.dataset.momentId, true) + '</div>';
     }).join('');
     wrap.insertAdjacentHTML('beforeend', extraHtml);
     var more = wrap.querySelector('.moment-media-more');
@@ -2610,20 +2632,10 @@
   function openMomentLightbox(img) {
     var card = img.closest('.moment-card');
     if (!card) return false;
-    var allMedia = momentMediaCache[card.dataset.momentId] || [];
-    var images = allMedia.filter(function (url) { return !isVideoUrl(url); });
+    var images = displayAttachments(card).map(function (media) { return media.full; })
+      .filter(function (url) { return !isVideoUrl(url); });
     if (!images.length) return false;
-    /* 点击哪张预览就放大哪张: preview URL 与原图文件名归一化匹配
-       (多图预览 src 是 preview-xxx, 画廊元素是原图 xxx — indexOf 直接匹配会失败) */
-    function fileKey(url) {
-      var u = String(url || '').split('?')[0];
-      var name = u.slice(u.lastIndexOf('/') + 1);
-      if (name.indexOf('preview-') === 0) name = name.slice(8);
-      return name;
-    }
-    var clickedKey = fileKey(img.getAttribute('src') || img.getAttribute('data-src'));
-    var startAt = 0;
-    images.forEach(function (u, i) { if (fileKey(u) === clickedKey) startAt = i; });
+    var startAt = Math.max(0, images.indexOf(img.dataset.orig));
     var lb = getMomentsLightbox();
     if (lb) {
       lb.setElements(images.map(function (url) {
@@ -2680,13 +2692,7 @@
     }
     var frame = el.closest('.media-frame');
     if (frame) frame.classList.add('loaded');
-    /* 持久化缓存: 加载完成后的预览图存入 Cache API */
-    if (!el.src || el.src.indexOf('blob:') === 0) return;
-    cachePreviewImage(el);
-    /* 旧数据补建: 当前是原图(非 preview)且无 preview 文件 → 后台压缩上传 */
-    if (el.src.indexOf('/preview-') < 0) {
-      buildPreviewForLegacy(el);
-    }
+    if (!el.hasAttribute('data-reviewed') && el.src.indexOf('/preview-') < 0) buildPreviewForLegacy(el);
     /* 单图 (非网格): 加载完成锁定真实宽高比 — 占位与最终等大 */
     if (frame && !frame.classList.contains('media-frame--grid') && el.naturalWidth) {
       sizeFrame(frame, el.naturalWidth, el.naturalHeight);
@@ -2702,60 +2708,6 @@
       el.classList.add('is-loaded', 'is-broken');
     }
   }, true);
-  /* ── 预览图缓存: 加载完成后持久化 (Cache API), 滚动经过/刷新不再重复下载卡顿 ── */
-  var previewCacheName = 'media-previews-v1';
-
-  function getPreviewCache() {
-    if (!('caches' in window)) return null;
-    return caches.open(previewCacheName);
-  }
-
-  /* 图片加载完成后存入缓存 */
-  function cachePreviewImage(img) {
-    var url = img.currentSrc || img.src;
-    /* 仅缓存预览图 (1-3 张原图体积大, 不入缓存) */
-    if (!url || url.indexOf('blob:') === 0 || url.indexOf('/preview-') < 0 || !('caches' in window)) return;
-    getPreviewCache().then(function (cache) {
-      cache.match(url).then(function (hit) {
-        if (hit) return;
-        fetch(url).then(function (res) {
-          if (res.ok) cache.put(url, res);
-        }).catch(function () {});
-      });
-    }).catch(function () {});
-  }
-
-  /* 加载前先查缓存: 命中则用 blob URL 直接显示 (零网络) */
-  function servePreviewFromCache(img, done) {
-    var url = img.dataset.src || img.src;
-    if (!url || url.indexOf('blob:') === 0 || !('caches' in window)) {
-      if (done) done(false);
-      return;
-    }
-    getPreviewCache().then(function (cache) {
-      cache.match(url).then(function (hit) {
-        if (!hit) { if (done) done(false); return; }
-        hit.blob().then(function (blob) {
-          var objUrl = URL.createObjectURL(blob);
-          img.src = objUrl;
-          /* 缓存命中同样锁定真实比例 (blob 本地解码, 零网络零跳变) */
-          var probe = new Image();
-          probe.onload = function () {
-            var frame = img.closest('.media-frame');
-            sizeFrame(frame, probe.naturalWidth, probe.naturalHeight);
-          };
-          probe.src = objUrl;
-          img.addEventListener('load', function () {
-            setTimeout(function () { URL.revokeObjectURL(objUrl); }, 1000);
-          }, { once: true });
-          var frame = img.closest('.media-frame');
-          if (frame) frame.classList.add('loaded');
-          if (done) done(true);
-        }).catch(function () { if (done) done(false); });
-      }).catch(function () { if (done) done(false); });
-    }).catch(function () { if (done) done(false); });
-  }
-
   /* 单图准确占位: 预读真实宽高比 → frame 占位准确 → 缓存命中立即显示 (零跳变)
      sizeFrame: aspect-ratio 不可动画, 显式 height(px) 参与过渡 → 120px 占位平滑展开到真实高度 */
   function sizeFrame(frame, w, h) {
@@ -2765,51 +2717,6 @@
     frame.style.height = targetH + 'px';
     frame.style.minHeight = '0';
     frame.classList.add('sized');
-  }
-
-  function preloadSingleImages(root) {
-    (root || listEl).querySelectorAll('.media-frame:not(.media-frame--grid) img[data-src]').forEach(function (img) {
-      function probe(url, done) {
-        var p = new Image();
-        p.onload = function () {
-          var frame = img.closest('.media-frame');
-          sizeFrame(frame, p.naturalWidth, p.naturalHeight);
-          img.src = url;
-          delete img.dataset.src;
-          delete img.dataset.orig;
-          if (done) done(true);
-        };
-        p.onerror = function () { if (done) done(false); };
-        p.src = url;
-      }
-      var previewUrl = img.dataset.src;
-      /* 缓存优先: 命中则零网络显示, 否则正常预读 */
-      servePreviewFromCache(img, function (cached) {
-        if (cached) return;
-        probeChain();
-      });
-      function probeChain() {
-      if (img.dataset.orig) {
-        probe(previewUrl, function (ok) {
-          if (!ok) probe(img.dataset.orig, function (ok2) {
-            /* 预读全部失败兜底: 直接显示原图 (无准确占位但保证显示) */
-            if (!ok2 && img.dataset.orig) {
-              img.src = img.dataset.orig;
-              delete img.dataset.src;
-              delete img.dataset.orig;
-            }
-          });
-        });
-      } else {
-        probe(previewUrl, function (ok) {
-          if (!ok && img.dataset.src) {
-            img.src = img.dataset.src;
-            delete img.dataset.src;
-          }
-        });
-      }
-      }
-    });
   }
 
   /* ── 旧数据自动补建预览图 ──
@@ -2884,9 +2791,8 @@
     var frame = el.closest('.media-frame');
     if (frame) frame.classList.add('loaded');
     /* 预览图 404 (旧数据无 preview 文件) → 回退原图 */
-    if (el.dataset.orig && (!el.src || el.src.indexOf('/preview-') >= 0)) {
+    if (el.dataset.orig && el.getAttribute('src') !== el.dataset.orig) {
       el.src = el.dataset.orig;
-      delete el.dataset.orig;
     }
   }, true);
 
@@ -2962,11 +2868,12 @@
           }
         });
         resetEditMediaState();
-        /* 重新打开 = 放弃上次未保存的媒体改动 (map 已清空, is-new 项失效) */
         revokeEditMediaBlobs(editCard);
-        editCard.querySelectorAll('.mem-item.is-new').forEach(function (item) { item.remove(); });
-        /* 地点: 重新打开 = 丢弃未保存修改, 按当前数据重建状态 */
-        var momentData = momentDataCache[editId];
+        var momentData = momentDataCache[editId] || {};
+        // Hidden editor media must not be fetched until the editor opens.
+        editPanel.querySelector('[data-edit-media-list]').innerHTML = (momentData.media || []).map(function (url) {
+          return editMediaItemHtml(url, !momentData.visibility || momentData.visibility === 'public');
+        }).join('');
         editLocInitState(editId, momentData || {});
         editLocRenderChip(editCard, editLocState[editId]);
         editPanel.hidden = false;
