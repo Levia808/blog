@@ -1281,8 +1281,12 @@
       if (!loading) return;
       var show = function () { loading.classList.remove('hide'); };
       var hide = function () { loading.classList.add('hide'); };
-      video.addEventListener('loadstart', show);
+      video.addEventListener('loadstart', function () {
+        if (video.preload !== 'none' || !video.paused) show();
+      });
+      video.addEventListener('waiting', show);
       video.addEventListener('canplay', hide);
+      video.addEventListener('playing', hide);
       video.addEventListener('error', hide);
       video.addEventListener('stalled', hide);
       video.addEventListener('suspend', hide);

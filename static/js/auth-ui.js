@@ -389,9 +389,22 @@
   }
 
   // ====== Auth UI Update ======
+  var authUpdateId = 0;
+  var displayedUserId = null;
+  var navAvatars = [document.getElementById('userAvatar'), document.getElementById('userMenuAvatar')];
   function updateAuthUI() {
+    var updateId = ++authUpdateId;
     Auth.user().then(function (user) {
+      if (updateId !== authUpdateId) return;
       if (user) {
+        if (displayedUserId !== user.id) {
+          displayedUserId = user.id;
+          window.BlogAvatar.set(navAvatars, user.id);
+          updateUserDisplay(user.user_metadata?.user_name || user.email, user.email);
+          [adminLink, cmsLink, mobileAdminLink, mobileCmsLink].forEach(function (link) {
+            if (link) link.hidden = true;
+          });
+        }
         hideNavAuthControl(navLoginBtn);
         showNavAuthControl(userMenuContainer);
         mobileLoginBtn && (mobileLoginBtn.hidden = true);
@@ -400,11 +413,13 @@
           ? window.Admin.claimPrimarySuperadmin().catch(function () { return false; })
           : Promise.resolve(false);
         claimPromise.then(function () { return Profile.get(user.id); }).then(function (profile) {
+          if (updateId !== authUpdateId) return;
           var avatar = profile?.avatar_url || profile?.github_avatar_url || '';
           var meta = user.user_metadata || {};
           var ghName = meta.user_name || meta.preferred_username || '';
           var name = ghName || profile?.github_username || profile?.display_name || user.email;
-          updateUserDisplay(avatar, name, user.email);
+          window.BlogAvatar.set(navAvatars, user.id, avatar);
+          updateUserDisplay(name, user.email);
           if (profile && profile.role === 'superadmin' && profile.account_status === 'active') {
             adminLink && (adminLink.hidden = false);
             cmsLink && (cmsLink.hidden = false);
@@ -417,14 +432,18 @@
             mobileCmsLink && (mobileCmsLink.hidden = true);
           }
         }).catch(function () {
+          if (updateId !== authUpdateId) return;
           var meta = user.user_metadata || {};
-          updateUserDisplay('', meta.user_name || user.email, user.email);
+          updateUserDisplay(meta.user_name || user.email, user.email);
           adminLink && (adminLink.hidden = true);
           cmsLink && (cmsLink.hidden = true);
           mobileAdminLink && (mobileAdminLink.hidden = true);
           mobileCmsLink && (mobileCmsLink.hidden = true);
         });
       } else {
+        displayedUserId = null;
+        window.BlogAvatar.set(navAvatars, null);
+        updateUserDisplay('', '');
         showNavAuthControl(navLoginBtn);
         hideNavAuthControl(userMenuContainer);
         mobileLoginBtn && (mobileLoginBtn.hidden = false);
@@ -441,19 +460,11 @@
     });
   }
 
-  function updateUserDisplay(avatar, name, email) {
-    var els = {
-      userAvatar: document.getElementById('userAvatar'),
-      userMenuAvatar: document.getElementById('userMenuAvatar'),
-      userMenuName: document.getElementById('userMenuName'),
-      userMenuEmail: document.getElementById('userMenuEmail')
-    };
-    if (avatar) {
-      els.userAvatar && (els.userAvatar.src = avatar);
-      els.userMenuAvatar && (els.userMenuAvatar.src = avatar);
-    }
-    if (els.userMenuName) els.userMenuName.textContent = name || '';
-    if (els.userMenuEmail) els.userMenuEmail.textContent = email || '';
+  function updateUserDisplay(name, email) {
+    var nameEl = document.getElementById('userMenuName');
+    var emailEl = document.getElementById('userMenuEmail');
+    if (nameEl) nameEl.textContent = name || '';
+    if (emailEl) emailEl.textContent = email || '';
   }
 
   // ====== Init ======

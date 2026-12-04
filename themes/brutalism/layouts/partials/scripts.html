@@ -12,6 +12,7 @@
 <script defer src="{{ "js/github-media.js" | relURL }}?v={{ now.Unix }}"></script>
 <script defer src="{{ "js/media-storage.js" | relURL }}?v={{ now.Unix }}"></script>
 {{- if fileExists "static/js/supabase.js" }}<script defer src="{{ "js/supabase.js" | relURL }}?v={{ now.Unix }}"></script>{{ end }}
+<script defer src="{{ "js/avatar-cache.js" | relURL }}?v={{ now.Unix }}"></script>
 {{- if fileExists "static/js/auth-ui.js" }}<script defer src="{{ "js/auth-ui.js" | relURL }}?v={{ now.Unix }}"></script>{{ end }}
 {{- end }}
 {{- if and $P.comments (not (eq .Layout "admin")) (fileExists "static/js/comments.js") }}
@@ -31,7 +32,7 @@
 <script defer src="{{ "js/moments.js" | relURL }}?v={{ now.Unix }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "profile") (fileExists "static/js/profile.js") }}
-<script defer src="{{ "js/profile.js" | relURL }}"></script>
+<script defer src="{{ "js/profile.js" | relURL }}?v={{ now.Unix }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "admin") }}
 {{- if fileExists "static/js/audio-metadata.js" }}<script defer src="{{ "js/audio-metadata.js" | relURL }}?v={{ now.Unix }}"></script>{{ end }}

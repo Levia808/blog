@@ -895,18 +895,10 @@ body.admin-only a {
   --admin-warning: #bdbdbd;
   --admin-danger: #b9b9b9;
   --admin-shadow: 0 18px 48px rgba(0,0,0,.28);
-  --admin-grid-line: rgba(255,255,255,.07);
-  --admin-grid-line-strong: rgba(255,255,255,.11);
 }
 
 html:has(body.admin-only) {
   background-color: var(--admin-bg);
-  background-image:
-    linear-gradient(var(--admin-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--admin-grid-line) 1px, transparent 1px),
-    linear-gradient(var(--admin-grid-line-strong) 1px, transparent 1px),
-    linear-gradient(90deg, var(--admin-grid-line-strong) 1px, transparent 1px);
-  background-size: 28px 28px, 28px 28px, 140px 140px, 140px 140px;
   color-scheme: dark;
 }
 
@@ -1046,9 +1038,6 @@ body.admin-only .spinner-modern {
 }
 
 @media (max-width: 820px) {
-  html:has(body.admin-only) {
-    background-size: 22px 22px, 22px 22px, 110px 110px, 110px 110px;
-  }
   body.admin-only .admin-shell {
     background: var(--admin-bg) !important;
     border: 0 !important;

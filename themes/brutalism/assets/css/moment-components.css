@@ -1,0 +1,49 @@
+/* Map the vendored Bootstrap components to the site's monochrome tokens. */
+.moments-list {
+  --bs-body-bg: var(--swiss-surface);
+  --bs-body-color: var(--swiss-text);
+  --bs-border-width: 1px;
+  --bs-border-radius: .5rem;
+  --bs-border-color-translucent: var(--swiss-line);
+}
+.moments-list .moment-card {
+  --bs-card-spacer-x: clamp(.875rem, 2.5vw, 1.375rem);
+  --bs-card-spacer-y: 1.125rem;
+  --bs-card-cap-padding-x: var(--bs-card-spacer-x);
+  --bs-card-cap-padding-y: .75rem;
+  --bs-card-cap-bg: var(--swiss-soft);
+}
+.moments-list .moment-body { display: grid; gap: .75rem; }
+.moments-list .moment-body > * { min-width: 0; }
+.moments-list .moment-head > div { min-width: 0; }
+.moments-list .moment-time,
+.moments-list .moment-loc { color: var(--swiss-muted); }
+.moments-list .moment-actions .moment-manage { margin-inline-start: auto; }
+.site-main .moments-list .moment-actions .bs-btn {
+  --bs-btn-padding-x: .625rem;
+  --bs-btn-padding-y: .25rem;
+  --bs-btn-font-family: var(--font-body);
+  --bs-btn-font-size: .8125rem;
+  --bs-btn-font-weight: 500;
+  --bs-btn-color: var(--swiss-muted);
+  --bs-btn-border-width: 0;
+  --bs-btn-border-radius: 0;
+  --bs-btn-hover-color: var(--swiss-ink);
+  --bs-btn-hover-bg: transparent;
+  --bs-btn-focus-box-shadow: 0 0 0 2px var(--swiss-moss);
+  --bs-btn-disabled-color: var(--swiss-muted);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: transparent;
+  display: inline-flex;
+  min-width: 44px;
+  flex: 0 0 auto;
+  justify-content: center;
+  transform: none;
+}
+.site-main .moments-list .moment-actions .bs-btn[aria-pressed="true"],
+.site-main .moments-list .moment-actions .bs-btn[aria-expanded="true"] {
+  --bs-btn-color: var(--swiss-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-main .moments-list .moment-actions .bs-btn { transition: none; }
+}

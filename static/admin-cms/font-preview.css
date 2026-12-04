@@ -435,17 +435,6 @@ body {
   width: min(72%, 520px);
 }
 
-.fp-stage::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(90deg, rgba(31, 31, 31, .06) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(rgba(31, 31, 31, .06) 1px, transparent 1px) 0 0 / 32px 32px;
-  content: "";
-  opacity: .5;
-}
-
 .fp-stage[data-align="left-bottom"] {
   align-items: end;
   justify-items: start;

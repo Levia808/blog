@@ -13,7 +13,7 @@
 {{- end }}
 {{- if $src }}
 <figure class="media-block{{ with $class }} {{ . }}{{ end }}">
-  <audio class="media-audio" controls preload="metadata">
+  <audio class="media-audio" controls preload="none">
     <source src="{{ $resolved | safeURL }}" type="audio/mpeg">
     你的浏览器不支持 HTML5 音频。
   </audio>

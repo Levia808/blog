@@ -20,7 +20,6 @@
   --swiss-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --swiss-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --swiss-shadow: 0 18px 50px rgba(74, 74, 74, 0.08);
-  --swiss-grid-line: rgba(74, 74, 74, 0.055);
 }
 
 [data-theme="dark"] body.site-has-nav {
@@ -39,7 +38,6 @@
   --swiss-moss-veil: rgba(166, 166, 166, 0.12);
   --swiss-danger: #9d9d9d;
   --swiss-shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
-  --swiss-grid-line: rgba(232, 232, 232, 0.035);
 }
 
 body:not(.home-page),
@@ -51,18 +49,11 @@ body:not(.home-page):not(.admin-only):not(.login-only) {
   color: var(--swiss-text);
 }
 
-body:not(.home-page):not(.admin-only):not(.login-only):not(.moments-page-view) .site-main {
-  background:
-    linear-gradient(90deg, transparent calc(100% - 1px), var(--swiss-grid-line, rgba(74, 74, 74, 0.055)) 0) 0 0 / calc(100% / 12) 100%,
-    var(--swiss-bg);
-}
-
-.home-page .hero-home + .blog-home {
+body:not(.home-page):not(.admin-only):not(.login-only) .site-main {
   background: var(--swiss-bg);
 }
 
-/* The moments feed should use a clean background without the global column texture. */
-body.moments-page-view .site-main {
+.home-page .hero-home + .blog-home {
   background: var(--swiss-bg);
 }
 
@@ -222,7 +213,6 @@ body.moments-page-view .site-main {
 .site-main .pn-card,
 .site-main .moments-composer,
 .site-main .moments-login-wall,
-.site-main .moment-card,
 .site-main .page-state,
 .site-main .notfound-box,
 .site-main .search-box,
@@ -245,7 +235,6 @@ body.moments-page-view .site-main {
 .site-main .post-card-cover,
 .site-main .post-card-feature,
 .site-main .pn-card,
-.site-main .moment-card,
 .site-main .stat,
 .site-main .media-item,
 .site-main .admin-media-item,
@@ -265,7 +254,6 @@ body.moments-page-view .site-main {
 .site-main .post-card-feature:hover,
 .site-main .post-card-feature:focus-within,
 .site-main .pn-card:hover,
-.site-main .moment-card:hover,
 .site-main .stat:hover,
 .site-main .media-item:hover,
 .site-main .admin-media-item:hover {
@@ -496,7 +484,6 @@ body.moments-page-view .site-main {
 .site-main .article-body td,
 .site-main .article-tags,
 .site-main .native-comments,
-.site-main .moment-actions,
 .site-main .moment-comments,
 .site-main .comment-editor-tabs,
 .site-main .admin-table th,
@@ -781,9 +768,7 @@ body.moments-page-view .site-main {
   position: relative;
   min-height: 246px;
   overflow: hidden;
-  background:
-    linear-gradient(90deg, transparent calc(100% - 1px), rgba(74, 74, 74, 0.08) 0) 0 0 / 28px 28px,
-    var(--swiss-soft);
+  background: var(--swiss-soft);
 }
 
 .site-main .archive-cover img,
@@ -1233,9 +1218,7 @@ body.moments-page-view .site-main {
 .site-main .page-state,
 .site-main .state-card {
   border-color: var(--swiss-line);
-  background:
-    linear-gradient(90deg, transparent calc(100% - 1px), rgba(74, 74, 74, 0.06) 0) 0 0 / 24px 24px,
-    color-mix(in srgb, var(--swiss-surface) 90%, var(--swiss-soft));
+  background: color-mix(in srgb, var(--swiss-surface) 90%, var(--swiss-soft));
 }
 
 .site-main .comments-auth-wall p,
@@ -1273,9 +1256,7 @@ body.moments-page-view .site-main {
 }
 
 body.login-only .login-page {
-  background:
-    linear-gradient(90deg, transparent calc(100% - 1px), var(--swiss-grid-line, rgba(74, 74, 74, 0.055)) 0) 0 0 / calc(100% / 12) 100%,
-    var(--swiss-bg);
+  background: var(--swiss-bg);
   color: var(--swiss-text);
 }
 
@@ -1330,9 +1311,7 @@ body.admin-only {
 
 body.admin-only .admin-wrap,
 body.admin-only .an-content {
-  background:
-    linear-gradient(90deg, transparent calc(100% - 1px), var(--swiss-grid-line, rgba(74, 74, 74, 0.055)) 0) 0 0 / calc(100% / 12) 100%,
-    var(--swiss-bg);
+  background: var(--swiss-bg);
 }
 
 body.admin-only .admin-shell {
@@ -2382,41 +2361,18 @@ html.js .moments-page .list-header.reveal-visible .list-count { transition-delay
 .site-main .moments-list {
   gap: clamp(18px, 2.4vw, 30px);
 }
+/* Card surfaces come from Bootstrap. Keep the feed entrance motion only. */
 .site-main .moment-card {
-  position: relative;
-  overflow: clip;
-  padding-top: 22px;
   opacity: 0;
-  transform: translate3d(0, 34px, 0) scale(.992);
-  clip-path: inset(0 0 18% 0);
-  transition:
-    opacity 620ms var(--swiss-ease),
-    transform 620ms var(--swiss-ease),
-    clip-path 760ms var(--swiss-ease),
-    border-color 280ms var(--swiss-ease),
-    background-color 280ms var(--swiss-ease),
-    box-shadow 280ms var(--swiss-ease);
-}
-.site-main .moment-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 3px;
-  height: 100%;
-  background: var(--swiss-moss);
-  transform: scaleY(0);
-  transform-origin: top;
-  transition: transform 720ms var(--swiss-ease) 120ms;
+  transform: translateY(24px);
+  transition: opacity 620ms var(--swiss-ease), transform 620ms var(--swiss-ease);
 }
 .site-main .moment-card.moment-card-in {
   opacity: 1;
   transform: none;
-  clip-path: inset(0);
   transition-delay: calc(var(--moment-order, 0) * 34ms);
 }
-.site-main .moment-card.moment-card-in::before { transform: scaleY(1); }
-.site-main .moment-card.moment-card-in:hover { transform: translate3d(0, -5px, 0); }
+.site-main .moment-card.is-menu-open { z-index: 30; }
 
 .site-main .moment-card .moment-head,
 .site-main .moment-card .moment-content,
@@ -2481,18 +2437,9 @@ html.js .moments-page .list-header.reveal-visible .list-count { transition-delay
   filter: saturate(1) contrast(1.035);
 }
 
-@media (max-width: 700px) {
-  .site-main .moment-card {
-    clip-path: inset(0 0 10% 0);
-    transform: translate3d(0, 24px, 0) scale(.996);
-  }
-  .site-main .moment-card::before { width: 2px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .moments-page .list-header::after,
   .site-main .moment-card,
-  .site-main .moment-card::before,
   .site-main .moment-card .moment-head,
   .site-main .moment-card .moment-content,
   .site-main .moment-card .moment-loc,
@@ -3592,12 +3539,6 @@ html.pwa-splash-seen .welcome-avatar { animation: none; }
   background: transparent;
 }
 
-.site-main .moment-actions {
-  gap: 20px;
-  padding-top: 12px;
-  border-top: 0;
-}
-
 .site-main .moment-action-btn {
   min-height: 40px;
   gap: 8px;
@@ -3686,12 +3627,10 @@ html[data-theme="dark"] .site-main .moment-manage-item:focus-visible { backgroun
   html[data-theme="dark"].pwa-standalone .site-main .moment-manage-menu { background: rgba(32, 32, 32, .88); }
 
   /* The menu opens upward from the action row. Lift only the active PWA card
-     and remove the card's animation clip so the sheet can escape its surface. */
+     so the sheet stays above neighbouring cards. */
   html.pwa-standalone .site-main .moments-list { overflow: visible; }
   html.pwa-standalone .site-main .moment-card.is-menu-open {
     z-index: 60;
-    overflow: visible;
-    clip-path: none;
   }
   html.pwa-standalone .site-main .moment-card.is-menu-open .moment-manage-menu {
     z-index: 61;
@@ -3899,7 +3838,6 @@ body.login-only .login-switch { margin-top: 20px; }
 body.login-only .login-hero-col { display: none !important; }
 
 @media (max-width: 860px) {
-  .site-main .moment-actions { gap: 16px; }
   .site-main .moment-action-btn,
   .site-main .comments-list .mcc-act { min-height: 44px; }
   .site-main .comments-auth-wall,

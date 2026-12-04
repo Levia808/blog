@@ -70,6 +70,7 @@ async function testBindings() {
     console: { error() {} }, WeakMap, clearTimeout, setTimeout, URLSearchParams,
     FormData: class { constructor(form) { this.values = form.values; } get(key) { return this.values[key]; } }
   });
+  vm.runInContext(read('static/js/avatar-cache.js'), context);
   vm.runInContext(read('static/js/auth-ui.js'), context);
   const theme = read('themes/brutalism/static/js/theme.js');
   const a = theme.indexOf('  function initLoginPage()');

@@ -166,7 +166,23 @@
     return u.replace(/&?(?:width|height|_nc_?[a-z]*|resize)[^&]*/gi, '');
   }
 
+  // Decode a Threads preview only when its video approaches the viewport.
+  var threadsVideoObserver = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries, observer) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      observer.unobserve(entry.target);
+      if (entry.target.isConnected) entry.target.preload = 'auto';
+    });
+  }, { rootMargin: '240px 0px' }) : null;
+
+  function unobserveThreadsVideos(card) {
+    if (threadsVideoObserver) card.querySelectorAll('.th-media-item video').forEach(function (video) {
+      threadsVideoObserver.unobserve(video);
+    });
+  }
+
   function renderThreadsCard(card, d) {
+    if (!card.isConnected) return;
     var author = d.display_name || d.author || 'unknown';
     var handle = d.handle || ('@' + String(d.author || ''));
     var timeHtml = d.time
@@ -189,7 +205,7 @@
         if (m.type === 'video') {
           /* 视频: 与图片卡片保持同一预览视觉; 悬停静音预览, 点击可播放/暂停 */
           return '<span class="th-media-item is-video">' +
-            '<video src="' + escapeHtml(m.url) + '" muted playsinline preload="auto" data-orig="' + escapeHtml(m.url) + '" data-ratio-w="' + (Number(m.width) || 0) + '" data-ratio-h="' + (Number(m.height) || 0) + '"></video>' +
+            '<video src="' + escapeHtml(m.url) + '" muted playsinline preload="none" data-orig="' + escapeHtml(m.url) + '" data-ratio-w="' + (Number(m.width) || 0) + '" data-ratio-h="' + (Number(m.height) || 0) + '"></video>' +
             '<button type="button" class="th-video-play" aria-label="播放"><span class="th-video-icon"></span></button>' +
             '</span>';
         }
@@ -239,6 +255,9 @@
         card.style.opacity = '1';
         card.style.transform = 'none';
         layoutThreadsMedia(card);
+        if (threadsVideoObserver && card.isConnected) card.querySelectorAll('.th-media-item video').forEach(function (video) {
+          threadsVideoObserver.observe(video);
+        });
         var thWrap = card.querySelector('.th-media-wrap');
         if (thWrap) syncThreadsNav(thWrap);
         /* 容器宽度可能未稳定 (动画/懒布局): 延迟再排一次 */
@@ -1468,10 +1487,11 @@
     var likeCount = (moment.moment_likes && moment.moment_likes.length) || 0;
     var commentCount = (moment.moment_comments && moment.moment_comments.length) || 0;
     var canManage = canManageMoment(moment);
-    return '<article class="moment-card" data-moment-id="' + moment.id + '">' +
-      '<div class="moment-head">' + avatarHtml(p, 'moment-avatar', 'moment-avatar-fallback') +
+    return '<article class="moment-card card" data-moment-id="' + moment.id + '">' +
+      '<div class="moment-head card-header">' + avatarHtml(p, 'moment-avatar', 'moment-avatar-fallback') +
       '<div><div class="moment-author">' + escapeHtml(name) + '</div>' +
       '<div class="moment-time">' + fmtTime(moment.created_at) + '</div></div></div>' +
+      '<div class="moment-body card-body">' +
       (moment.content ? '<div class="moment-content">' + renderMarkdown(moment.content) + '</div>' : '') +
       (moment.location && moment.location.name
         ? '<div class="moment-loc">📍 ' + escapeHtml(moment.location.name) + '</div>'
@@ -1486,11 +1506,11 @@
       '<button type="button" class="moment-action-btn" data-moment-cancel-edit="' + moment.id + '" aria-label="取消编辑">' + textIconMarkup('×') + '</button>' +
       '</div><p class="auth-error moment-edit-error" data-moment-edit-error="' + moment.id + '" hidden></p></div>' : '') +
       '<div class="moment-actions">' +
-      '<button type="button" class="moment-action-btn' + (liked ? ' is-liked' : '') + '" data-moment-like="' + moment.id + '" aria-label="' + (liked ? '取消点赞' : '点赞') + '" aria-pressed="' + liked + '">' +
+      '<button type="button" class="moment-action-btn bs-btn' + (liked ? ' is-liked' : '') + '" data-moment-like="' + moment.id + '" aria-label="' + (liked ? '取消点赞' : '点赞') + '" aria-pressed="' + liked + '">' +
       heartMarkup() + '<span class="ma-label visually-hidden">' + (liked ? '已赞' : '点赞') + '</span><span class="ma-count">' + likeCount + '</span></button>' +
-      '<button type="button" class="moment-action-btn" data-moment-toggle-comments="' + moment.id + '" aria-expanded="false" aria-label="展开评论">' + commentMarkup() + '<span class="ma-count">' + commentCount + '</span></button>' +
+      '<button type="button" class="moment-action-btn bs-btn" data-moment-toggle-comments="' + moment.id + '" aria-expanded="false" aria-label="展开评论">' + commentMarkup() + '<span class="ma-count">' + commentCount + '</span></button>' +
       (canManage ? '<div class="moment-manage">' +
-      '<button type="button" class="moment-action-btn moment-manage-toggle" data-moment-manage-toggle aria-label="编辑动态选项" aria-haspopup="menu" aria-expanded="false"><span class="action-glyph" aria-hidden="true">•••</span></button>' +
+      '<button type="button" class="moment-action-btn moment-manage-toggle bs-btn" data-moment-manage-toggle aria-label="编辑动态选项" aria-haspopup="menu" aria-expanded="false"><span class="action-glyph" aria-hidden="true">•••</span></button>' +
       '<div class="moment-manage-menu" data-moment-manage-menu role="menu" hidden>' +
       '<button type="button" class="moment-manage-item" data-moment-edit="' + moment.id + '" role="menuitem">' + textIconMarkup('✎') + '<span>编辑</span></button>' +
       (currentProfile && currentProfile.role === 'superadmin' ? '<button type="button" class="moment-manage-item" data-moment-visibility="' + moment.id + '" role="menuitem">' + visibilityMarkup() + '<span>可见性</span></button>' : '') +
@@ -1501,7 +1521,7 @@
       renderComments(moment) +
       '<div class="moment-comment-input"><input type="text" placeholder="写评论…" data-moment-comment-input="' + moment.id + '">' +
       '<button type="button" data-moment-comment-submit="' + moment.id + '">发送</button></div>' +
-      '</div></article>';
+      '</div></div></article>';
   }
 
   // 查询降级链: 新版表(回复+评论赞) → 无评论赞 → 旧表(无回复) → 无关系(裸表)
@@ -1884,6 +1904,7 @@
         if (cardRevealObserver) cardRevealObserver.unobserve(card);
         destroyEditSortable(card.dataset.momentId);
         revokeEditMediaBlobs(card);
+        unobserveThreadsVideos(card);
         card.remove();
       });
       listEl.innerHTML = '<div class="moments-empty">还没有动态，发布第一条吧。</div>';
@@ -1898,6 +1919,7 @@
         if (cardRevealObserver) cardRevealObserver.unobserve(card);
         destroyEditSortable(id);
         revokeEditMediaBlobs(card);
+        unobserveThreadsVideos(card);
         card.remove();
       }
     });
@@ -1921,6 +1943,7 @@
         if (cardRevealObserver) cardRevealObserver.unobserve(existing);
         destroyEditSortable(id);
         revokeEditMediaBlobs(existing);
+        unobserveThreadsVideos(existing);
         existing.replaceWith(node);
       } else if (prevSibling) {
         prevSibling.after(node);

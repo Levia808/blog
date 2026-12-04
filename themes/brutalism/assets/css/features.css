@@ -987,25 +987,6 @@ body.admin-only { overflow: hidden; height: 100vh; }
 .moments-list { display: flex; flex-direction: column; gap: 16px; }
 .moments-history-status:not([hidden]) { display: block; margin: 20px auto 0; padding: 12px; color: var(--muted); font-size: 13px; text-align: center; }
 .moments-history-status.is-complete { opacity: .7; }
-.moment-card {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  /* 入场动画: 渲染即隐藏 (opacity 0), 加 .moment-card-in 后平滑上浮 — 杜绝闪烁 */
-  opacity: 0;
-  transform: translateY(22px);
-}
-.moment-card.moment-card-in {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity .46s cubic-bezier(.22, .61, .36, 1),
-    transform .46s cubic-bezier(.22, .61, .36, 1);
-}
 .moment-head { display: flex; align-items: center; gap: 12px; }
 .moment-avatar {
   width: 40px; height: 40px;
@@ -1130,7 +1111,7 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
   border-radius: 2px;
   pointer-events: none;
 }
-.moment-actions { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+.moment-actions { display: flex; align-items: center; gap: 8px; }
 .moment-action-btn {
   display: inline-flex;
   align-items: center;
@@ -1508,7 +1489,6 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
   .moments-wrap { max-width: none; }
 }
 @media (max-width: 480px) {
-  .moment-card { padding: 14px 12px; }
   .moment-content { font-size: 13px; }
 }
 
@@ -1698,7 +1678,6 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
 .settings-form,
 .card-preview,
 .moments-composer,
-.moment-card,
 .moments-login-wall,
 .moments-empty {
   border-radius: var(--ax-radius-container, 6px);

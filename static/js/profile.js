@@ -59,8 +59,9 @@
 
     window.__profileData = profile;
     var avatar = document.getElementById('profileAvatar');
-    avatar.src = profile.avatar_url || profile.github_avatar_url || meta.avatar_url || '';
-    if (pendingAvatarPreviewUrl && avatar.src !== pendingAvatarPreviewUrl) {
+    var avatarSource = profile.avatar_url || profile.github_avatar_url || meta.avatar_url || '';
+    window.BlogAvatar.set([avatar], user.id, avatarSource);
+    if (pendingAvatarPreviewUrl && avatarSource !== pendingAvatarPreviewUrl) {
       URL.revokeObjectURL(pendingAvatarPreviewUrl);
       pendingAvatarPreviewUrl = null;
     }
@@ -132,8 +133,8 @@
             file: file, fileName: file.name, fileType: file.type, lastModified: file.lastModified || Date.now()
           }, 'profile:avatar');
           pendingAvatarPreviewUrl = preview;
-          img.src = preview;
           img.onerror = function () { img.src = previous; };
+          window.BlogAvatar.set([img], user.id, preview);
         } catch (err) {
           URL.revokeObjectURL(preview);
           var error = document.getElementById('profileError');
@@ -144,7 +145,6 @@
       }
       try {
         var url = await Profile.uploadAvatar(user.id, file);
-        img.src = url;
         img.style.opacity = '0.3';
         img.onload = function () { img.style.opacity = '1'; URL.revokeObjectURL(preview); };
         img.onerror = function () {
@@ -154,6 +154,8 @@
           letter.textContent = (url || '?').charAt(0);
           this.parentNode.replaceChild(letter, this);
         };
+        window.BlogAvatar.set([img], user.id, url);
+        if (window.BlogAuth) window.BlogAuth.updateUI();
       } catch (err) {
         URL.revokeObjectURL(preview);
         var error = document.getElementById('profileError');
@@ -187,7 +189,8 @@
           return;
         }
         Profile.linkGitHub(user.id, gh).then(function (updated) {
-          document.getElementById('profileAvatar').src = updated.avatar_url;
+          window.BlogAvatar.set([document.getElementById('profileAvatar')], user.id, updated.avatar_url);
+          if (window.BlogAuth) window.BlogAuth.updateUI();
           document.getElementById('profileGithub').innerHTML =
             '<a href="https://github.com/' + updated.github_username + '" target="_blank" rel="noopener">GitHub: @' + updated.github_username + '</a>';
         }).catch(function (err) {
