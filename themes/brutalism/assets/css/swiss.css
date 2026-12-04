@@ -931,7 +931,6 @@ body:not(.home-page):not(.admin-only):not(.login-only) .site-main {
   box-shadow: var(--swiss-shadow);
 }
 
-.site-main .sb-input-wrap,
 .site-main .auth-input,
 .site-main #commentInput,
 .site-main .comment-preview,
@@ -952,7 +951,6 @@ body:not(.home-page):not(.admin-only):not(.login-only) .site-main {
   border-radius: var(--swiss-radius);
 }
 
-.site-main .sb-input-wrap:focus-within,
 .site-main .auth-input:focus,
 .site-main #commentInput:focus,
 .site-main .moments-composer textarea:focus,
@@ -970,7 +968,6 @@ body:not(.home-page):not(.admin-only):not(.login-only) .site-main {
   box-shadow: 0 0 0 3px rgba(74, 74, 74, 0.16);
 }
 
-.site-main .sb-prefix,
 .site-main .auth-link,
 .site-main .moment-comment .mcc-author,
 .site-main .moment-action-btn.is-liked,
@@ -1731,67 +1728,6 @@ body.admin-only .btn-primary {
   margin: 0 auto;
   padding: clamp(36px, 5vw, 64px) 0 clamp(80px, 9vw, 120px);
 }
-
-/* 命令框 */
-.search-cmd {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 6px 0 14px;
-  border-bottom: 2px solid var(--swiss-ink);
-  transition: border-color 0.3s var(--swiss-ease);
-}
-.search-cmd:hover, .search-cmd.focused { border-bottom-color: var(--swiss-moss); }
-.search-dollar {
-  font-family: var(--font-mono);
-  font-size: clamp(20px, 2.4vw, 28px);
-  color: var(--swiss-moss);
-  font-weight: 500;
-  flex: none;
-  transition: transform 0.3s var(--swiss-ease), color 0.3s;
-}
-.search-cmd:hover .search-dollar { transform: translateX(4px); color: var(--swiss-ink); }
-.search-cmd.focused .search-dollar { transform: translateX(4px); color: var(--swiss-moss); }
-.search-cmd input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: none;
-  outline: none;
-  font-family: var(--font-display);
-  font-size: clamp(20px, 2.4vw, 30px);
-  font-weight: 500;
-  color: var(--swiss-ink);
-  letter-spacing: -0.02em;
-  padding: 2px 0;
-}
-.search-cmd input::placeholder { color: var(--swiss-faint); font-weight: 400; }
-.search-cmd input { caret-color: var(--swiss-moss); }
-.search-clear {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--swiss-line);
-  border-radius: 50%;
-  background: none;
-  color: var(--swiss-muted);
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0;
-  transform: scale(0.6);
-  pointer-events: none;
-  transition: opacity 0.25s var(--swiss-ease), transform 0.3s var(--swiss-ease-out), border-color 0.25s, color 0.25s, background-color 0.25s;
-}
-.search-clear.show { opacity: 1; transform: scale(1); pointer-events: auto; }
-.search-clear:hover {
-  border-color: var(--swiss-moss);
-  color: var(--swiss-moss);
-  background: var(--swiss-moss-veil);
-  transform: scale(1.08) rotate(90deg);
-}
-.search-clear:active { transform: scale(0.94) rotate(90deg); }
 
 .search-hint {
   display: flex;
@@ -2813,12 +2749,6 @@ html.js .moments-page .list-header.reveal-visible .list-count { transition-delay
     min-width: 0;
     white-space: normal;
     line-height: 1.5;
-  }
-
-  .mlp-search {
-    box-sizing: border-box;
-    min-height: 48px;
-    font-size: 16px;
   }
 
   .mlp-list {

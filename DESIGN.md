@@ -35,3 +35,10 @@ This is the project’s own design guide. It adapts the Apple and Linear referen
 - `VoltAgent/awesome-design-md` — Apple: restrained chrome and edge-to-edge product framing.
 - `VoltAgent/awesome-design-md` — Linear: quiet hierarchy, hairline surfaces, and intentional accent use.
 - These are inspiration only; project tokens in `themes/brutalism/assets/css/swiss.css` remain authoritative.
+
+## Selected open-source components
+
+- Bencho ([MIT](static/vendor/licenses/bencho.txt), source revision `2702ce8f983519794a9268bb61abd8c282b66fa7`): [Label input](https://bencho.dev/blocks/label-input) for public email/password fields and [Like](https://bencho.dev/blocks/like) for moments and their comments. Ported to Hugo and the existing JavaScript; only the display layer changes. The three inline icons retain their [Lucide attribution](static/vendor/licenses/lucide.txt). Likes use the Ink palette with no particles or enclosing tray.
+- Uiverse.io Galaxy ([MIT](static/vendor/licenses/uiverse-galaxy.txt), source revision `adbd2adde0a299a3956ea288fb444ec01891ca41`): [elijahgummer’s checkbox](https://uiverse.io/elijahgummer/foolish-bulldog-87) for “记住我” and [mrhyddenn’s spinner](https://uiverse.io/mrhyddenn/calm-snail-67) for indeterminate media and admin loading. Both retain the blog’s neutral palette and reduced-motion fallbacks.
+- 全站文章搜索（独立页及快捷浮层）与动态地点搜索共用 Galaxy 的 [alexruix 搜索框](https://uiverse.io/alexruix/slippery-frog-10)，保留原有检索和键盘流程。动态列表与个人中心沿用同一个 Galaxy 加载指示器。
+- 后台通知使用 Bencho 的 [Toast Stack](https://bencho.dev/blocks/toast-stack)：保留原有消息、触发点和时长，桌面叠放并在悬停时展开，触屏直接显示消息。沿用黑白灰、细边框和清晰状态图标，无装饰阴影。

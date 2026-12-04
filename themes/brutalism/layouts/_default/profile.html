@@ -7,7 +7,7 @@
     </header>
     <div class="article-body">
       <div class="profile-page" id="profilePage">
-        <div id="profileLoading" class="page-state"><p>加载中…</p></div>
+        <div id="profileLoading" class="page-state" role="status"><span class="galaxy-spinner" aria-hidden="true"></span><p>加载中…</p></div>
         <div id="profileLoggedOut" class="page-state" hidden>
           <h2>需要登录</h2><p>登录后可查看和编辑你的个人主页。</p>
           <button class="auth-btn auth-btn-primary" onclick="BlogAuth.open('login')">登录</button>

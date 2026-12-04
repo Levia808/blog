@@ -34,7 +34,7 @@
     <div class="drawer-foot mono">build {{ now.Year }} · hugo v{{ hugo.Version }}</div>
   </aside>
   <div class="admin-shell" id="adminPage">
-    <div id="adminLoading" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;"><span class="spinner-modern" aria-hidden="true"></span><span class="state-tag">[ 加载中 ]</span><p>正在加载管理面板…</p></div>
+    <div id="adminLoading" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;"><span class="galaxy-spinner" aria-hidden="true"></span><span class="state-tag">[ 加载中 ]</span><p>正在加载管理面板…</p></div>
     <div id="adminUnauthorized" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;" hidden><span class="state-tag">[ 管理入口 ]</span><h2 style="font-size:18px;font-weight:500;color:var(--white);font-family:var(--font-display);">登录后管理内容</h2><p>完整后台需要博客管理员账号。仓库协作者可单独授权 GitHub 发布媒体。</p><a href="{{ "login/?redirect=%2Fadmin%2F" | relLangURL }}" class="btn btn-primary">登录博客后台</a><button type="button" id="repositoryMediaAuth" class="btn">GitHub 媒体发布</button><p id="repositoryAuthError" class="auth-error" role="alert" hidden></p><a href="{{ "" | relLangURL }}" class="btn">返回首页</a></div>
     <section id="repositoryMediaPanel" class="repository-media-panel" hidden>
       <div class="an-head"><div><p class="an-head-sub" id="repositoryIdentity"></p><h2>媒体发布</h2></div><button type="button" class="btn" id="repositoryLogout">退出 GitHub 发布</button></div>
@@ -389,6 +389,6 @@
       </div>
     </div>
   </div>
-  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+  <div class="bencho-toast-stack" id="toastWrap" aria-live="polite"></div>
 </div>
 {{- end }}

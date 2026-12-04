@@ -943,38 +943,6 @@ html.js [data-reveal].reveal-visible {
   z-index: 100;
 }
 .search-box { width: 480px; max-width: 90vw; }
-.sb-input-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  transition: border-color var(--dur-slow);
-}
-.sb-input-wrap:focus-within { border-color: var(--accent); }
-.sb-prefix { font-family: var(--font-mono); font-size: 14px; color: var(--accent); }
-.sb-input-wrap input {
-  flex: 1;
-  background: none;
-  border: none;
-  color: var(--fg);
-  font-size: 16px;
-  outline: none;
-  font-family: inherit;
-}
-.sb-input-wrap input::placeholder { color: var(--faint); }
-.sb-close {
-  background: none;
-  border: none;
-  color: var(--faint);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  transition: transform var(--dur-fast), color var(--dur-slow);
-}
-.sb-close:hover { transform: scale(1.1); color: var(--fg); }
 .sb-hint { font-size: 11px; color: var(--faint); margin-top: 8px; font-family: var(--font-mono); }
 .sb-status { font-size: 11px; color: var(--muted); margin-top: 12px; font-family: var(--font-mono); }
 .sb-results { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
@@ -1592,9 +1560,6 @@ html.js [data-reveal].reveal-visible {
 .pw-visible .icon-eye-off { display: block; }
 .login-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .login-remember { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--fg); }
-.custom-checkbox { appearance: none; width: 16px; height: 16px; border: 1.5px solid var(--border); border-radius: 5px; position: relative; cursor: pointer; transition: background .15s, border-color .15s; flex: none; }
-.custom-checkbox:checked { background: var(--accent); border-color: var(--accent); }
-.custom-checkbox:checked::after { content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .login-link { color: var(--accent); transition: color .2s, text-decoration-color .2s; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 .login-link:hover { color: var(--accent); text-decoration-color: var(--accent); }
 .login-submit { width: 100%; background: var(--accent); color: var(--bg); border: 0; border-radius: 16px; padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: filter .2s, transform .15s; font-family: inherit; }
@@ -1689,9 +1654,6 @@ body.page-leave {
   background: linear-gradient(180deg, rgba(22,22,22,.28), rgba(22,22,22,.55)); transition: opacity .35s ease; pointer-events: none; }
 .video-loading.hide { opacity: 0; pointer-events: none; }
 .video-loading--bg { background: linear-gradient(180deg, rgba(22,22,22,.35), rgba(22,22,22,.6)); }
-.video-spinner { width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.22); border-top-color: var(--accent);
-  animation: videoSpin .9s linear infinite; }
-@keyframes videoSpin { to { transform: rotate(360deg); } }
 .media-video-wrap { position: relative; }
 .media-video-wrap .video-loading { border-radius: 8px; }
 
@@ -1778,7 +1740,6 @@ button,
 .theme-toggle,
 .nav-login-btn,
 .drawer-close,
-.sb-close,
 .login-submit,
 .login-google,
 .moment-action-btn {
@@ -1816,8 +1777,7 @@ button,
 
 .nf-icon-btn,
 .theme-toggle,
-.drawer-close,
-.sb-close {
+.drawer-close {
   width: 38px;
   height: 38px;
   border-radius: var(--ax-radius-element);
@@ -1831,8 +1791,7 @@ button,
 }
 .nf-icon-btn:hover,
 .theme-toggle:hover,
-.drawer-close:hover,
-.sb-close:hover {
+.drawer-close:hover {
   transform: translateY(-1px);
   background: color-mix(in srgb, var(--accent) 10%, var(--ax-surface-muted));
   border-color: var(--ax-accent);
@@ -2132,16 +2091,6 @@ html.js .home-page.home-nav-collapsed.nav-is-hidden .ht-wrap {
   max-width: 720px;
   padding: var(--ax-space-4);
 }
-.sb-input-wrap {
-  min-height: 48px;
-  border-radius: var(--ax-radius-element);
-  background: var(--ax-bg);
-  border: 1px solid var(--ax-border);
-}
-.sb-input-wrap:focus-within {
-  border-color: var(--ax-accent);
-  box-shadow: var(--ax-focus);
-}
 .sb-results a,
 .sb-results button,
 .sb-result {
@@ -2182,9 +2131,6 @@ html.js .home-page.home-nav-collapsed.nav-is-hidden .ht-wrap {
 .sf-field select:focus {
   border-color: var(--ax-accent);
   box-shadow: var(--ax-focus);
-}
-.custom-checkbox {
-  border-radius: var(--ax-radius-element);
 }
 
 @media (max-width: 700px) {

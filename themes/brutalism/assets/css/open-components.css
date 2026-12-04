@@ -1,0 +1,245 @@
+/* Bencho Label Input (Lorenzo Cabra, MIT), scoped to native Hugo form fields. */
+.lbi { --lbi-x: 14px; min-width: 0; padding-top: 9px; }
+.lbi-modal { margin-bottom: 12px; }
+.lbi-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.lbi-box { position: relative; height: 52px; border-radius: 8px; }
+.lbi-ring { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.lbi-ring path {
+  fill: none;
+  stroke: var(--swiss-line-strong, var(--border));
+  stroke-width: 1;
+  stroke-linecap: butt;
+  transition: stroke 220ms ease, stroke-width 220ms ease;
+}
+.lbi-box:has(.lbi-field:focus) .lbi-ring path { stroke: var(--fg); stroke-width: 1.5; }
+.lbi-gap {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 0;
+  transition: stroke 220ms ease, stroke-width 220ms ease,
+    stroke-dashoffset 260ms cubic-bezier(.22, 1, .36, 1);
+}
+.lbi-box:has(.lbi-field:is(:focus, :not(:placeholder-shown))) .lbi-gap { stroke-dashoffset: -1; }
+.lbi-label {
+  position: absolute;
+  z-index: 1;
+  left: var(--lbi-x);
+  top: 50%;
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: -.01em;
+  white-space: pre;
+  color: var(--muted);
+  transform-origin: left center;
+  transform: translateY(-50%);
+  transition: transform 260ms cubic-bezier(.22, 1, .36, 1), color 220ms ease;
+  cursor: text;
+  user-select: none;
+}
+.lbi-box:has(.lbi-field:is(:focus, :not(:placeholder-shown))) .lbi-label {
+  transform: translateY(-50%) translateY(-26px) scale(.78);
+  color: var(--fg);
+}
+.lbi-label > span[aria-hidden] { display: inline-block; }
+.lbi-box:has(.lbi-field:focus) .lbi-label > span[aria-hidden] {
+  animation: lbi-hop 280ms cubic-bezier(.3, .7, .3, 1) both;
+  animation-delay: calc(var(--i) * 24ms);
+}
+.lbi-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--lbi-x);
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--fg);
+}
+.lbi-outline-ready .lbi-field { border-color: transparent; outline: none; }
+.lbi-box--secret:has(.lbi-eye:not([hidden])) .lbi-field { padding-right: 51px; }
+.lbi-field[data-flip="1"] { animation: lbi-flip-a 260ms ease-out; }
+.lbi-field[data-flip="0"] { animation: lbi-flip-b 260ms ease-out; }
+.lbi-eye:not([hidden]) {
+  position: absolute;
+  right: 3px;
+  top: 4px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 160ms ease, scale 160ms cubic-bezier(.22, 1, .36, 1);
+}
+.lbi-eye:hover { color: var(--fg); }
+.lbi-eye:active { scale: .96; }
+.lbi-eye svg { grid-area: 1 / 1; transition: opacity 220ms ease, scale 220ms cubic-bezier(.22, 1, .36, 1), filter 220ms ease; }
+.lbi-eye[aria-pressed="false"] svg:last-child, .lbi-eye[aria-pressed="true"] svg:first-child {
+  opacity: 0; scale: .7; filter: blur(2px);
+}
+@keyframes lbi-hop {
+  0%, 100% { transform: translateY(0); }
+  38% { transform: translateY(-1px); }
+}
+@keyframes lbi-flip-a { from { filter: blur(3px); opacity: .5; } }
+@keyframes lbi-flip-b { from { filter: blur(3px); opacity: .5; } }
+
+/* Bencho Like (Ink, burst=0), without the demo's pill or frame. */
+.site-main .lk { gap: 6px; min-width: 44px; min-height: 44px; }
+.lk-heart { position: relative; display: grid; place-items: center; width: 20px; height: 20px; flex: 0 0 20px; }
+.lk-glyph { display: grid; }
+.lk[aria-pressed="true"] .lk-glyph svg { fill: currentColor; }
+.lk-glyph[data-on] { animation: lk-pop 340ms cubic-bezier(.3, 1.5, .4, 1) both; }
+.lk-count { display: flex; font-variant-numeric: tabular-nums; line-height: 1; }
+.lk-wheel { position: relative; display: inline-block; height: 1.25em; overflow: hidden; }
+.lk-digit { display: block; line-height: 1.25em; }
+.lk-digit--exit { position: absolute; inset: 0; }
+@keyframes lk-pop { 0% { scale: .6; } 45% { scale: 1.16; } 100% { scale: 1; } }
+
+/* From Uiverse.io by elijahgummer — foolish-bulldog-87 (MIT). */
+.login-remember { position: relative; }
+.galaxy-check-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.galaxy-check {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border: 1px solid var(--muted);
+  border-radius: .2rem;
+  fill: none;
+  stroke: var(--bg);
+  stroke-dasharray: 25;
+  stroke-dashoffset: 25;
+  stroke-linecap: round;
+  stroke-width: 3;
+  transition: background .4s, stroke-dashoffset .6s;
+}
+.login-remember:hover .galaxy-check { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.galaxy-check-input:checked + .galaxy-check { background: var(--fg); stroke-dashoffset: 0; }
+.galaxy-check-input:focus-visible + .galaxy-check { outline: 2px solid var(--fg); outline-offset: 3px; }
+
+/* From Uiverse.io by mrhyddenn — calm-snail-67 (MIT). */
+.galaxy-spinner {
+  display: inline-block;
+  width: var(--spinner-size, 22px);
+  aspect-ratio: 1;
+  border: 2px solid currentColor;
+  border-block-color: transparent;
+  border-radius: 50%;
+  animation: galaxy-rot5 1s infinite;
+}
+@keyframes galaxy-rot5 {
+  0% { transform: rotate(0); }
+  50% { transform: rotate(180deg); border-block-color: currentColor; border-inline-color: transparent; }
+  100% { transform: rotate(360deg); }
+}
+.video-loading > .galaxy-spinner { --spinner-size: 34px; color: #eee; }
+.video-loading.hide > .galaxy-spinner { animation-play-state: paused; }
+.media-spinner > .galaxy-spinner { color: var(--swiss-muted, var(--muted)); }
+#adminLoading > .galaxy-spinner { color: var(--admin-text-soft, var(--fg)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lbi-label, .lbi-ring path, .lbi-eye, .lbi-eye svg, .galaxy-check { transition: none; }
+  .lbi-box:has(.lbi-field:focus) .lbi-label > span[aria-hidden],
+  .lbi-field[data-flip], .lk-glyph[data-on], .galaxy-spinner { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .galaxy-check { border-color: ButtonText; }
+  .galaxy-check-input:checked + .galaxy-check { stroke: Highlight; }
+  .galaxy-spinner { forced-color-adjust: none; color: CanvasText !important; }
+}
+
+/* Uiverse Galaxy search by alexruix: thumbnail-sized glyph, native search field. */
+.galaxy-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 50px;
+  border: 1px solid var(--swiss-line-strong);
+  border-radius: 8px;
+  background: var(--swiss-surface);
+  color: var(--swiss-ink);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.galaxy-search:hover { background: var(--swiss-soft); }
+.galaxy-search:focus-within { border-color: currentColor; }
+.galaxy-search-icon {
+  position: absolute;
+  inset-inline-start: 15px;
+  width: 16px;
+  height: 16px;
+  fill: var(--swiss-muted);
+  pointer-events: none;
+}
+.galaxy-search:focus-within .galaxy-search-icon { fill: currentColor; }
+.galaxy-search-input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 14px 9px 42px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.galaxy-search-input::placeholder { color: var(--swiss-muted); opacity: 1; }
+.galaxy-search-input::-webkit-search-cancel-button { appearance: none; }
+.galaxy-search-action:not([hidden]) {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--swiss-muted);
+  cursor: pointer;
+}
+.galaxy-search-action:hover { color: var(--swiss-ink); background: var(--swiss-moss-veil); }
+.galaxy-search-action:focus-visible { outline-offset: -3px; }
+/* The edit card clips overflow; keep its location results in the editor's flow. */
+.mem-loc { flex-wrap: wrap; }
+.mem-loc > .mc-loc-panel:not([hidden]) {
+  position: static;
+  flex: 1 0 100%;
+  min-width: 0;
+  max-height: none;
+  box-shadow: none;
+}
+.mc-loc-panel {
+  background: var(--swiss-surface);
+  border-color: var(--swiss-line-strong);
+  color: var(--swiss-text);
+}
+.mc-loc-panel :is(.mlp-locate, .mlp-item) { color: var(--swiss-ink); }
+.mc-loc-panel :is(.mlp-status, .mlp-empty, .mlp-attr) { color: var(--swiss-muted); }
+.mc-loc-panel .mlp-locate { border-color: var(--swiss-line-strong); }
+.mc-loc-panel .mlp-custom { border-color: var(--swiss-line); }
+.mc-loc-panel :is(.mlp-locate, .mlp-item):hover { background: var(--swiss-moss-veil); }
+.search-results .sr-item.is-key-selected { outline: 1px solid var(--swiss-line-strong); outline-offset: -1px; background: var(--swiss-moss-veil); }
+.search-hint { flex-wrap: wrap; gap: 6px 14px; }
+.search-hint > span { color: var(--swiss-muted); }
+.moments-loading > .galaxy-spinner { --spinner-size: 15px; }
+#profileLoading > .galaxy-spinner { color: var(--swiss-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-search { transition: none; }
+  .mc-loc-panel { animation: none; }
+}
+@media (forced-colors: active) {
+  .galaxy-search:focus-within { outline: 2px solid Highlight; }
+}

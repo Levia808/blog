@@ -4,8 +4,8 @@
     <div class="auth-panel" id="authLogin">
       <h2 class="auth-title" id="authTitle">登录</h2>
       <form id="loginForm" class="auth-form">
-        <label class="auth-field"><span>邮箱</span><input type="email" name="email" required autocomplete="email" placeholder="you@email.com" class="auth-input"></label>
-        <label class="auth-field"><span>密码</span><input type="password" name="password" required minlength="6" autocomplete="current-password" placeholder="········" class="auth-input"></label>
+        {{ partial "label-input.html" (dict "id" "authLoginEmail" "label" "邮箱" "type" "email" "autocomplete" "email" "class" "lbi-modal") }}
+        {{ partial "label-input.html" (dict "id" "authLoginPassword" "label" "密码" "type" "password" "autocomplete" "current-password" "class" "lbi-modal" "minlength" 6) }}
         <p class="auth-error" id="loginError" hidden></p>
         <button type="submit" class="btn btn-block">登录</button>
       </form>
@@ -17,8 +17,8 @@
       <h2 class="auth-title">注册</h2>
       <form id="registerForm" class="auth-form">
         <label class="auth-field"><span>显示名称</span><input type="text" name="displayName" required autocomplete="nickname" placeholder="你的名称" class="auth-input"></label>
-        <label class="auth-field"><span>邮箱</span><input type="email" name="email" required autocomplete="email" placeholder="you@email.com" class="auth-input"></label>
-        <label class="auth-field"><span>密码</span><input type="password" name="password" required minlength="6" autocomplete="new-password" placeholder="至少 6 位" class="auth-input"></label>
+        {{ partial "label-input.html" (dict "id" "authRegisterEmail" "label" "邮箱" "type" "email" "autocomplete" "email" "class" "lbi-modal") }}
+        {{ partial "label-input.html" (dict "id" "authRegisterPassword" "label" "密码" "type" "password" "autocomplete" "new-password" "class" "lbi-modal" "minlength" 6) }}
         <p class="auth-error" id="registerError" hidden></p>
         <button type="submit" class="btn btn-block">创建账户</button>
       </form>
@@ -27,7 +27,7 @@
     <div class="auth-panel" id="authReset" hidden>
       <h2 class="auth-title">重置密码</h2>
       <form id="resetForm" class="auth-form">
-        <label class="auth-field"><span>邮箱</span><input type="email" name="email" required autocomplete="email" placeholder="you@email.com" class="auth-input"></label>
+        {{ partial "label-input.html" (dict "id" "authResetEmail" "label" "邮箱" "type" "email" "autocomplete" "email" "class" "lbi-modal") }}
         <p class="auth-error" id="resetError" hidden></p>
         <p class="auth-success" id="resetSuccess" hidden>重置链接已发送到你的邮箱。</p>
         <button type="submit" class="btn btn-block">发送重置链接</button>

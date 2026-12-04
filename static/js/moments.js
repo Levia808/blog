@@ -6,7 +6,6 @@
   var momentsScriptURL = document.currentScript && document.currentScript.src;
   var siteRoot = new URL('../', momentsScriptURL || window.location.href);
   var reviewedMedia = window.BLOG_REVIEWED_MEDIA || {};
-  var heartAnimationURL = new URL('../vendor/lottie-icons/heart.json', momentsScriptURL || window.location.href).href;
   var activityAnimationURL = new URL('../vendor/lottie-icons/activity.json', momentsScriptURL || window.location.href).href;
   var visibilityAnimationURL = new URL('../vendor/lottie-icons/visibility.json', momentsScriptURL || window.location.href).href;
 
@@ -1101,8 +1100,21 @@
     return '<span class="action-icon lottie-icon' + (cls ? ' ' + cls : '') + '" data-lottie-src="' + src + '" data-lottie-trigger="manual" aria-hidden="true"><span class="lottie-fallback">' + fallback + '</span></span>';
   }
 
-  function heartMarkup() {
-    return lottieIconMarkup(heartAnimationURL, '♥', 'heart-icon');
+  // Bencho Like (MIT): an outline heart in Ink mode, with a wheel per digit.
+  function likeMarkup(count) {
+    return '<span class="lk-heart" aria-hidden="true"><span class="lk-glyph">' +
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg>' +
+      '</span></span><span class="lk-count" aria-hidden="true" data-count="' + count + '">' +
+      likeDigits(count).map(function (digit) {
+        return '<span class="lk-wheel"><span class="lk-digit">' + digit + '</span></span>';
+      }).join('') + '</span>';
+  }
+
+  function likeDigits(count) { return count.toLocaleString('en-US').split(''); }
+
+  function likeLabel(isComment, liked, count) {
+    var label = isComment ? (liked ? '取消评论点赞' : '赞评论') : (liked ? '取消点赞' : '点赞');
+    return label + '，' + count + ' 个赞';
   }
 
   function commentMarkup() {
@@ -1115,17 +1127,6 @@
 
   function textIconMarkup(glyph, cls) {
     return '<span class="action-glyph' + (cls ? ' ' + cls : '') + '" aria-hidden="true">' + glyph + '</span>';
-  }
-
-  function likeBurst(btn, isAddingLike) {
-    var icon = btn.querySelector('.heart-icon');
-    if (isAddingLike && icon && window.LeviaLottie) window.LeviaLottie.play(icon);
-    var motion = window.MotionDock;
-    if (!motion || typeof motion.animate !== 'function' || typeof motion.spring !== 'function' ||
-        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-    motion.animate(btn, { scale: [1, 0.96, 1] }, {
-      type: motion.spring, stiffness: 540, damping: 30, mass: 0.7
-    }).finished.catch(function () {});
   }
 
   function animateIn(el) {
@@ -1192,7 +1193,7 @@
       }
       /* 等大占位 + 加载动画 */
       item = '<div class="media-frame' + (isGrid ? ' media-frame--grid' : '') + (isVideo ? ' loaded' : '') + '" data-frame style="--media-index:' + i + '">' +
-        '<span class="media-spinner" aria-hidden="true"><i></i></span>' + item + '</div>';
+        '<span class="media-spinner" aria-hidden="true"><i class="galaxy-spinner"></i></span>' + item + '</div>';
       return item;
     }).join('');
     return '<div class="' + cls + '">' + items + '</div>';
@@ -1207,8 +1208,8 @@
     var isMine = currentUser && currentUser.id === c.user_id;
     var isAdmin = currentProfile && currentProfile.role === 'superadmin';
     return '<div class="mcc-actions">' +
-      '<button type="button" class="mcc-act mcc-like' + (liked ? ' is-liked' : '') + '" data-cmt-like="' + c.id + '" data-cmt-moment="' + momentId + '" aria-label="' + (liked ? '取消评论点赞' : '赞评论') + '" aria-pressed="' + liked + '">' +
-      heartMarkup() + '<span class="mcc-like-label visually-hidden">' + (liked ? '已赞' : '赞') + '</span><span class="ma-count">' + likeCount + '</span></button>' +
+      '<button type="button" class="mcc-act lk' + (liked ? ' is-liked' : '') + '" data-cmt-like="' + c.id + '" data-cmt-moment="' + momentId + '" aria-label="' + likeLabel(true, liked, likeCount) + '" aria-pressed="' + liked + '">' +
+      likeMarkup(likeCount) + '</button>' +
       '<button type="button" class="mcc-act" data-cmt-reply="' + c.id + '" data-cmt-moment="' + momentId + '" data-cmt-author="' + escapeHtml(c.profiles ? (c.profiles.display_name || c.profiles.username || '') : '') + '" aria-label="回复评论">' + commentMarkup() + '</button>' +
       ((isMine || isAdmin) ? '<button type="button" class="mcc-act is-danger" data-cmt-delete="' + c.id + '" data-cmt-moment="' + momentId + '" aria-label="删除评论">' + textIconMarkup('×') + '</button>' : '') +
       '</div>';
@@ -1370,6 +1371,7 @@
 
   /* 编辑面板地点栏 (复用发布器 mlp-* 结构; 自定义选择仅用条目字段, 不混 GPS 数据) */
   function renderEditLoc(moment) {
+    var locationField = document.getElementById('momentEditLocationSearch');
     return '<div class="mem-loc" data-edit-loc>' +
       '<button type="button" class="btn mem-loc-add" data-edit-loc-add style="font-size:12px;">📍 地点</button>' +
       '<span class="mc-loc-chip" data-edit-loc-chip hidden>' +
@@ -1379,7 +1381,7 @@
       '<div class="mlp-row">' +
       '<button type="button" class="mlp-locate" data-edit-locate>◎ 使用当前位置</button>' +
       '<span class="mlp-status mono" data-edit-loc-status></span></div>' +
-      '<input type="text" class="mlp-search" data-edit-loc-search placeholder="搜索中国及全球地点…" autocomplete="off">' +
+      (locationField ? locationField.innerHTML : '<input type="search" data-edit-loc-search aria-label="搜索地点">') +
       '<div class="mlp-list" data-edit-loc-list></div>' +
       '<div class="mlp-attr mono">开源地图数据 © OpenStreetMap · 可输入自定义地点</div>' +
       '</div></div>';
@@ -1506,8 +1508,8 @@
       '<button type="button" class="moment-action-btn" data-moment-cancel-edit="' + moment.id + '" aria-label="取消编辑">' + textIconMarkup('×') + '</button>' +
       '</div><p class="auth-error moment-edit-error" data-moment-edit-error="' + moment.id + '" hidden></p></div>' : '') +
       '<div class="moment-actions">' +
-      '<button type="button" class="moment-action-btn bs-btn' + (liked ? ' is-liked' : '') + '" data-moment-like="' + moment.id + '" aria-label="' + (liked ? '取消点赞' : '点赞') + '" aria-pressed="' + liked + '">' +
-      heartMarkup() + '<span class="ma-label visually-hidden">' + (liked ? '已赞' : '点赞') + '</span><span class="ma-count">' + likeCount + '</span></button>' +
+      '<button type="button" class="moment-action-btn bs-btn lk' + (liked ? ' is-liked' : '') + '" data-moment-like="' + moment.id + '" aria-label="' + likeLabel(false, liked, likeCount) + '" aria-pressed="' + liked + '">' +
+      likeMarkup(likeCount) + '</button>' +
       '<button type="button" class="moment-action-btn bs-btn" data-moment-toggle-comments="' + moment.id + '" aria-expanded="false" aria-label="展开评论">' + commentMarkup() + '<span class="ma-count">' + commentCount + '</span></button>' +
       (canManage ? '<div class="moment-manage">' +
       '<button type="button" class="moment-action-btn moment-manage-toggle bs-btn" data-moment-manage-toggle aria-label="编辑动态选项" aria-haspopup="menu" aria-expanded="false">' +
@@ -1979,8 +1981,6 @@
         pendingMomentLike.button = likeBtn;
         applyLikeUI(likeBtn, pendingMomentLike.desired, pendingMomentLike.optimisticCount, true);
       } else {
-        var countEl = likeBtn.querySelector('.ma-count');
-        if (countEl && (parseInt(countEl.textContent, 10) || 0) !== likeCount) countEl.textContent = likeCount;
         applyLikeUI(likeBtn, liked, likeCount, false);
       }
     }
@@ -2015,7 +2015,7 @@
   function showMomentsLoading(show) {
     if (show) {
       hintEl.hidden = false;
-      hintEl.innerHTML = '<span class="moments-loading"><i></i>LOADING…</span>';
+      hintEl.innerHTML = '<span class="moments-loading"><i class="galaxy-spinner" aria-hidden="true"></i>正在加载动态…</span>';
     } else {
       if (hintEl.querySelector('.moments-loading')) {
         hintEl.hidden = true;
@@ -2168,13 +2168,14 @@
     return null;
   }
 
-  function applyLikeUI(button, liked, count, pending) {
+  function applyLikeUI(button, liked, count, pending, fromPress) {
     if (!button) return;
     button.classList.toggle('is-liked', Boolean(liked));
     button.setAttribute('aria-pressed', String(Boolean(liked)));
-    button.setAttribute('aria-label', button.hasAttribute('data-cmt-like')
-      ? (liked ? '取消评论点赞' : '赞评论')
-      : (liked ? '取消点赞' : '点赞'));
+    var countEl = button.querySelector('.lk-count');
+    var previous = Number(countEl.dataset.count);
+    count = Number.isFinite(count) ? Math.max(0, count) : previous;
+    button.setAttribute('aria-label', likeLabel(button.hasAttribute('data-cmt-like'), liked, count));
     if (pending) {
       button.setAttribute('aria-busy', 'true');
       button.dataset.likePending = 'true';
@@ -2182,8 +2183,44 @@
       button.removeAttribute('aria-busy');
       delete button.dataset.likePending;
     }
-    var countEl = button.querySelector('.ma-count');
-    if (countEl && Number.isFinite(Number(count))) countEl.textContent = String(Math.max(0, Number(count)));
+    var glyph = button.querySelector('.lk-glyph');
+    if (!liked || fromPress) glyph.toggleAttribute('data-on', liked);
+    if (count === previous) return;
+    countEl.dataset.count = String(count);
+
+    var animate = fromPress && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof glyph.animate === 'function';
+    var direction = count > previous ? 100 : -100;
+    // Bencho's Roll: count from the right and animate only the places that changed.
+    var old = likeDigits(previous);
+    var digits = likeDigits(count);
+    var wheels = Array.from(countEl.children);
+    while (wheels.length > digits.length) wheels.shift().remove();
+    while (wheels.length < digits.length) {
+      var wheel = document.createElement('span');
+      wheel.className = 'lk-wheel';
+      countEl.prepend(wheel);
+      wheels.unshift(wheel);
+    }
+    digits.forEach(function (digit, index) {
+      var place = digits.length - index - 1;
+      var before = old[old.length - place - 1];
+      var wheel = wheels[index];
+      if (before === digit && wheel.firstChild) return;
+      var next = document.createElement('span');
+      next.className = 'lk-digit';
+      next.textContent = digit;
+      wheel.replaceChildren(next);
+      if (!animate || digit === ',') return;
+      var options = { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)', delay: place * 40, fill: 'backwards' };
+      next.animate([{ transform: 'translateY(' + direction + '%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], options);
+      if (before === undefined || before === ',') return;
+      var exit = document.createElement('span');
+      exit.className = 'lk-digit lk-digit--exit';
+      exit.textContent = before;
+      wheel.appendChild(exit);
+      exit.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(' + -direction + '%)', opacity: 0 }], options)
+        .finished.then(function () { exit.remove(); }, function () { exit.remove(); });
+    });
   }
 
   function reapplyPendingLikes() {
@@ -2255,8 +2292,7 @@
 
   function queueLike(kind, id, button) {
     var currentlyLiked = button.classList.contains('is-liked');
-    var countEl = button.querySelector('.ma-count');
-    var currentCount = countEl ? parseInt(countEl.textContent, 10) || 0 : 0;
+    var currentCount = Number(button.querySelector('.lk-count').dataset.count);
     var key = likeQueueKey(kind, id);
     var state = likeQueue.get(key);
     if (!state) {
@@ -2280,8 +2316,7 @@
     state.desired = nextLiked;
     state.optimisticCount = Math.max(0, currentCount + (nextLiked ? 1 : -1));
     state.version += 1;
-    applyLikeUI(button, nextLiked, state.optimisticCount, true);
-    likeBurst(button, nextLiked);
+    applyLikeUI(button, nextLiked, state.optimisticCount, true, true);
     if (window.PwaSync && window.PwaSync.enabled) {
       var operationVersion = state.version;
       var likePayload = kind === 'comment'
@@ -2641,7 +2676,7 @@
     if (!wrap || allMedia.length <= 9 || !wrap.querySelector('.mm-more-badge')) return false;
     var extraHtml = allMedia.slice(9).map(function (media) {
       return '<div class="media-frame media-frame--grid' + (isVideoUrl(media.full) ? ' loaded' : '') + '" data-frame>' +
-        '<span class="media-spinner" aria-hidden="true"><i></i></span>' + momentAttachmentHtml(media, card.dataset.momentId, true) + '</div>';
+        '<span class="media-spinner" aria-hidden="true"><i class="galaxy-spinner"></i></span>' + momentAttachmentHtml(media, card.dataset.momentId, true) + '</div>';
     }).join('');
     wrap.insertAdjacentHTML('beforeend', extraHtml);
     var more = wrap.querySelector('.moment-media-more');

@@ -10,26 +10,14 @@
 
         <!-- 登录表单 -->
         <form class="login-form" id="signInForm" autocomplete="off">
-          <div class="animate-element animate-delay-300">
-            <label class="login-label" for="loginEmail">邮箱</label>
-            <div class="glass-input">
-              <input id="loginEmail" name="email" type="email" autocomplete="email" required />
-            </div>
-          </div>
+          {{ partial "label-input.html" (dict "id" "loginEmail" "label" "邮箱" "type" "email" "autocomplete" "email" "class" "animate-element animate-delay-300") }}
 
-          <div class="animate-element animate-delay-400">
-            <label class="login-label" for="loginPassword">密码</label>
-            <div class="glass-input">
-              <div class="password-wrap">
-                <input id="loginPassword" name="password" type="password" autocomplete="current-password" class="pw-input" required />
-                <button type="button" class="pw-toggle" data-toggle-pw aria-label="显示密码" aria-pressed="false">显示</button>
-              </div>
-            </div>
-          </div>
+          {{ partial "label-input.html" (dict "id" "loginPassword" "label" "密码" "type" "password" "autocomplete" "current-password" "class" "animate-element animate-delay-400" "reveal" true) }}
 
           <div class="animate-element animate-delay-500 login-row">
             <label class="login-remember">
-              <input type="checkbox" name="rememberMe" class="custom-checkbox" />
+              <input type="checkbox" name="rememberMe" class="galaxy-check-input" />
+              <svg class="galaxy-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="20 6 9 17 4 12"/></svg>
               <span>记住我</span>
             </label>
             <a href="#" class="login-link" data-action="reset">重置密码</a>
@@ -46,21 +34,8 @@
               <input id="registerUsername" name="username" type="text" autocomplete="username" required />
             </div>
           </div>
-          <div class="animate-element animate-delay-400">
-            <label class="login-label" for="registerEmail">邮箱</label>
-            <div class="glass-input">
-              <input id="registerEmail" name="email" type="email" autocomplete="email" required />
-            </div>
-          </div>
-          <div class="animate-element animate-delay-500">
-            <label class="login-label" for="registerPassword">密码</label>
-            <div class="glass-input">
-              <div class="password-wrap">
-                <input id="registerPassword" name="password" type="password" autocomplete="new-password" class="pw-input" required minlength="6" />
-                <button type="button" class="pw-toggle" data-toggle-pw aria-label="显示密码" aria-pressed="false">显示</button>
-              </div>
-            </div>
-          </div>
+          {{ partial "label-input.html" (dict "id" "registerEmail" "label" "邮箱" "type" "email" "autocomplete" "email" "class" "animate-element animate-delay-400") }}
+          {{ partial "label-input.html" (dict "id" "registerPassword" "label" "密码" "type" "password" "autocomplete" "new-password" "class" "animate-element animate-delay-500" "reveal" true "minlength" 6) }}
 
           <button type="submit" class="login-submit animate-element animate-delay-600">创建账户</button>
         </form>

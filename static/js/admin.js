@@ -56,8 +56,10 @@
     var wrap = document.getElementById('toastWrap');
     if (!wrap) return;
     var toast = document.createElement('div');
-    toast.className = 'toast is-' + (type || 'info');
-    toast.innerHTML = '<span class="toast-dot"></span><span>' + escapeHtml(message) + '</span>';
+    toast.className = 'bencho-toast';
+    var tones = { success: ['成功', 'm4 8 3 3 5-6'], error: ['错误', 'm5 5 6 6m0-6-6 6'], warning: ['提醒', 'M8 3v6m0 3v.1'] };
+    var tone = Object.hasOwn(tones, type) ? tones[type] : ['通知', 'M8 7v5m0-8v.1'];
+    toast.innerHTML = '<svg class="bencho-toast-symbol" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="' + tone[0] + '"><path d="' + tone[1] + '"/></svg><span>' + escapeHtml(message) + '</span>';
     wrap.appendChild(toast);
     window.requestAnimationFrame(function () { toast.classList.add('is-show'); });
     window.setTimeout(function () {

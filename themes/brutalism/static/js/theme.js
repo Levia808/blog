@@ -1237,29 +1237,54 @@
     });
   }
 
+  /* Bencho Label input: its measured SVG outline opens from the center of the notch. */
+  function initLabelInputs() {
+    document.querySelectorAll('.lbi-box').forEach(function (box) {
+      var field = box.querySelector('.lbi-field');
+      var label = box.querySelector('.lbi-label');
+      var paths = box.querySelectorAll('.lbi-ring path');
+      var eye = box.querySelector('.lbi-eye');
+      function drawOutline() {
+        var w = box.clientWidth;
+        if (!w) return;
+        var r = 8, i = 0.75, h = 52, a = r - i;
+        var x0 = label.offsetLeft - 5, x1 = label.offsetLeft + label.offsetWidth * 0.78 + 5;
+        var mid = (x0 + x1) / 2;
+        paths[0].setAttribute('d', `M${x1},${i} H${w-r} A${a},${a} 0 0 1 ${w-i},${r} V${h-r} A${a},${a} 0 0 1 ${w-r},${h-i} H${w/2}`);
+        paths[1].setAttribute('d', `M${x0},${i} H${r} A${a},${a} 0 0 0 ${i},${r} V${h-r} A${a},${a} 0 0 0 ${r},${h-i} H${w/2}`);
+        paths[2].setAttribute('d', `M${mid},${i} H${x0}`);
+        paths[3].setAttribute('d', `M${mid},${i} H${x1}`);
+        box.classList.add('lbi-outline-ready');
+      }
+      drawOutline();
+      if (window.ResizeObserver) {
+        var outline = new ResizeObserver(drawOutline);
+        outline.observe(box);
+        outline.observe(label);
+      } else {
+        window.addEventListener('resize', drawOutline);
+      }
+      if (eye) {
+        eye.hidden = false;
+        eye.addEventListener('pointerdown', function (event) {
+          if (document.activeElement === field) event.preventDefault();
+        });
+        eye.addEventListener('click', function () {
+          var show = field.type === 'password';
+          field.type = show ? 'text' : 'password';
+          field.dataset.flip = show ? '1' : '0';
+          eye.setAttribute('aria-pressed', String(show));
+          eye.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+        });
+      }
+    });
+  }
+
   /* ── 登录页外观；认证统一由 auth-ui.js 处理 ── */
   function initLoginPage() {
     var page = document.getElementById('loginPage');
     if (!page) return;
     var signInForm = document.getElementById('signInForm');
-    /* 密码可见切换 */
-    page.querySelectorAll('.pw-toggle').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var wrap = btn.closest('.password-wrap');
-        var input = wrap.querySelector('.pw-input');
-        var showing = input.type === 'text';
-        input.type = showing ? 'password' : 'text';
-        wrap.classList.toggle('pw-visible', !showing);
-        btn.textContent = showing ? '显示' : '隐藏';
-        btn.setAttribute('aria-label', showing ? '显示密码' : '隐藏密码');
-        btn.setAttribute('aria-pressed', String(!showing));
-        var motion = window.MotionDock;
-        if (motion && motion.animate && motion.spring && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-          motion.animate(btn, { scale: [1, 0.94, 1] }, { type: motion.spring, stiffness: 520, damping: 30 }).finished.catch(function () {});
-        }
-      });
-    });
-
     /* 记住我预填 */
     var saved = localStorage.getItem('blog_login_email');
     if (saved) { signInForm.querySelector('[name="email"]').value = saved; signInForm.querySelector('[name="rememberMe"]').checked = true; }
@@ -1663,14 +1688,19 @@
     if (!overlay || !trigger) return;
     overlayController = initSearchController('searchInput', 'searchResults', 'searchStatus', true);
 
+    var returnFocus = null;
     function openOverlay() {
+      returnFocus = document.activeElement;
       overlay.hidden = false;
       document.body.style.overflow = 'hidden';
       if (overlayController) overlayController.focus();
     }
     window.closeOverlay = function () {
+      if (overlay.hidden) return;
       overlay.hidden = true;
       document.body.style.overflow = '';
+      if (returnFocus && returnFocus.isConnected) returnFocus.focus();
+      returnFocus = null;
     };
 
     trigger.addEventListener('click', openOverlay);
@@ -1686,15 +1716,13 @@
     });
   }
 
-  /* ── 搜索页 ── */
-  /* ── 搜索页 (瑞士风设计稿): 命令框 + 原文高亮 + stagger + 无选中态 ── */
+  /* ── 搜索页：关键词高亮与键盘导航 ── */
   function initSearchPage() {
     var input = document.getElementById('searchInputPage');
     if (!input) return;
     if (input.dataset.index) inputIndexUrl = input.dataset.index;
     var results = document.getElementById('searchResultsPage');
     var status = document.getElementById('searchStatusPage');
-    var cmd = document.getElementById('searchCmdPage');
     var clearBtn = document.getElementById('searchClearPage');
     var countEl = document.getElementById('searchCountPage');
     var items = [];
@@ -1769,7 +1797,6 @@
       if (!list.length) {
         results.innerHTML = '<div class="sr-empty show">[ EMPTY ] — 没有匹配「<b>' + esc(query.trim()) + '</b>」的内容</div>';
         if (status) { status.hidden = false; status.textContent = '0 results · 换个关键词试试'; }
-        if (clearBtn) clearBtn.classList.toggle('show', Boolean(query.trim()));
         return;
       }
       results.innerHTML = list.map(function (d, i) { return itemHtml(d, i, query); }).join('');
@@ -1786,14 +1813,14 @@
         status.hidden = false;
         status.textContent = list.length + ' results' + (query.trim() ? ' · 关键词「' + query.trim() + '」' : ' · 全部内容');
       }
-      if (clearBtn) clearBtn.classList.toggle('show', Boolean(query.trim()));
     }
 
     function doSearch(query) {
+      if (clearBtn) clearBtn.hidden = !query;
       getFuse().then(function (fuse) {
         if (!fuse) {
-          if (status) { status.hidden = false; status.textContent = '索引不可用：请确认已配置 outputs.home 的 JSON 输出。'; }
           render([], query);
+          if (status) { status.hidden = false; status.textContent = '搜索暂时不可用，请稍后重试。'; }
           return;
         }
         var found = query.trim() ? fuse.search(query).slice(0, 8) : fuseIndexData.slice(0, 8);
@@ -1804,6 +1831,9 @@
     function move(delta) {
       if (!items.length) return;
       sel = Math.max(0, Math.min(items.length - 1, sel + delta));
+      results.querySelectorAll('.sr-item').forEach(function (item, index) {
+        item.classList.toggle('is-key-selected', index === sel);
+      });
       var el = results.querySelector('.sr-item[data-i="' + sel + '"]');
       if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
     }
@@ -1816,8 +1846,6 @@
     }
 
     input.addEventListener('input', function () { doSearch(input.value); });
-    input.addEventListener('focus', function () { cmd && cmd.classList.add('focused'); });
-    input.addEventListener('blur', function () { cmd && cmd.classList.remove('focused'); });
     if (clearBtn) clearBtn.addEventListener('click', function () { input.value = ''; doSearch(''); input.focus(); });
     if (results) results.addEventListener('click', function (e) {
       var item = e.target.closest('.sr-item');
@@ -2003,6 +2031,7 @@
     initFullscreenCards();
     initScrambleHover();
     initCoverParallax();
+    initLabelInputs();
     initLoginPage();
     initBgLazy();
     initPcfVideo();

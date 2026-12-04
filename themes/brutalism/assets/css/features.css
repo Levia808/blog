@@ -901,19 +901,6 @@ body.admin-only { overflow: hidden; height: 100vh; }
 }
 .mlp-status.ok { color: #4a4a4a; }
 .mlp-status.err { color: #515151; }
-.mlp-search {
-  width: 100%;
-  background: #f8f8f8;
-  border: 1px solid rgba(18, 18, 18, 0.36);
-  border-radius: 8px;
-  padding: 10px 14px;
-  font-size: 14.5px;
-  color: #121212;
-  outline: none;
-  transition: border-color 0.2s;
-}
-.mlp-search::placeholder { color: #9f9f9f; }
-.mlp-search:focus { border-color: #4a4a4a; }
 .mlp-list {
   max-height: 340px;
   overflow-y: auto;
@@ -1039,15 +1026,6 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
   justify-content: center;
   pointer-events: none;
 }
-.media-frame .media-spinner i {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  border-top-color: var(--accent);
-  animation: mediaFrameSpin 0.8s linear infinite;
-}
-@keyframes mediaFrameSpin { to { transform: rotate(360deg); } }
 .media-frame.loaded .media-spinner { display: none; }
 .media-frame img,
 .media-frame video {
@@ -1297,15 +1275,6 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
   letter-spacing: .2em;
   color: var(--muted);
 }
-.moments-loading i {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  border-top-color: var(--accent);
-  animation: momentsSpin .8s linear infinite;
-}
-@keyframes momentsSpin { to { transform: rotate(360deg); } }
 
 /* ── 多图预览: 方形网格裁切 (排列优先 1×3 / 2×2 / 3×3, ≥5张 3列优先) ── */
 .moment-media-grid { gap: 6px; }

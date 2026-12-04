@@ -27,7 +27,7 @@
               <button type="button" class="mlp-locate" id="mcLocateBtn">◎ 使用当前位置</button>
               <span class="mlp-status mono" id="mcLocStatus"></span>
             </div>
-            <input type="text" class="mlp-search" id="mcLocSearch" placeholder="搜索城市、街道或地点…" autocomplete="off">
+            {{ partial "galaxy-search.html" (dict "id" "mcLocSearch" "label" "搜索地点" "placeholder" "搜索城市、街道或地点…") }}
             <div class="mlp-list" id="mcLocList"></div>
             <div class="mlp-attr mono">地点数据 © OpenStreetMap</div>
           </div>
@@ -42,8 +42,11 @@
       <button type="button" class="comments-button comments-button-primary" data-moment-login aria-label="登录后发布动态">登录</button>
     </div>
 
+    <template id="momentEditLocationSearch">
+      {{ partial "galaxy-search.html" (dict "label" "搜索地点" "placeholder" "搜索中国及全球地点…" "edit" true) }}
+    </template>
     <div class="moments-list" id="momentsList" aria-live="polite"></div>
-    <div class="hint" id="momentsHint" style="text-align:center;"></div>
+    <div class="hint" id="momentsHint" role="status" style="text-align:center;"></div>
     <div class="moments-history-status" id="momentsHistorySentinel" role="status" aria-live="polite" hidden></div>
   </div>
 </section>
