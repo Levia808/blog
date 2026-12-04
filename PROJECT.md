@@ -112,7 +112,7 @@ git push origin main
 
 - `data/welcome.yaml`：**键名必须与 theme.js 读取一致**（typewriterText/typeSpeed/titleVariationFrom 等）；`titleVariationFrom: "'wght' 400"` 必须**双引号包裹**（单引号嵌套会导致 Hugo 构建失败——曾发生，导致全站停更）
 - `data/cards.yaml`：style 值 `grid | horizontal | fullscreen`
-- `data/site.yaml`：`$P` 兼容读取（模板 `site.Data.site` 优先，回退 `site.Params`）；`avatarUrl` 为欢迎页头像兜底（默认 GitHub 头像）
+- `data/site.yaml`：`$P` 兼容读取（模板 `hugo.Data.site` 优先，回退 `site.Params`）；`avatarUrl` 为欢迎页头像兜底（默认 GitHub 头像）
 
 ---
 

@@ -18,7 +18,7 @@
 {{- end }}
 {{- end }}
 {{- $globalStyle := "grid" }}
-{{- with site.Data.cards.style }}{{ $globalStyle = . }}{{ end }}
+{{- with hugo.Data.cards.style }}{{ $globalStyle = . }}{{ end }}
 {{- $globalStyle = lower $globalStyle }}
 {{- if not (in (slice "grid" "horizontal" "fullscreen" "feature") $globalStyle) }}{{ $globalStyle = "grid" }}{{ end }}
 {{- $cardStyle := .Params.card_style | default $globalStyle }}

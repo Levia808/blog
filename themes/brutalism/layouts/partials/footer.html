@@ -1,5 +1,5 @@
 
-{{- $P := site.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}<footer class="site-footer">
+{{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}<footer class="site-footer">
   <div class="sf-left">build {{ now.Year }} · hugo v{{ hugo.Version }}</div>
   <div class="sf-center">{{ site.Title }}</div>
   <div class="sf-right">

@@ -2,8 +2,8 @@
 {{- define "title" }}{{ site.Title }}{{ end }}
 {{- define "body-class" }}home-page{{ end }}
 {{- define "main" }}
-{{- $P := site.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}
-{{- with site.Data.welcome }}
+{{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}
+{{- with hugo.Data.welcome }}
 <script>window.welcomeCfg = {{ . | jsonify | safeJS }};</script>
 {{- end }}
 {{- $posts := where (where site.RegularPages "Section" "posts") "Params.archived" "ne" true }}
@@ -64,7 +64,7 @@
       <a class="section-more" href="{{ "archives/" | relLangURL }}">全部 →</a>
     </div>
 
-    <div class="{{ if eq site.Data.cards.style "horizontal" }}card-list{{ else if eq site.Data.cards.style "fullscreen" }}card-list card-list--fullscreen{{ else if eq site.Data.cards.style "feature" }}card-list card-list--feature{{ else }}grid-3{{ end }}">
+    <div class="{{ if eq hugo.Data.cards.style "horizontal" }}card-list{{ else if eq hugo.Data.cards.style "fullscreen" }}card-list card-list--fullscreen{{ else if eq hugo.Data.cards.style "feature" }}card-list card-list--feature{{ else }}grid-3{{ end }}">
       {{- range $latest }}
       {{ partial "post-card.html" . }}
       {{- else }}

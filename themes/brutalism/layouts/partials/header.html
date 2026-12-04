@@ -1,5 +1,5 @@
 
-{{- $P := site.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}{{- $currentPage := . -}}
+{{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}{{- $currentPage := . -}}
 {{- $logo := $P.navLogo | default ($P.author | default site.Title) -}}
 
 <nav class="nav-full" id="siteHeader" aria-label="主导航" data-component="top-nav">

@@ -26,7 +26,7 @@ jobs:
       - name: Setup Hugo
         uses: peaceiris/actions-hugo@v3
         with:
-          hugo-version: latest
+          hugo-version: '0.171.0'
           extended: true
 
       - name: 生成字体库清单 (自动收录媒体库字体)

@@ -1,4 +1,4 @@
-{{- with site.Data.player -}}
+{{- with hugo.Data.player -}}
 {{- /* Keep CSS and JS cache versions tied to their own source files. */ -}}
 {{- $playerCssVersion := now.UnixMilli -}}
 {{- with os.Stat "static/float-player/float-player.css" -}}

@@ -1,5 +1,5 @@
 
-{{- $P := site.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}<!DOCTYPE html>
+{{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}<!DOCTYPE html>
 <html lang="{{ site.Language.Locale | default "zh-cn" }}" data-theme="dark">
 <head>
   <meta charset="utf-8">
