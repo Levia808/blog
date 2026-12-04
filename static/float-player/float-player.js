@@ -154,10 +154,16 @@
     root.setAttribute('aria-label', 'Floating music selector');
     root.setAttribute('data-lenis-prevent-wheel', '');
     root.setAttribute('aria-expanded', 'false');
+    var playbackMode = !background ? 'page' : background.publishedMusic ? 'background' : 'limited';
+    root.dataset.playbackMode = playbackMode;
     root.innerHTML = [
       '<button class="fp-wheel-anchor" id="fpWheelAnchor" type="button" aria-label="展开音乐列表">',
       '<span class="fp-wheel-arrow" aria-hidden="true"></span>',
       '</button>',
+      playbackMode === 'background'
+        ? '<span class="fp-playback-mode">后台播放已连接</span>'
+        : '<a class="fp-playback-mode" href="https://github.com/Levia808/blog/tree/main/browser-extension/blog-audio" target="_blank" rel="noopener">' +
+          (playbackMode === 'limited' ? '更新扩展以后台播放音乐库曲目' : '网页播放 · 刷新会断音 · 安装后台扩展') + '</a>',
       '<div class="fp-wheel-panel" id="fpWheelPanel" role="listbox" tabindex="0" aria-label="歌曲列表" data-lenis-prevent-wheel>',
       '<div class="fp-song-wheel" id="fpSongWheel"></div>',
       '<div class="fp-song-status" id="fpSongStatus" aria-live="polite" hidden></div>',
