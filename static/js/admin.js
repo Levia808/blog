@@ -1394,8 +1394,10 @@
     }
   }
 
-  async function authorizeGitHub() {
-    var authBtn = document.getElementById('ghAuthBtn');
+  async function authorizeGitHub(event) {
+    var musicAuth = event && event.currentTarget && event.currentTarget.id === 'adminMusicGithubAuth';
+    var authBtn = musicAuth ? event.currentTarget : document.getElementById('ghAuthBtn');
+    if (musicAuth) clearError('adminMusicError');
     if (authBtn) { authBtn.classList.add('is-loading'); authBtn.disabled = true; }
     try {
       await window.GitHubMedia.authorize();
@@ -1405,7 +1407,7 @@
     } catch (e) {
       var target = document.getElementById('repositoryAuthError');
       if (target && !unauthorized.hidden) { target.textContent = e.message; target.hidden = false; }
-      else showError(e.message, repositoryMode ? 'adminMediaError' : 'adminError');
+      else showError(e.message, musicAuth ? 'adminMusicError' : repositoryMode ? 'adminMediaError' : 'adminError');
     } finally {
       if (authBtn) { authBtn.classList.remove('is-loading'); authBtn.disabled = false; }
     }
@@ -1439,6 +1441,8 @@
   if (ghAuthBtn) ghAuthBtn.addEventListener('click', authorizeGitHub);
   var ghAuthBtn2 = document.getElementById('ghAuthBtn2');
   if (ghAuthBtn2) ghAuthBtn2.addEventListener('click', authorizeGitHub);
+  var musicAuthBtn = document.getElementById('adminMusicGithubAuth');
+  if (musicAuthBtn) musicAuthBtn.addEventListener('click', authorizeGitHub);
 
   /* ── 用户 / 评论 / 媒体 ── */
   function renderUsers(users) {
@@ -2312,7 +2316,8 @@
             '</div>' +
           '</div>' +
           '<div class="music-track-actions">' +
-            '<button type="button" class="btn-modern-icon" onclick="playMusicTrack(\'' + track.id + '\', \'' + escapeHtml(track.audio_url) + '\')" title="播放">' +
+            '<button type="button" class="btn-modern-icon" data-music-url="' + escapeHtml(track.audio_url) +
+              '" data-music-title="' + escapeHtml(track.title || track.file_name) + '" data-music-artist="' + escapeHtml(track.artist) + '" title="播放">' +
               '<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
               '<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>' +
             '</button>' +
@@ -2359,16 +2364,22 @@
     return mins + ':' + (secs < 10 ? '0' : '') + secs;
   }
 
-  // 上传音频文件
-  async function uploadMusicFile(file) {
-    if (!file) return;
+  var musicFileTypes = { mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', flac: 'audio/flac', wav: 'audio/wav' };
 
-    var maxSize = 50 * 1024 * 1024; // 50MB
-    if (file.size > maxSize) {
-      showToast('文件过大（最大 50MB）', 'error');
-      return;
+  async function confirmMusicPublished(url, statusEl, onPublished) {
+    for (var attempt = 0; attempt < 12; attempt++) {
+      try {
+        await window.GitHubMedia.published(url);
+        onPublished();
+        return;
+      } catch (_) {
+        if (attempt < 11) await new Promise(function (resolve) { setTimeout(resolve, 10000); });
+      }
     }
+    statusEl.textContent = '曲目已保存，Pages 尚未发布。部署完成后即可播放，无需重新上传。';
+  }
 
+  async function uploadMusicFile(file) {
     var queue = document.getElementById('adminMusicUploadQueue');
     if (!queue) return;
 
@@ -2393,7 +2404,18 @@
     queue.appendChild(queueItem);
 
     try {
-      // 提取元信息
+      var storage = window.BlogStorage.from('user-audio');
+      var pages = storage.provider === 'github-pages';
+      var ext = (file.name.match(/\.([^.]+)$/) || [])[1];
+      ext = ext && ext.toLowerCase();
+      if (!Object.hasOwn(musicFileTypes, ext)) throw new Error('请选用 MP3、M4A、OGG、FLAC 或 WAV 文件。');
+      if (!file.size) throw new Error('文件为空，请重新选择。');
+      var maxMiB = pages ? 25 : 50;
+      if (file.size > maxMiB * 1024 * 1024) {
+        throw new Error('单个音频最大 ' + maxMiB + ' MiB，请压缩或转为较小的 MP3 / M4A。');
+      }
+      if (!/^audio\//i.test(file.type)) file = new File([file], file.name, { type: musicFileTypes[ext], lastModified: file.lastModified });
+
       var metadata = { title: file.name.replace(/\.[^.]+$/, ''), artist: '未知艺术家' };
 
       if (window.AudioMetadata && typeof window.AudioMetadata.extract === 'function') {
@@ -2410,32 +2432,28 @@
 
       if (statusEl) statusEl.textContent = '上传中...';
 
-      // 上传到 Supabase Storage
-      var timestamp = Date.now();
       var safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-      var storagePath = adminProfile.id + '/' + timestamp + '-' + safeName;
-
-      var { data: uploadData, error: uploadError } = await window.BlogStorage
-        .from('user-audio')
-        .upload(storagePath, file, {
+      var storagePath = adminProfile.id + '/' + crypto.randomUUID() + '-' + safeName;
+      var { data: urlData } = storage.getPublicUrl(storagePath);
+      var { error: uploadError } = await storage.upload(storagePath, file, {
           cacheControl: '3600',
           upsert: false,
           onUploadProgress: function(progress) {
-            var percent = Math.round((progress.loaded / progress.total) * 100);
+            if (!progress.total) return;
+            var percent = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
             if (progressFill) progressFill.style.width = percent + '%';
             if (progressText) progressText.textContent = percent + '%';
           }
         });
 
-      if (uploadError) throw uploadError;
-
-      // 获取公开 URL
-      var { data: urlData } = window.BlogStorage
-        .from('user-audio')
-        .getPublicUrl(storagePath);
-
-      // 保存到数据库
-      var { data: dbData, error: dbError } = await window.blogSupabase
+      if (uploadError) {
+        if (pages && [401, 403].includes(uploadError.status)) {
+          throw new Error('GitHub 发布失败：' + errorText(uploadError) + '。请检查仓库写权限或点击「GitHub 授权」重试。');
+        }
+        throw uploadError;
+      }
+      statusEl.textContent = '正在保存曲目信息…';
+      var { error: dbError } = await window.blogSupabase
         .from('music_library')
         .insert({
           user_id: adminProfile.id,
@@ -2443,51 +2461,62 @@
           title: metadata.title || file.name.replace(/\.[^.]+$/, ''),
           artist: metadata.artist || '未知艺术家',
           album: metadata.album || null,
-          duration: metadata.duration || 0,
+          duration: Number.isFinite(metadata.duration) ? Math.max(0, Math.round(metadata.duration)) : 0,
           file_size: file.size,
           storage_path: storagePath,
           audio_url: urlData.publicUrl,
           cover_url: metadata.coverDataUrl || null,
           source: 'upload'
-        })
-        .select()
-        .single();
+        });
 
       if (dbError) {
-        await window.BlogStorage.from('user-audio').remove([storagePath]);
-        throw dbError;
+        // A lost response does not prove the insert failed. Only undo a definite SQL rejection.
+        var removed = /^(22|23|42)/.test(dbError.code || '') ? await storage.remove([storagePath]) : null;
+        throw new Error('曲目入库失败：' + errorText(dbError) + (removed && !removed.error ? '' : '。音频可能已发布，请先刷新音乐库再重试。'));
       }
 
-      if (statusEl) {
+      if (progressFill) progressFill.style.width = '100%';
+      if (progressText) progressText.textContent = '100%';
+      function finish() {
         statusEl.textContent = '上传成功';
         queueItem.classList.add('upload-success');
+        showToast('上传成功: ' + file.name, 'success');
+        setTimeout(function () { queueItem.remove(); }, 3000);
       }
-
-      showToast('上传成功: ' + file.name, 'success');
-
-      setTimeout(function() {
-        queueItem.remove();
-      }, 3000);
+      if (pages) {
+        statusEl.textContent = '曲目已保存，正在等待 Pages 部署…';
+        confirmMusicPublished(urlData.publicUrl, statusEl, finish);
+      } else finish();
 
     } catch (error) {
-      var statusEl = queueItem.querySelector('.upload-item-status');
-      if (statusEl) {
-        statusEl.textContent = '上传失败: ' + errorText(error);
-        queueItem.classList.add('upload-error');
-      }
-      showToast('上传失败: ' + file.name, 'error');
+      var message = errorText(error);
+      queueItem.querySelector('.upload-item-status').textContent = '上传失败: ' + message;
+      queueItem.classList.add('upload-error');
+      showToast(message, 'error');
     }
   }
 
-  // 播放音轨
-  window.playMusicTrack = function(trackId, audioUrl) {
+  var musicLibrary = document.getElementById('adminMusicLibrary');
+  if (musicLibrary) musicLibrary.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-music-url]');
+    if (!button) return;
+    var url;
+    try { url = new URL(button.dataset.musicUrl, location.origin); } catch (_) { return; }
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.origin === location.origin)) return;
     if (window.FloatPlayer && typeof window.FloatPlayer.playUrl === 'function') {
-      window.FloatPlayer.playUrl(audioUrl);
-      showToast('开始播放', 'success');
+      window.FloatPlayer.playUrl(button.dataset.musicTitle, button.dataset.musicArtist, url.href);
     } else {
-      window.open(audioUrl, '_blank');
+      var audio = document.getElementById('adminMusicPreview');
+      if (!audio) return;
+      if (audio.src !== url.href) audio.src = url.href;
+      audio.setAttribute('aria-label', '预听：' + button.dataset.musicTitle);
+      audio.hidden = false;
+      clearError('adminMusicError');
+      audio.play().catch(function () {
+        showError('音频暂时无法播放。如果是刚上传的曲目，请等待 Pages 部署完成后重试。', 'adminMusicError');
+      });
     }
-  };
+  });
 
   // 编辑音轨
   window.editMusicTrack = async function(trackId) {
@@ -2598,19 +2627,26 @@
         var musicUploadBtn = document.getElementById('adminMusicUploadBtn');
         var musicInput = document.getElementById('adminMusicInput');
         if (musicUploadBtn && musicInput) {
-          musicUploadBtn.addEventListener('click', function() {
+          musicUploadBtn.addEventListener('click', function () {
+            clearError('adminMusicError');
+            if (musicAuthBtn && !getGhToken()) {
+              showError('请先点击「GitHub 授权」，使用有博客仓库写权限的账号。', 'adminMusicError');
+              musicAuthBtn.focus();
+              return;
+            }
             musicInput.click();
           });
-          musicInput.addEventListener('change', async function(e) {
-            var files = Array.from(e.target.files);
-            if (files.length === 0) return;
-
-            for (var i = 0; i < files.length; i++) {
-              await uploadMusicFile(files[i]);
+          musicInput.addEventListener('change', async function () {
+            var files = Array.from(musicInput.files);
+            if (!files.length) return;
+            musicUploadBtn.disabled = true;
+            try {
+              for (var i = 0; i < files.length; i++) await uploadMusicFile(files[i]);
+              await loadMusicLibrary();
+            } finally {
+              musicInput.value = '';
+              musicUploadBtn.disabled = false;
             }
-
-            e.target.value = '';
-            await loadMusicLibrary();
           });
         }
 

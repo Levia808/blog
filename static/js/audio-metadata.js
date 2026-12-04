@@ -74,21 +74,22 @@
      * Get audio duration via HTML5 Audio API
      */
     _getDuration: function(file) {
-      return new Promise(function(resolve, reject) {
+      return new Promise(function(resolve) {
         var audio = new Audio();
         var url = URL.createObjectURL(file);
 
-        audio.addEventListener('loadedmetadata', function() {
-          var duration = Math.round(audio.duration);
+        function finish() {
+          clearTimeout(timeout);
+          var duration = Number.isFinite(audio.duration) ? Math.round(audio.duration) : 0;
+          audio.onloadedmetadata = audio.onerror = null;
+          audio.removeAttribute('src');
           URL.revokeObjectURL(url);
           resolve(duration);
-        });
+        }
 
-        audio.addEventListener('error', function() {
-          URL.revokeObjectURL(url);
-          reject(new Error('Cannot get duration'));
-        });
-
+        var timeout = setTimeout(finish, 5000);
+        audio.preload = 'metadata';
+        audio.onloadedmetadata = audio.onerror = finish;
         audio.src = url;
       });
     },
@@ -164,15 +165,18 @@
       while (offset < data.length - 8) {
         var atomSize = (data[offset] << 24) | (data[offset+1] << 16) | (data[offset+2] << 8) | data[offset+3];
         var atomType = AudioMetadata._readString(data, offset+4, 4);
+        if (atomSize < 8 || atomSize > data.length - offset) break;
 
         if (atomType === 'meta' || atomType === 'udta') {
           // Parse meta atoms (simplified)
           var metaData = data.slice(offset + 8, offset + atomSize);
-          var metaOffset = 0;
+          // A meta box starts with four bytes of version and flags.
+          var metaOffset = atomType === 'meta' ? 4 : 0;
 
           while (metaOffset < metaData.length - 8) {
             var subSize = (metaData[metaOffset] << 24) | (metaData[metaOffset+1] << 16) |
                          (metaData[metaOffset+2] << 8) | metaData[metaOffset+3];
+            if (subSize < 8 || subSize > metaData.length - metaOffset) break;
             var subType = AudioMetadata._readString(metaData, metaOffset+4, 4);
 
             if (subType === '©nam') { // Title
@@ -189,7 +193,6 @@
           }
         }
 
-        if (atomSize <= 0) break;
         offset += atomSize;
       }
 

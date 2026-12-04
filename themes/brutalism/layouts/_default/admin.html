@@ -151,18 +151,20 @@
             <div><p class="an-head-sub">媒体资产</p><h3>音乐库</h3></div>
             <div class="an-actions">
               <button type="button" class="btn" data-admin-refresh="music">刷新</button>
-              <button type="button" class="btn btn-primary" id="adminMusicUploadBtn">上传音频</button>
+              {{ if eq site.Params.mediaBackend "github-pages" }}<button type="button" class="btn" id="adminMusicGithubAuth">GitHub 授权</button>{{ end }}
+              <button type="button" class="btn btn-primary" id="adminMusicUploadBtn" aria-describedby="adminMusicUploadHint">上传音频</button>
             </div>
           </div>
-          <input type="file" id="adminMusicInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple hidden>
-          <div class="note music-note">支持 MP3、M4A、OGG、FLAC、WAV，单个文件最大 50 MB。上传时会自动读取标题、艺术家、专辑、封面和时长。
-          </div>
+          <input type="file" id="adminMusicInput" accept=".mp3,.m4a,.ogg,.flac,.wav" multiple hidden>
+          <p class="note music-note" id="adminMusicUploadHint">支持 MP3、M4A、OGG、FLAC、WAV，单个文件最大 {{ if eq site.Params.mediaBackend "github-pages" }}25 MiB。首次上传请先授权 GitHub。音频会提交到公开仓库，Pages 部署后可播放{{ else }}50 MiB{{ end }}。</p>
+          <p class="auth-error" id="adminMusicError" role="alert" aria-live="assertive" hidden></p>
           <div id="adminMusicUploadQueue" class="upload-queue-modern" aria-live="polite"></div>
           <div class="music-stat-grid" aria-label="音乐库统计">
             <div class="stat stat-compact"><span class="st-label">总曲目</span><span class="st-value" id="adminMusicTotalCount">0</span></div>
             <div class="stat stat-compact"><span class="st-label">总大小</span><span class="st-value" id="adminMusicTotalSize">0 MB</span></div>
             <div class="stat stat-compact"><span class="st-label">总时长</span><span class="st-value" id="adminMusicTotalDuration">0:00</span></div>
           </div>
+          <audio id="adminMusicPreview" controls preload="none" aria-label="预听音频" style="width:100%" hidden></audio>
           <div id="adminMusicLibrary" class="music-library-modern">
             <div class="state-card music-empty">
               <span class="music-empty-mark" aria-hidden="true">♪</span>
@@ -170,7 +172,6 @@
               <span>点击右上角“上传音频”开始建立你的播放库。</span>
             </div>
           </div>
-          <p class="auth-error" id="adminMusicError" role="alert" aria-live="assertive" hidden></p>
         </section>
 
         <section class="admin-panel" data-admin-panel="settings" hidden>
