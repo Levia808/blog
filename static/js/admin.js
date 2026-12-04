@@ -2284,6 +2284,33 @@
   var publicationId = /^[A-Za-z0-9_-]{1,64}$/;
   var publicationURL = new URL('../published-music.json', metadataModuleUrl).href;
   var musicPlayIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 12 7-12 7z"/></svg>';
+  var musicPauseIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 5v14m6-14v14"/></svg>';
+  var coverBatchBusy = false;
+
+  function missingMusicCovers() {
+    return musicRows.filter(function (track) { return !track.cover_url && !stagedMusicPaths.has(track.storage_path); });
+  }
+
+  function musicCoverNote(status) {
+    return status === 'missing' ? '原音频没有内嵌封面，可手动选择图片。'
+      : '原音频的内嵌封面未能解码，可手动选择图片。';
+  }
+
+  async function readMusicFile(track) {
+    var url = audioLink(track.audio_url);
+    if (!url) throw new Error('没有可读取的音频地址。');
+    var maxBytes = 50 * 1024 * 1024;
+    if (track.file_size > maxBytes) throw new Error('此音频超过 50 MiB，请手动编辑曲目信息。');
+    var response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(45000) });
+    if (!response.ok || /text\/html/i.test(response.headers.get('Content-Type') || '')) {
+      throw new Error('原音频尚不可访问，部署后可以重试。');
+    }
+    if (Number(response.headers.get('Content-Length')) > maxBytes) throw new Error('此音频超过 50 MiB，请手动编辑曲目信息。');
+    var file = await response.blob();
+    if (file.size > maxBytes) throw new Error('此音频超过 50 MiB，请手动编辑曲目信息。');
+    return file;
+  }
+
   var musicEditIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6 4 4M4 20l4-.8L20 7a1.7 1.7 0 0 0 0-2.4l-.6-.6a1.7 1.7 0 0 0-2.4 0L4.8 16z"/></svg>';
 
   function trackTitle(track) {
@@ -2375,6 +2402,9 @@
   function renderMusic() {
     var library = document.getElementById('adminMusicLibrary');
     if (!library || !musicLoaded) return;
+    var missingCovers = missingMusicCovers().length;
+    document.getElementById('adminMusicRepairCovers').setAttribute('aria-disabled', String(coverBatchBusy || !missingCovers));
+    document.getElementById('adminMusicMissingCovers').textContent = missingCovers || '';
     var query = document.getElementById('adminMusicSearch').value.trim().toLowerCase();
     var filtered = musicRows.filter(function (track) {
       return !stagedMusicPaths.has(track.storage_path) && [trackTitle(track), trackArtist(track), track.album].join(' ').toLowerCase().includes(query);
@@ -2388,16 +2418,22 @@
     var focusId = focus && library.contains(focus) && focus.closest('[data-music-id]').dataset.musicId;
     library.innerHTML = filtered.map(function (track) {
       var status = publicationLabel(track);
-      return '<article class="music-row" data-music-id="' + escapeHtml(track.id) + '">' +
-        '<div class="music-art" aria-hidden="true">' + musicArt(track.cover_url) + '</div>' +
-        '<div class="music-info"><strong class="music-track-title">' + escapeHtml(trackTitle(track)) + '</strong>' +
-        '<span class="music-track-artist">' + escapeHtml(trackArtist(track)) + '</span>' +
-        '<span class="music-track-publication' + (status === '已上线' ? ' is-published' : '') + '">' + status + '</span></div>' +
-        '<span class="music-track-album">' + escapeHtml(track.album || '—') + '</span>' +
+      var active = track.id === playingId;
+      var playing = active && !player.paused;
+      var title = escapeHtml(trackTitle(track)), artist = escapeHtml(trackArtist(track)), album = escapeHtml(track.album || '—');
+      var extension = (track.file_name || '').match(/\.(mp3|m4a|ogg|flac|wav)$/i)?.[1].toUpperCase();
+      var previewLabel = playing ? '暂停预听' : '预听';
+      return '<article class="music-row' + (active ? ' is-preview' : '') + '" data-music-id="' + escapeHtml(track.id) + '">' +
+        '<div class="music-art' + (!track.cover_url ? ' is-missing' : '') + '" aria-hidden="true">' + musicArt(track.cover_url) + '</div>' +
+        '<div class="music-info"><strong class="music-track-title" title="' + title + '">' + title + '</strong>' +
+        '<span class="music-track-artist" title="' + artist + '">' + artist + '</span></div>' +
+        '<span class="music-track-album" title="' + album + '">' + album + '</span>' +
         '<span class="music-track-duration">' + (track.duration ? formatDuration(track.duration) : '—') + '</span>' +
+        '<div class="music-row-state"><span class="music-track-publication' + (status === '已上线' ? ' is-published' : '') + '">' + status + '</span>' +
+        (extension ? '<span class="music-format">' + extension + '</span>' : '') + '</div>' +
         '<div class="music-track-actions">' +
-        '<button type="button" class="btn music-icon-button" data-music-action="play" aria-label="预听" title="预听">' + musicPlayIcon + '</button>' +
-        '<button type="button" class="btn music-icon-button" data-music-action="edit" aria-label="编辑" title="编辑">' + musicEditIcon + '</button></div></article>';
+        '<button type="button" class="btn music-icon-button" data-music-action="play" aria-pressed="' + playing + '" aria-label="' + previewLabel + '" title="' + previewLabel + '">' + (playing ? musicPauseIcon : musicPlayIcon) + '</button>' +
+        '<button type="button" class="btn music-icon-button" data-music-action="edit" aria-label="编辑" title="编辑曲目与封面"' + (coverBatchBusy ? ' disabled' : '') + '>' + musicEditIcon + '</button></div></article>';
     }).join('');
     if (focusId) {
       var target = Array.from(library.children).find(function (row) { return row.dataset.musicId === focusId; });
@@ -2620,6 +2656,7 @@
       draftCover = cover;
       byId('EditCover').innerHTML = musicArt(cover);
       byId('ClearCover').disabled = !cover;
+      byId('CoverState').textContent = cover ? '已设置封面' : '暂无封面，可从原音频提取';
     }
 
     function editMessage(text) { byId('EditMessage').textContent = text; }
@@ -2687,6 +2724,69 @@
       cover.addEventListener('error', function (event) { event.target.hidden = true; }, true);
     });
     byId('Search').addEventListener('input', renderMusic);
+    byId('RepairCovers').addEventListener('click', async function () {
+      var tracks = missingMusicCovers();
+      if (coverBatchBusy || !tracks.length) return;
+      var report = byId('CoverReport'), done = 0, saved = 0, missing = 0, unreadable = 0, failed = 0, skipped = 0;
+      var firstFailure = '';
+      coverBatchBusy = true;
+      report.hidden = false;
+      report.textContent = '正在核对曲目的发布状态…';
+      renderMusic();
+      try {
+        var [pending, visible] = await Promise.all([readMusicPublications(), readLiveMusic()]);
+        tracks = tracks.filter(function (track) {
+          var eligible = !pending.has(track.id) && !visible.has('library:' + track.id);
+          if (!eligible) skipped++;
+          return eligible;
+        });
+        var metadata = await import(metadataModuleUrl.href);
+        for (var track of tracks) {
+          report.textContent = '正在补全封面 ' + (++done) + '/' + tracks.length + ' · ' + trackTitle(track);
+          try {
+            var result = await metadata.extractCover(await readMusicFile(track));
+            if (result.coverStatus === 'missing') { missing++; continue; }
+            if (!result.coverDataUrl) { unreadable++; continue; }
+            var update = window.blogSupabase.from('music_library').update({ cover_url: result.coverDataUrl })
+              .eq('id', track.id).eq('user_id', adminProfile.id);
+            var { data, error } = await (track.cover_url === '' ? update.eq('cover_url', '') : update.is('cover_url', null)).select('id').maybeSingle();
+            if (error) throw error;
+            if (!data) { skipped++; continue; }
+            var row = musicRows.find(function (item) { return item.id === track.id; });
+            if (row) {
+              row.cover_url = result.coverDataUrl;
+              if (playingId === row.id) showNowPlaying(row);
+            }
+            saved++;
+            renderMusic();
+          } catch (error) {
+            failed++;
+            if (!firstFailure) firstFailure = errorText(error);
+          }
+        }
+        report.textContent = '已补全 ' + saved + ' 首' + (missing ? ' · 无内嵌封面 ' + missing + ' 首' : '') +
+          (unreadable ? ' · 封面无法解码 ' + unreadable + ' 首' : '') + (skipped ? ' · 跳过 ' + skipped + ' 首（已发布或封面已变更）' : '') +
+          (failed ? ' · 失败 ' + failed + ' 首：' + firstFailure : '');
+      } catch (error) {
+        report.textContent = '无法批量补全封面：' + errorText(error);
+      } finally {
+        coverBatchBusy = false;
+        renderMusic();
+      }
+    });
+    ['play', 'pause', 'ended'].forEach(function (type) {
+      player.addEventListener(type, function () {
+        musicLibrary.querySelectorAll('[data-music-action="play"]').forEach(function (button) {
+          var row = button.closest('[data-music-id]');
+          var active = row.dataset.musicId === playingId, playing = active && !player.paused;
+          row.classList.toggle('is-preview', active);
+          button.setAttribute('aria-pressed', String(playing));
+          button.setAttribute('aria-label', playing ? '暂停预听' : '预听');
+          button.title = button.getAttribute('aria-label');
+          button.innerHTML = playing ? musicPauseIcon : musicPlayIcon;
+        });
+      });
+    });
     musicLibrary.addEventListener('click', function (event) {
       var button = event.target.closest('[data-music-action]');
       if (!button) return;
@@ -2713,6 +2813,7 @@
       var url = audioLink(track.audio_url);
       if (!url) return showError('没有可播放的音频地址。', 'adminMusicError');
       clearError('adminMusicError');
+      if (playingId === track.id && !player.paused) { player.pause(); return; }
       playingId = track.id;
       showNowPlaying(track);
       if (player.src !== url) player.src = url;
@@ -2735,28 +2836,28 @@
         editMessage('封面已选好，保存后生效。');
       });
     };
+    byId('ExtractCover').onclick = function () {
+      editOperation(async function () {
+        editMessage('正在读取原音频的内嵌封面…');
+        var metadata = await (await import(metadataModuleUrl.href)).extractCover(await readMusicFile(editingTrack));
+        if (metadata.coverDataUrl) {
+          setDraftCover(metadata.coverDataUrl);
+          editMessage('已提取封面，保存后生效。');
+        } else editMessage(musicCoverNote(metadata.coverStatus));
+      });
+    };
     byId('ReadTags').onclick = function () {
       editOperation(async function () {
-        var url = audioLink(editingTrack.audio_url);
-        if (!url) throw new Error('没有可读取的音频地址。');
-        var maxBytes = 50 * 1024 * 1024;
-        if (editingTrack.file_size > maxBytes) throw new Error('此音频超过 50 MiB，请手动编辑曲目信息。');
         editMessage('正在从原音频读取标签…');
-        var response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(45000) });
-        if (!response.ok || /text\/html/i.test(response.headers.get('Content-Type') || '')) {
-          throw new Error('原音频尚不可访问，部署后可以重试。');
-        }
-        if (Number(response.headers.get('Content-Length')) > maxBytes) throw new Error('此音频超过 50 MiB，请手动编辑曲目信息。');
-        var file = await response.blob();
-        if (file.size > maxBytes) throw new Error('此音频超过 50 MiB，请手动编辑曲目信息。');
-        var metadata = await (await import(metadataModuleUrl.href)).extract(file);
+        var metadata = await (await import(metadataModuleUrl.href)).extract(await readMusicFile(editingTrack));
         Object.keys(fields).forEach(function (key) {
           if (metadata[key]) fields[key].value = metadata[key].slice(0, 250);
         });
         if (metadata.duration) draftDuration = metadata.duration;
         if (metadata.coverDataUrl) setDraftCover(metadata.coverDataUrl);
-        editMessage(metadata.title || metadata.artist || metadata.album || metadata.coverDataUrl || metadata.duration !== editingTrack.duration && metadata.duration
-          ? '已填入能读到的信息。核对后点保存，原音频不会被改写。' : '没有读到可用标签，可以手动填写。');
+        var found = metadata.title || metadata.artist || metadata.album || metadata.coverDataUrl || metadata.duration && metadata.duration !== editingTrack.duration;
+        var message = found ? '已填入能读到的信息。核对后点保存，原音频不会被改写。' : '没有读到可用标签，可以手动填写。';
+        editMessage(metadata.coverDataUrl ? message : message + ' ' + musicCoverNote(metadata.coverStatus));
       });
     };
     byId('Publish').onclick = function () {
