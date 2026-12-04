@@ -91,20 +91,6 @@
   outline-offset: 8px;
 }
 
-.fp-anchor-loader {
-  display: none;
-  width: 16px;
-  height: 16px;
-}
-
-.fp-wheel-player.is-playlist-loading .fp-wheel-arrow {
-  display: none;
-}
-
-.fp-wheel-player.is-playlist-loading .fp-anchor-loader {
-  display: inline-block;
-}
-
 .fp-wheel-arrow {
   position: relative;
   width: 26px;

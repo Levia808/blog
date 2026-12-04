@@ -21,9 +21,8 @@
     blur: 2,
     smoothing: 190,
     inset: 80,
-    playlistTimeout: 9000,
-    initialLimit: 18,
-    cacheTtl: 7 * 24 * 60 * 60 * 1000
+    playlistTimeout: 65000,
+    initialLimit: 18
   };
   function parseConfigScalar(raw) {
     var value = String(raw == null ? '' : raw).trim();
@@ -112,7 +111,6 @@
     root.innerHTML = [
       '<button class="fp-wheel-anchor" id="fpWheelAnchor" type="button" aria-label="展开音乐列表">',
       '<span class="fp-wheel-arrow" aria-hidden="true"></span>',
-      '<span class="fp-anchor-loader fp-geometric-loader" aria-hidden="true"></span>',
       '</button>',
       '<div class="fp-wheel-panel" id="fpWheelPanel" role="listbox" tabindex="0" aria-label="歌曲列表" data-lenis-prevent-wheel>',
       '<div class="fp-song-wheel" id="fpSongWheel"></div>',
@@ -189,7 +187,8 @@
     loadedPlaylistId: '',
     loadedPlaylistLimit: 0,
     uiRafs: [],
-    failedTracks: {}
+    playbackAttempt: 0,
+    sourceRetried: false
   };
   var pageOverflowBeforeExpand = null;
 
@@ -310,50 +309,7 @@
     });
   }
 
-  function playlistCacheKey(id, options) {
-    var proxy = String(cfg.proxyBase || defaults.proxyBase);
-    try {
-      proxy = new URL(proxy, location.href).origin;
-    } catch (error) {
-      // Keep a stable fallback key if an older browser rejects URL parsing.
-    }
-    return 'levia:float-player:playlist:v4:' + encodeURIComponent(proxy) + ':' + String(id) + ':' + String((options && options.level) || cfg.level || 'exhigh');
-  }
-
-  function readPlaylistCache(id, options) {
-    try {
-      var raw = window.localStorage.getItem(playlistCacheKey(id, options));
-      if (!raw) return null;
-      var cached = JSON.parse(raw);
-      if (!cached || !Array.isArray(cached.tracks) || !cached.savedAt) return null;
-      if (Date.now() - Number(cached.savedAt) > Number(cfg.cacheTtl || defaults.cacheTtl)) return null;
-      var cachedTracks = normalizeTracks(cached.tracks);
-      return cachedTracks.length
-        ? { limit: Number(cached.limit || cachedTracks.length), tracks: cachedTracks }
-        : null;
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function writePlaylistCache(id, options, nextTracks, requestedLimit) {
-    try {
-      var key = playlistCacheKey(id, options);
-      var existing = JSON.parse(window.localStorage.getItem(key) || 'null');
-      var cacheIsFresh = existing && existing.savedAt
-        && Date.now() - Number(existing.savedAt) <= Number(cfg.cacheTtl || defaults.cacheTtl);
-      if (cacheIsFresh && Number(existing.limit || 0) > Number(requestedLimit || 0)) return;
-      window.localStorage.setItem(key, JSON.stringify({
-        savedAt: Date.now(),
-        limit: Number(requestedLimit || nextTracks.length),
-        tracks: normalizeTracks(nextTracks)
-      }));
-    } catch (error) {
-      // Storage is an optimization only. A full or disabled store must not break playback.
-    }
-  }
-
-  function render() {
+  function render(keepSource) {
     songWheel.innerHTML = tracks.map(function (track, index) {
       var cover = safeImageUrl(track.cover);
       var coverMarkup = cover
@@ -371,7 +327,7 @@
     }).join('');
     updateTitleOverflow();
     syncTransport();
-    syncAudio();
+    if (!keepSource) syncAudio();
     layout();
   }
 
@@ -422,7 +378,7 @@
     var track = tracks[state.current];
     if (!track) return;
     var next = new URL(track.url, location.href).href;
-    if (audio.currentSrc !== next && audio.src !== next) {
+    if (audio.src !== next) {
       audio.src = track.url;
       // Keep metadata/network work behind an explicit user play action.
       if (state.playing) audio.load();
@@ -464,10 +420,9 @@
       ? (message === 'loading'
         ? '<span class="fp-loading-indicator" role="status" aria-label="正在加载歌单"><i class="fp-geometric-loader" aria-hidden="true"></i><span class="fp-visually-hidden">正在加载播放列表</span></span>'
         : (retry
-          ? '<button class="fp-song-retry" type="button">歌单加载失败，点击重试</button>'
+          ? '<button class="fp-song-retry" type="button">' + escapeText(message) + '</button>'
           : '<span>' + escapeText(message) + '</span>'))
       : '';
-    player.classList.toggle('is-playlist-loading', message === 'loading');
     player.setAttribute('aria-busy', message === 'loading' ? 'true' : 'false');
   }
 
@@ -478,10 +433,14 @@
     var previousId = previous && previous.id;
     var selectedTrack = previousTracks[state.selected];
     var selectedId = selectedTrack && selectedTrack.id;
-    var wasPlaying = state.playing;
-    var previousTime = audio.currentTime || 0;
+    var keepSource = options.preservePlayback && previousId && !audio.error
+      && (!audio.paused || (audio.currentTime > 0 && !audio.ended));
     var normalized = normalizeTracks(nextTracks);
     if (!normalized.length) return false;
+    // The background list can omit a track that is already playing.
+    if (keepSource && !normalized.some(function (track) { return track.id === previousId; })) {
+      normalized.unshift(previous);
+    }
     tracks = normalized;
     var nextIndex = options.preservePlayback && previousId
       ? tracks.findIndex(function (track) { return track.id === previousId; })
@@ -493,24 +452,13 @@
     state.selected = nextSelected >= 0 ? nextSelected : state.current;
     state.pos = state.selected;
     state.target = state.selected;
-    state.failedTracks = {};
     if (!options.preservePlayback || nextIndex < 0) {
       state.playing = false;
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
     }
-    render();
-    if (options.preservePlayback && nextIndex >= 0 && wasPlaying) {
-      state.playing = true;
-      syncAudio();
-      if (previousTime > 0) audio.currentTime = previousTime;
-      audio.play().catch(function () {
-        state.playing = false;
-        syncTransport();
-        layout();
-      });
-    }
+    render(keepSource);
     return true;
   }
 
@@ -537,15 +485,7 @@
     if (state.playlistStatus === 'loading' && state.playlistPromise && state.playlistRequestId === id && state.playlistRequestLimit >= requestedLimit) return state.playlistPromise;
     if (!options.force && state.playlistStatus === 'loaded' && state.loadedPlaylistId === id && state.loadedPlaylistLimit >= requestedLimit) return Promise.resolve({ tracks: tracks });
 
-    if (!tracks.length) {
-      var cached = readPlaylistCache(id, options);
-      if (cached) {
-        replaceTracks(cached.tracks, { preservePlayback: false });
-        state.loadedPlaylistId = id;
-        state.loadedPlaylistLimit = cached.limit;
-      }
-    }
-
+    // Playlist URLs are signed and short lived; do not reuse them across page loads.
     var requestToken = ++state.playlistRequestSeq;
     state.playlistRequestToken = requestToken;
     state.playlistStatus = 'loading';
@@ -569,17 +509,11 @@
           })
           : [];
         if (!playableTracks.length) throw new Error('No playable tracks returned for playlist ' + id + '.');
-        var hasMoreCompleteLoadedTracks = state.loadedPlaylistId === id
-          && state.loadedPlaylistLimit > requestedLimit
-          && tracks.length > playableTracks.length;
-        if (!hasMoreCompleteLoadedTracks) {
-          replaceTracks(playableTracks, { preservePlayback: true });
-        }
-        writePlaylistCache(id, options, playableTracks, requestedLimit);
+        replaceTracks(playableTracks, { preservePlayback: state.loadedPlaylistId === id });
         state.playlistStatus = 'loaded';
         state.playlistPromise = null;
         state.loadedPlaylistId = id;
-        state.loadedPlaylistLimit = Math.max(state.loadedPlaylistLimit, requestedLimit);
+        state.loadedPlaylistLimit = requestedLimit;
         setPlaylistStatus('');
         return payload;
       }).catch(function (error) {
@@ -689,7 +623,10 @@
     animateUI(false);
   }
 
-  function playTrack(index) {
+  function playTrack(index, recovering) {
+    if (!tracks.length) return;
+    var attempt = ++state.playbackAttempt;
+    if (!recovering) state.sourceRetried = false;
     state.current = clamp(index, 0, tracks.length - 1);
     state.selected = state.current;
     state.target = state.current;
@@ -698,14 +635,17 @@
     syncAudio();
     startLoop();
     layout();
-    audio.play().catch(function () {
+    audio.play().catch(function (error) {
+      if (attempt !== state.playbackAttempt || audio.error || error.name === 'AbortError') return;
       state.playing = false;
-      setPlaylistStatus('播放失败，请重新选择歌曲');
+      setPlaylistStatus('播放未开始，请再次点击播放');
+      syncTransport();
       layout();
     });
   }
 
   function pauseTrack() {
+    state.playbackAttempt += 1;
     state.playing = false;
     syncTransport();
     audio.pause();
@@ -859,8 +799,12 @@
   wheel.addEventListener('click', function (event) {
     event.stopPropagation();
     if (event.target.closest('.fp-song-retry')) {
-      state.playlistStatus = 'idle';
-      loadPlaylistWithRetry(cfg.playlistId, { limit: cfg.limit, level: cfg.level }).catch(function () {});
+      state.playbackAttempt += 1;
+      state.sourceRetried = false;
+      setPlaylistStatus('loading');
+      loadPlaylistWithRetry(cfg.playlistId, { limit: cfg.limit, level: cfg.level, force: true }).catch(function () {
+        setPlaylistStatus('歌单加载失败，点击重试', true);
+      });
       return;
     }
     var song = event.target.closest('.fp-song');
@@ -953,28 +897,36 @@
     syncTransport();
     layout();
   });
+  audio.addEventListener('playing', function () {
+    state.sourceRetried = false;
+  });
   audio.addEventListener('error', function () {
     var track = tracks[state.current];
-    if (!track || !track.url) return;
+    if (!track || !audio.error) return;
+    var failedSource = audio.getAttribute('src');
+    var attempt = state.playbackAttempt;
     state.playing = false;
-    state.failedTracks[track.url] = true;
-    var next = -1;
-    for (var index = state.current + 1; index < tracks.length; index += 1) {
-      if (!state.failedTracks[tracks[index].url]) {
-        next = index;
-        break;
-      }
-    }
-    if (next >= 0) {
-      setPlaylistStatus('当前歌曲不可用，已切换下一首');
-      window.setTimeout(function () {
-        if (state.failedTracks[track.url]) playTrack(next);
-      }, 360);
-    } else {
-      setPlaylistStatus('没有可播放的歌曲，请重试歌单');
-    }
     syncTransport();
     layout();
+
+    function tryNext() {
+      if (attempt !== state.playbackAttempt) return;
+      var current = tracks.findIndex(function (item) { return item.id === track.id; });
+      var next = current >= 0 && tracks[current].url !== failedSource ? current : current + 1;
+      if (next < tracks.length) playTrack(next, true);
+      else setPlaylistStatus('没有可播放的歌曲，点击刷新歌单', Boolean(cfg.playlistId));
+    }
+
+    if (state.loadedPlaylistId && !state.sourceRetried) {
+      state.sourceRetried = true;
+      setPlaylistStatus('正在重新获取音源…');
+      loadPlaylist(state.loadedPlaylistId, { limit: state.loadedPlaylistLimit, level: cfg.level, force: true })
+        .then(tryNext, function () {
+          if (attempt === state.playbackAttempt) setPlaylistStatus('音源加载失败，点击刷新歌单', true);
+        });
+    } else {
+      tryNext();
+    }
   });
   audio.addEventListener('ended', function () {
     if (state.current < tracks.length - 1) playTrack(state.current + 1);
