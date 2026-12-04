@@ -16,6 +16,22 @@
 <script src="{{ "vendor/media-chrome-4.19.3.min.js" | relURL }}" defer></script>
 <script>
 window.__FLOAT_PLAYER_CONFIG = {{ . | jsonify | safeJS }};
+{{- $publishedMusic := slice -}}
+{{- range hugo.Data.published_music -}}
+  {{- $cover := .cover | default "" -}}
+  {{- if hasPrefix $cover "data:" -}}
+    {{- $format := findRESubmatch `^data:image/(jpeg|png|webp|gif|avif|bmp);base64,([A-Za-z0-9+/]+={0,2})$` $cover -}}
+    {{- $cover = "" -}}
+    {{- with $format -}}
+      {{- $parts := index . 0 -}}
+      {{- $encoded := index $parts 2 -}}
+      {{- $file := printf "music-covers/%s.%s" (sha256 $encoded) (index $parts 1) -}}
+      {{- $cover = (resources.FromString $file (encoding.Base64Decode $encoded)).RelPermalink -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $publishedMusic = $publishedMusic | append (dict "id" .id "name" .name "artist" .artist "album" .album "cover" $cover "url" .url) -}}
+{{- end }}
+window.__FLOAT_PLAYER_CONFIG.libraryUrl = {{ (resources.FromString "published-music.json" ($publishedMusic | jsonify)).RelPermalink | jsonify | safeJS }};
 (function () {
   var config = window.__FLOAT_PLAYER_CONFIG || {};
   if (config.enabled === false || !config.autoLoad || !config.playlistId || !config.proxyBase || (window.matchMedia && window.matchMedia('(max-width: 768px)').matches)) return;

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Levia 博客 · 后台音乐",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "minimum_chrome_version": "118",
   "description": "在 Levia 博客切页或刷新时继续播放音乐，无需打开新的窗口。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtWR/X31tluF7NbAN5G5YXF2RK7uerkAifWFZyA3PmElcRGRJ3ab54pKqv0xA8To0bD2U4gakNMPP2FOrL8mYAtEFq0pNDi2k898D+vyhIBFDzojtySwCx+dXhkY3K5h2+zYvmgq0Ujv3KyHWNtInf4h+U/qIfXMp/483l9DEA4PNd6RU0hQ7SeC+G81KuEI1MbywWMJjJqhfT85q2gE4TunLQMrhQSpijDyOk1Ctc2TcbIX+zArqECQFloTCcthlTHwy4hKax4EHvdsO5dSe2+b2AX1MWUxkYGZBMNpSu5JyJG4vNkhLBvVQbCvzabY8lWKlFUSJzTT1Mt56KBdjqQIDAQAB",

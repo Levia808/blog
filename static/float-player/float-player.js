@@ -81,6 +81,51 @@
     ? window.__FLOAT_PLAYER_TRACKS.slice()
     : (cfg.playlistId ? [] : fallbackTracks.slice());
 
+  var sourceTracks = tracks.slice();
+  var libraryTracks = [];
+  var libraryRequest;
+  var libraryReady = false;
+  var backgroundTrack;
+
+  function isLibraryTrack(track) {
+    return Boolean(track && /^library:[A-Za-z0-9_-]{1,64}$/.test(track.id));
+  }
+
+  function mergedTracks() {
+    var urls = new Set(libraryTracks.map(function (track) { return track.url; }));
+    return libraryTracks.concat(sourceTracks.filter(function (track) {
+      if (isLibraryTrack(track)) return false;
+      try { return !urls.has(new URL(track.url, location.href).href); }
+      catch (_) { return false; }
+    }));
+  }
+
+  function refreshLibrary() {
+    if (!cfg.libraryUrl) return Promise.resolve();
+    if (libraryRequest) return libraryRequest;
+    libraryRequest = fetchWithTimeout(cfg.libraryUrl, { cache: 'no-store', redirect: 'error' }, 7000)
+      .then(function (response) {
+        if (!response.ok) throw new Error('No published music');
+        return response.json();
+      }).then(function (data) {
+        if (!Array.isArray(data)) throw new Error('Invalid published music');
+        var incoming = normalizeTracks(data.filter(isLibraryTrack)).filter(function (track) {
+          try {
+            var url = new URL(track.url);
+            return (url.protocol === 'https:' || url.protocol === 'http:' && url.origin === location.origin) && !url.username && !url.password && !url.search && !url.hash;
+          } catch (_) { return false; }
+        }).map(function (track) { track.cover = safeImageUrl(track.cover); return track; });
+        if (libraryReady && JSON.stringify(libraryTracks) === JSON.stringify(incoming)) return;
+        libraryTracks = incoming;
+        libraryReady = true;
+        replaceTracks(mergedTracks(), { preservePlayback: true });
+        if (isLibraryTrack(backgroundTrack)) showBackgroundTrack(backgroundTrack);
+        if (tracks.length) setPlaylistStatus('');
+      }).catch(function () { /* The regular playlist still works without the published library. */ })
+      .finally(function () { libraryRequest = null; });
+    return libraryRequest;
+  }
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
@@ -93,6 +138,7 @@
 
   function safeImageUrl(value) {
     if (typeof value !== 'string' || !value.trim()) return '';
+    if (value.length <= 250000 && /^data:image\/(jpeg|png|webp|gif|avif|bmp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value)) return value;
     try {
       var url = new URL(value, location.href);
       return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
@@ -309,6 +355,7 @@
         id: String(track.id || track.songId || track.url || ''),
         name: track.name || 'Untitled',
         artist: track.artist || 'Unknown Artist',
+        album: track.album || '',
         cover: track.cover || '',
         url: track.url || ''
       };
@@ -318,10 +365,16 @@
   }
 
   function showBackgroundTrack(track) {
+    backgroundTrack = track;
     state.playing = !audio.paused;
     if (track) {
       var index = tracks.findIndex(function (item) { return String(item.id || item.url) === track.id; });
       if (index < 0) {
+        if (isLibraryTrack(track)) {
+          // Do not restore an unpublished song from an old extension queue.
+          if (libraryReady) audio.pause();
+          return;
+        }
         tracks.unshift(track);
         index = 0;
       }
@@ -380,7 +433,7 @@
     }
     player.classList.add('has-tracks');
     transportTitle.textContent = track.name;
-    transportArtist.textContent = track.artist;
+    transportArtist.textContent = [track.artist, track.album].filter(Boolean).join(' · ');
     var cover = safeImageUrl(track.cover);
     transportCoverShell.hidden = !cover;
     if (cover) {
@@ -458,9 +511,8 @@
     var keepSource = previousId && (background ? Boolean(audio.currentSrc)
       : preserveTrack && !audio.error && (!audio.paused || (audio.currentTime > 0 && !audio.ended)));
     var normalized = normalizeTracks(nextTracks);
-    if (!normalized.length) return false;
-    // The background list can omit a track that is already playing.
-    if (keepSource && !normalized.some(function (track) { return track.id === previousId; })) {
+    // A song from the regular playlist may have fallen outside the latest fetched range.
+    if (keepSource && !isLibraryTrack(previous) && !normalized.some(function (track) { return track.id === previousId; })) {
       normalized.unshift(previous);
     }
     tracks = normalized;
@@ -474,13 +526,13 @@
     state.selected = nextSelected >= 0 ? nextSelected : state.current;
     state.pos = state.selected;
     state.target = state.selected;
-    if (!background && (!options.preservePlayback || nextIndex < 0)) {
+    if ((!background && (!options.preservePlayback || nextIndex < 0)) || (isLibraryTrack(previous) && nextIndex < 0)) {
       state.playing = false;
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
     }
-    render(keepSource);
+    render(keepSource && nextIndex >= 0);
     return true;
   }
 
@@ -531,7 +583,8 @@
           })
           : [];
         if (!playableTracks.length) throw new Error('No playable tracks returned for playlist ' + id + '.');
-        replaceTracks(playableTracks, { preservePlayback: state.loadedPlaylistId === id });
+        sourceTracks = playableTracks;
+        replaceTracks(mergedTracks(), { preservePlayback: state.loadedPlaylistId === id || isLibraryTrack(tracks[state.current]) });
         state.playlistStatus = 'loaded';
         state.playlistPromise = null;
         state.loadedPlaylistId = id;
@@ -620,6 +673,7 @@
 
   function expand() {
     if (state.expanded) return;
+    refreshLibrary();
     if (background) audio.watch(true);
     state.expanded = true;
     lockPageScroll();
@@ -651,7 +705,12 @@
     if (!tracks.length) return;
     var attempt = ++state.playbackAttempt;
     if (!recovering) state.sourceRetried = false;
-    state.current = clamp(index, 0, tracks.length - 1);
+    var nextIndex = clamp(index, 0, tracks.length - 1);
+    if (background && !background.publishedMusic && isLibraryTrack(tracks[nextIndex])) {
+      setPlaylistStatus('请更新后台音乐扩展，或停用扩展并刷新后播放此曲目。');
+      return;
+    }
+    state.current = nextIndex;
     state.selected = state.current;
     state.target = state.current;
     state.playing = true;
@@ -911,6 +970,14 @@
   }, true);
 
   audio.addEventListener('play', function () {
+    var track = tracks[state.current];
+    if (!background && track && navigator.mediaSession && typeof MediaMetadata === 'function') {
+      try {
+        var cover = safeImageUrl(track.cover);
+        navigator.mediaSession.metadata = new MediaMetadata({ title: track.name, artist: track.artist,
+          album: track.album, artwork: cover ? [{ src: cover }] : [] });
+      } catch (_) {}
+    }
     state.playing = true;
     setPlaylistStatus('');
     syncTransport();
@@ -965,7 +1032,9 @@
     collapse: collapse,
     loadPlaylist: loadPlaylist,
     playUrl: function (name, artist, url) {
-      tracks.push({ name: name || 'Untitled', artist: artist || 'Unknown Artist', url: url || '' });
+      var item = { id: url, name: name || 'Untitled', artist: artist || 'Unknown Artist', url: url || '' };
+      sourceTracks.push(item);
+      tracks.push(item);
       render();
       expand();
       playTrack(tracks.length - 1);
@@ -975,6 +1044,8 @@
   setUI({ anchorX: 0, anchorOpacity: 1, anchorScale: 1, wheelX: -28 * sideSign(), wheelOpacity: 0 });
   if (background && background.state && background.state.track) showBackgroundTrack(background.state.track);
   else render();
+  refreshLibrary();
+  window.addEventListener('pageshow', function (event) { if (event.persisted) refreshLibrary(); });
   if (cfg.autoLoad && cfg.playlistId) {
     loadPlaylistWithRetry(cfg.playlistId, { limit: cfg.initialLimit || cfg.limit, level: cfg.level }).then(function () {
       schedulePlaylistRefresh(cfg.playlistId);

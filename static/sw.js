@@ -82,7 +82,7 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('range')) return;
-  if (isPrivatePath(url.pathname) || url.pathname.endsWith('/sw.js')) return;
+  if (isPrivatePath(url.pathname) || url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/published-music.json')) return;
 
   if (request.mode === 'navigate') {
     if (url.search) return;

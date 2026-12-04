@@ -6,3 +6,12 @@
 
 /media/feed-v1/*
   Cache-Control: public, max-age=31536000, immutable
+
+/published-music.json
+  Cache-Control: no-store
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+
+/music-covers/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
