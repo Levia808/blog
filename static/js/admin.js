@@ -483,7 +483,7 @@
       'circleSize: 0.55',
       'circleEdge: 0.35',
       '# Sparks 火花',
-      'sparkColor: "#6B8B6B"',
+      'sparkColor: "#9A9A9A"',
       'sparkSize: 10',
       'sparkRadius: 15',
       'sparkCount: 8',

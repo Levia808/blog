@@ -255,7 +255,7 @@
 
     var value = select.value || 'display';
     var path = selectedPath(value);
-    var color = readField('entry_title_color') || '#18211d';
+    var color = readField('entry_title_color') || '#1f1f1f';
     var opacity = clampOpacity(readField('entry_title_opacity'));
     var titleSize = clampTitleSize(readField('entry_title_size'));
     var titleEffect = readField('entry_title_effect') || 'none';

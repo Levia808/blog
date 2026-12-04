@@ -1,9 +1,9 @@
 :root {
   --fp-bg: #050505;
-  --fp-ink: #f7f7f4;
-  --fp-muted: rgba(247, 247, 244, 0.36);
+  --fp-ink: #f7f7f7;
+  --fp-muted: rgba(247, 247, 247, 0.36);
   --fp-active: #ffffff;
-  --fp-tundra: #a7b496;
+  --fp-tundra: #afafaf;
 }
 
 .fp-wheel-player {
@@ -211,7 +211,7 @@
 .fp-song-cover-placeholder {
   display: grid;
   place-items: center;
-  color: rgba(247, 247, 244, 0.46);
+  color: rgba(247, 247, 247, 0.46);
 }
 
 .fp-song-cover-placeholder .fp-geometric-loader {
@@ -255,7 +255,7 @@
   height: 100%;
   --ow-font-size: 3rem;
   --ow-inset: 80px;
-  --ow-text-color: rgba(247, 247, 244, 0.36);
+  --ow-text-color: rgba(247, 247, 247, 0.36);
   --ow-active-color: #ffffff;
 }
 
@@ -364,7 +364,7 @@
   letter-spacing: 0;
   text-shadow:
     0 0 calc(18px * var(--p, 0)) rgba(255, 255, 255, 0.16),
-    0 0 calc(24px * var(--pop, 0)) rgba(167, 180, 150, 0.24);
+    0 0 calc(24px * var(--pop, 0)) rgba(175, 175, 175, 0.24);
 }
 
 .fp-song-artist {
@@ -495,10 +495,10 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(210, 216, 224, 0.08) 10%,
-    rgba(236, 239, 244, 0.16) 36%,
-    rgba(236, 239, 244, 0.14) 68%,
-    rgba(210, 216, 224, 0.07) 90%,
+    rgba(215, 215, 215, 0.08) 10%,
+    rgba(239, 239, 239, 0.16) 36%,
+    rgba(239, 239, 239, 0.14) 68%,
+    rgba(215, 215, 215, 0.07) 90%,
     transparent
   );
   filter: blur(24px);

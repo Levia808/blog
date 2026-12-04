@@ -1,10 +1,10 @@
 .fp-root {
-  --fp-ink: #18211d;
-  --fp-muted: #637168;
-  --fp-line: #d4ddd6;
-  --fp-line-soft: #e8ede9;
-  --fp-panel: #f7faf7;
-  --fp-accent: #5f815f;
+  --fp-ink: #1f1f1f;
+  --fp-muted: #6d6d6d;
+  --fp-line: #dbdbdb;
+  --fp-line-soft: #ececec;
+  --fp-panel: #f9f9f9;
+  --fp-accent: #777777;
   display: grid;
   gap: 14px;
   color: var(--fp-ink);
@@ -16,11 +16,11 @@
 }
 
 body {
-  --cms-editor-ink: #18211d;
-  --cms-editor-muted: #657368;
-  --cms-editor-line: #d8e0da;
-  --cms-editor-soft: #f5f7f3;
-  --cms-editor-accent: #5f815f;
+  --cms-editor-ink: #1f1f1f;
+  --cms-editor-muted: #6f6f6f;
+  --cms-editor-line: #dedede;
+  --cms-editor-soft: #f6f6f6;
+  --cms-editor-accent: #777777;
 }
 
 [data-key-path] {
@@ -54,7 +54,7 @@ body {
   border: 1px solid var(--cms-editor-line);
   border-radius: 10px;
   background: #fff;
-  box-shadow: 0 1px 0 rgba(24, 33, 29, .03);
+  box-shadow: 0 1px 0 rgba(31, 31, 31, .03);
   transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
 }
 
@@ -81,7 +81,7 @@ body {
 [data-key-path="body"]:focus-within {
   border-color: var(--cms-editor-accent);
   background: color-mix(in srgb, #fff 94%, var(--cms-editor-accent) 6%);
-  box-shadow: 0 0 0 3px rgba(95, 129, 95, .11);
+  box-shadow: 0 0 0 3px rgba(119, 119, 119, .11);
 }
 
 [data-key-path="title"]::before,
@@ -162,17 +162,17 @@ body {
 
 .fp-state[data-tone="ready"] {
   border-color: var(--fp-accent);
-  color: #426342;
+  color: #5a5a5a;
 }
 
 .fp-state[data-tone="loading"] {
-  border-color: #9aa77b;
-  color: #6a7446;
+  border-color: #a1a1a1;
+  color: #6f6f6f;
 }
 
 .fp-state[data-tone="error"] {
-  border-color: #b75d5d;
-  color: #9d4242;
+  border-color: #707070;
+  color: #555555;
 }
 
 .fp-picker {
@@ -196,7 +196,7 @@ body {
 .fp-select:focus,
 .fp-library-search:focus {
   border-color: var(--fp-accent);
-  box-shadow: 0 0 0 3px rgba(95, 129, 95, .12);
+  box-shadow: 0 0 0 3px rgba(119, 119, 119, .12);
 }
 
 .fp-action {
@@ -209,7 +209,7 @@ body {
   border: 1px solid var(--fp-line);
   border-radius: 7px;
   background: #fff;
-  color: #2c4a33;
+  color: #424242;
   font-size: 12px;
   cursor: pointer;
   transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
@@ -217,7 +217,7 @@ body {
 
 .fp-action:hover {
   border-color: var(--fp-accent);
-  background: #eef4ee;
+  background: #f2f2f2;
   transform: translateY(-1px);
 }
 
@@ -227,7 +227,7 @@ body {
 
 .fp-action-primary {
   border-color: var(--fp-accent);
-  background: #eef4ee;
+  background: #f2f2f2;
 }
 
 .fp-action-icon {
@@ -321,7 +321,7 @@ body {
 
 .fp-lib-item:hover,
 .fp-lib-item.is-selected {
-  background: #eef4ee;
+  background: #f2f2f2;
 }
 
 .fp-lib-sample {
@@ -354,11 +354,11 @@ body {
 }
 
 .fp-note[data-tone="error"] {
-  color: #9d4242;
+  color: #555555;
 }
 
 .fp-note[data-tone="success"] {
-  color: #426342;
+  color: #5a5a5a;
 }
 
 .fp-progress {
@@ -372,7 +372,7 @@ body {
   height: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: #e5e9e6;
+  background: #e8e8e8;
 }
 
 .fp-progress-fill {
@@ -418,10 +418,10 @@ body {
   min-height: 190px;
   overflow: hidden;
   padding: 18px;
-  border: 1px solid #d5d9d5;
+  border: 1px solid #d8d8d8;
   border-radius: 8px;
   background: #fff;
-  color: #18211d;
+  color: #1f1f1f;
   isolation: isolate;
 }
 
@@ -440,8 +440,8 @@ body {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, rgba(24, 33, 29, .06) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(rgba(24, 33, 29, .06) 1px, transparent 1px) 0 0 / 32px 32px;
+    linear-gradient(90deg, rgba(31, 31, 31, .06) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(rgba(31, 31, 31, .06) 1px, transparent 1px) 0 0 / 32px 32px;
   content: "";
   opacity: .5;
 }
@@ -478,7 +478,7 @@ body {
 }
 
 .fp-stage-date {
-  color: rgba(24, 33, 29, .52);
+  color: rgba(31, 31, 31, .52);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
   letter-spacing: 0;
@@ -486,7 +486,7 @@ body {
 
 .fp-live-preview {
   max-width: 100%;
-  color: #18211d;
+  color: #1f1f1f;
   font-size: clamp(calc(28px * var(--fp-title-scale, 1)), calc(6vw * var(--fp-title-scale, 1)), calc(48px * var(--fp-title-scale, 1)));
   font-weight: 400;
   line-height: 1.02;
@@ -497,7 +497,7 @@ body {
 
 .fp-stage-quote {
   max-width: 420px;
-  color: rgba(24, 33, 29, .68);
+  color: rgba(31, 31, 31, .68);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -509,7 +509,7 @@ body {
   animation: fp-preview-reveal-in 520ms cubic-bezier(.22,.61,.36,1) both;
 }
 .fp-stage.is-effecting[data-effect="shiny"] .fp-live-preview {
-  background: linear-gradient(110deg, currentColor 30%, rgba(95,129,95,.36) 48%, currentColor 64%);
+  background: linear-gradient(110deg, currentColor 30%, rgba(119,119,119,.36) 48%, currentColor 64%);
   background-size: 220% 100%;
   background-position: 100% 0;
   background-clip: text;
@@ -542,7 +542,7 @@ body {
 }
 
 .fp-stage.is-error .fp-live-preview {
-  text-decoration: underline wavy #c87575;
+  text-decoration: underline wavy #878787;
   text-decoration-thickness: 1px;
 }
 
@@ -612,5 +612,68 @@ body {
 
   .fp-stage[data-card-style="feature"] .fp-stage-content {
     width: 100%;
+  }
+}
+
+/* Sveltia’s UI colors only; keep its theme preference, controls and media previews. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html:root:root {
+    --sui-foreground-color-1-hsl: 0 0% 5%;
+    --sui-foreground-color-2-hsl: 0 0% 25%;
+    --sui-foreground-color-3-hsl: 0 0% 35%;
+    --sui-foreground-color-4-hsl: 0 0% 45%;
+    --sui-foreground-color-5-hsl: 0 0% 65%;
+    --sui-background-color-1-hsl: 0 0% 100%;
+    --sui-background-color-2-hsl: 0 0% 98%;
+    --sui-background-color-3-hsl: 0 0% 95%;
+    --sui-background-color-4-hsl: 0 0% 92%;
+    --sui-background-color-5-hsl: 0 0% 84%;
+    --sui-border-color-1-hsl: 0 0% 60%;
+    --sui-border-color-2-hsl: 0 0% 72%;
+    --sui-border-color-3-hsl: 0 0% 80%;
+    --sui-shadow-color: 0 0% 0%;
+    --sui-primary-accent-color-text: light-dark(#4a4a4a, #a6a6a6);
+    --sui-primary-accent-color: #4a4a4a;
+    --sui-primary-accent-color-light: #595959;
+    --sui-primary-accent-color-dark: #3d3d3d;
+    --sui-primary-accent-color-translucent: rgb(128 128 128 / 60%);
+    --sui-primary-accent-color-translucent-light: rgb(128 128 128 / 40%);
+    --sui-alert-foreground-color-saturation: 0%;
+    --sui-alert-background-color-saturation: 0%;
+    --sui-alert-border-color-saturation: 0%;
+  }
+
+  html:root:root[data-theme="dark"] {
+    --sui-foreground-color-1-hsl: 0 0% 95%;
+    --sui-foreground-color-2-hsl: 0 0% 75%;
+    --sui-foreground-color-3-hsl: 0 0% 65%;
+    --sui-foreground-color-4-hsl: 0 0% 55%;
+    --sui-foreground-color-5-hsl: 0 0% 35%;
+    --sui-background-color-1-hsl: 0 0% 8%;
+    --sui-background-color-2-hsl: 0 0% 10%;
+    --sui-background-color-3-hsl: 0 0% 13%;
+    --sui-background-color-4-hsl: 0 0% 16%;
+    --sui-background-color-5-hsl: 0 0% 26%;
+    --sui-border-color-1-hsl: 0 0% 40%;
+    --sui-border-color-2-hsl: 0 0% 24%;
+    --sui-border-color-3-hsl: 0 0% 20%;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:root:root:not([data-theme]) {
+      --sui-foreground-color-1-hsl: 0 0% 95%;
+      --sui-foreground-color-2-hsl: 0 0% 75%;
+      --sui-foreground-color-3-hsl: 0 0% 65%;
+      --sui-foreground-color-4-hsl: 0 0% 55%;
+      --sui-foreground-color-5-hsl: 0 0% 35%;
+      --sui-background-color-1-hsl: 0 0% 8%;
+      --sui-background-color-2-hsl: 0 0% 10%;
+      --sui-background-color-3-hsl: 0 0% 13%;
+      --sui-background-color-4-hsl: 0 0% 16%;
+      --sui-background-color-5-hsl: 0 0% 26%;
+      --sui-border-color-1-hsl: 0 0% 40%;
+      --sui-border-color-2-hsl: 0 0% 24%;
+      --sui-border-color-3-hsl: 0 0% 20%;
+    }
   }
 }

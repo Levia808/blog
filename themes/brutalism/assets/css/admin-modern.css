@@ -9,21 +9,21 @@
  */
 
 :root {
-  --admin-bg: #0b0d0c;
-  --admin-surface: #111513;
-  --admin-surface-2: #171c19;
-  --admin-surface-3: #1c231f;
-  --admin-line: rgba(231, 237, 231, .11);
-  --admin-line-strong: rgba(231, 237, 231, .18);
-  --admin-text: #eef2ed;
-  --admin-text-soft: #b2bcb3;
-  --admin-text-muted: #7d897f;
-  --admin-accent: #a7c7ac;
-  --admin-accent-strong: #c5ddc9;
-  --admin-accent-ink: #122116;
-  --admin-success: #86c79b;
-  --admin-warning: #d6b777;
-  --admin-danger: #df8f8f;
+  --admin-bg: #0d0d0d;
+  --admin-surface: #141414;
+  --admin-surface-2: #1b1b1b;
+  --admin-surface-3: #212121;
+  --admin-line: rgba(235, 235, 235, .11);
+  --admin-line-strong: rgba(235, 235, 235, .18);
+  --admin-text: #f1f1f1;
+  --admin-text-soft: #b9b9b9;
+  --admin-text-muted: #868686;
+  --admin-accent: #bebebe;
+  --admin-accent-strong: #d6d6d6;
+  --admin-accent-ink: #1d1d1d;
+  --admin-success: #b6b6b6;
+  --admin-warning: #b9b9b9;
+  --admin-danger: #a0a0a0;
   --admin-radius-sm: 10px;
   --admin-radius: 16px;
   --admin-radius-lg: 22px;
@@ -366,7 +366,7 @@ body.admin-only a {
 }
 
 .drawer-mask {
-  background: rgba(3, 5, 4, .72);
+  background: rgba(5, 5, 5, .72);
 }
 
 /* ── Main content ──────────────────────────────────────────── */
@@ -470,10 +470,10 @@ body.admin-only a {
 .auth-error {
   margin-top: 12px;
   padding: 11px 13px;
-  border: 1px solid rgba(223, 143, 143, .34);
+  border: 1px solid rgba(160, 160, 160, .34);
   border-radius: var(--admin-radius-sm);
-  background: rgba(117, 43, 43, .16);
-  color: #edb0b0;
+  background: rgba(59, 59, 59, .16);
+  color: #bdbdbd;
   font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -615,7 +615,7 @@ body.admin-only a {
 .admin-row-action:hover,
 .admin-row-action:focus-visible { border-color: var(--admin-line-strong); background: var(--admin-surface-3); color: var(--admin-text); transform: translateY(-1px); }
 .admin-row-action.is-primary { color: var(--admin-accent); }
-.admin-row-action.is-danger:hover { border-color: rgba(223, 143, 143, .35); color: var(--admin-danger); }
+.admin-row-action.is-danger:hover { border-color: rgba(160, 160, 160, .35); color: var(--admin-danger); }
 .admin-action-group { display: flex; flex-wrap: wrap; gap: 4px; }
 .admin-avatar,
 .avatar { width: 34px; height: 34px; border: 1px solid var(--admin-line); border-radius: 11px; object-fit: cover; vertical-align: middle; }
@@ -652,7 +652,7 @@ body.admin-only a {
 .sf-field input:focus,
 .sf-field textarea:focus,
 .sf-field select:focus,
-.input-modern:focus { border-color: var(--admin-accent); box-shadow: 0 0 0 3px rgba(167, 199, 172, .11); }
+.input-modern:focus { border-color: var(--admin-accent); box-shadow: 0 0 0 3px rgba(190, 190, 190, .11); }
 
 .filter-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .filter-row label { color: var(--admin-text-muted); font: 600 10px var(--font-mono, monospace); letter-spacing: .12em; text-transform: uppercase; }
@@ -745,8 +745,8 @@ body.admin-only a {
 .upload-item-progress { display: flex; align-items: center; gap: 9px; margin-top: 10px; }
 .upload-item-progress .upload-progress-bar { min-width: 0; }
 .upload-progress-text { min-width: 32px; text-align: right; }
-.upload-item-modern.upload-success { border-color: rgba(134, 199, 155, .35); }
-.upload-item-modern.upload-error { border-color: rgba(223, 143, 143, .4); }
+.upload-item-modern.upload-success { border-color: rgba(182, 182, 182, .35); }
+.upload-item-modern.upload-error { border-color: rgba(160, 160, 160, .4); }
 
 /* ── Empty/loading/toast ───────────────────────────────────── */
 .state-card {
@@ -830,7 +830,7 @@ body.admin-only a {
     min-height: 64px;
     padding: 10px 16px;
     border-bottom: 1px solid var(--admin-line);
-    background: rgba(17, 21, 19, .96);
+    background: rgba(20, 20, 20, .96);
   }
   .an-logo-sm { display: flex; flex-direction: column; gap: 5px; color: var(--admin-text); font: 650 15px/1 var(--font-display, sans-serif); }
   .an-logo-sm .an-role { min-height: 17px; padding-inline: 7px; font-size: 8px; }
@@ -893,7 +893,7 @@ body.admin-only a {
   --admin-accent-ink: #080808;
   --admin-success: #d7d7d7;
   --admin-warning: #bdbdbd;
-  --admin-danger: #f0aaaa;
+  --admin-danger: #b9b9b9;
   --admin-shadow: 0 18px 48px rgba(0,0,0,.28);
   --admin-grid-line: rgba(255,255,255,.07);
   --admin-grid-line-strong: rgba(255,255,255,.11);

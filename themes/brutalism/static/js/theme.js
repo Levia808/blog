@@ -982,7 +982,7 @@
       '  float shapeMask = 1.0 - smoothstep(0.0, 0.12, sdf);',
       '  float dissolve = fill(sdCircle(st, posMouse), circleSize, circleEdge);',
       '  float alpha = shapeMask * dissolve;',
-      '  vec3 color = vec3(0.42, 0.55, 0.42);',
+      '  vec3 color = vec3(0.60);',
       '  gl_FragColor = vec4(color.rgb, alpha);',
       '}'
     ].join('\n');
@@ -1082,7 +1082,7 @@
     var ctx = canvas.getContext('2d');
 
     var cfg = window.welcomeCfg || {};
-    var sparkColor = cfg.sparkColor || '#6B8B6B';
+    var sparkColor = cfg.sparkColor || '#9A9A9A';
     var sparkSize = cfg.sparkSize || 10;
     var sparkRadius = cfg.sparkRadius || 15;
     var sparkCount = cfg.sparkCount || 8;

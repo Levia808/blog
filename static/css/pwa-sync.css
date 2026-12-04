@@ -8,25 +8,25 @@
   box-sizing: border-box;
   border: 1px solid #ffffff26;
   border-radius: 14px;
-  background: #1c1e1d;
-  color: #f1f1eb;
+  background: #1e1e1e;
+  color: #f1f1f1;
   box-shadow: 0 12px 36px #0003;
   font: 13px/1.5 system-ui, sans-serif;
 }
 .upload-status[hidden] { display: none; }
 .upload-status summary { padding: 14px 16px; min-height: 20px; cursor: pointer; touch-action: manipulation; user-select: none; }
 .upload-status-body { max-height: min(55dvh, 420px); overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 12px; }
-.upload-status-hint { margin: 0 0 12px; color: #b8bcb7; font-size: 12px; }
+.upload-status-hint { margin: 0 0 12px; color: #bbbbbb; font-size: 12px; }
 .upload-status-task { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid #ffffff1a; overflow-wrap: anywhere; }
 .upload-status-task strong { font-weight: 500; }
-.upload-status-state { color: #b8bcb7; }
-.upload-status progress { width: 100%; height: 5px; accent-color: #d9e6c8; }
+.upload-status-state { color: #bbbbbb; }
+.upload-status progress { width: 100%; height: 5px; accent-color: #e1e1e1; }
 .upload-status-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .upload-status-actions button { min-height: 44px; padding: 6px 12px; border: 1px solid #ffffff30; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; }
 .upload-status-actions button:active { background: #ffffff18; }
-.upload-status-actions button:focus-visible, .upload-status summary:focus-visible { outline: 2px solid #d9e6c8; outline-offset: 2px; }
+.upload-status-actions button:focus-visible, .upload-status summary:focus-visible { outline: 2px solid #e1e1e1; outline-offset: 2px; }
 .upload-publish-receipt { padding: 14px 16px; display: grid; gap: 6px; }
-.upload-publish-receipt a { color: #d9e6c8; }
+.upload-publish-receipt a { color: #e1e1e1; }
 .repository-media-panel { grid-column: 1 / -1; width: 100%; min-width: 0; padding: clamp(16px, 4vw, 40px); box-sizing: border-box; }
 .repository-media-panel[hidden] { display: none; }
 .repository-media-panel .an-head { flex-wrap: wrap; gap: 12px; }
@@ -60,7 +60,7 @@
   backdrop-filter: blur(18px);
   pointer-events: auto;
 }
-[data-theme="dark"] .pwa-sync-recovery { --surface: #20201f; --text: #f5f3ed; }
+[data-theme="dark"] .pwa-sync-recovery { --surface: #202020; --text: #f3f3f3; }
 .pwa-sync-recovery-copy { font-size: 13px; line-height: 1.5; }
 .pwa-sync-recovery-actions { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
 .pwa-sync-recovery-actions button {
@@ -74,7 +74,7 @@
   cursor: pointer;
 }
 .pwa-sync-recovery-actions button:first-child { background: var(--swiss-text, #191919); color: var(--swiss-bg, #fff); }
-[data-theme="dark"] .pwa-sync-recovery-actions button:first-child { background: #f5f3ed; color: #181817; }
+[data-theme="dark"] .pwa-sync-recovery-actions button:first-child { background: #f3f3f3; color: #181818; }
 .pwa-sync-recovery-actions button:disabled { opacity: .55; cursor: default; }
 .pwa-sync-recovery-actions .pwa-sync-dismiss { width: 34px; padding: 0; font-size: 20px; }
 @media (max-width: 520px) {

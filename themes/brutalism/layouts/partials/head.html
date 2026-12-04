@@ -9,7 +9,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}">
 <meta name="keywords" content="{{ with $P.keywords }}{{ delimit . ", " }}{{ end }}">
-{{- if eq .Layout "admin" }}<meta name="theme-color" content="#0b0d0c">{{ else }}<meta name="theme-color" content="#f7f8f4">{{ end }}
+{{- if eq .Layout "admin" }}<meta name="theme-color" content="#0d0d0d">{{ else }}<meta name="theme-color" content="#f8f8f8">{{ end }}
 <link rel="manifest" href="{{ "manifest.webmanifest" | relURL }}">
 <link rel="apple-touch-icon" sizes="180x180" href="{{ "images/pwa-180.png" | relURL }}">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,11 +20,12 @@
   .pwa-startup { display: none; }
   html.pwa-standalone .pwa-startup {
     position: fixed; inset: 0; z-index: 1000; display: block; overflow: hidden;
-    background: #f6f5f1; color: #1a1a18;
+    --pwa-startup-accent: #606060;
+    background: #f5f5f5; color: #1a1a1a;
     opacity: 1; visibility: visible; pointer-events: auto;
     transition: opacity .32s cubic-bezier(.22,.61,.36,1), visibility .32s linear;
   }
-  html[data-theme="dark"].pwa-standalone .pwa-startup { background: #10110f; color: #e8e8e3; }
+  html[data-theme="dark"].pwa-standalone .pwa-startup { --pwa-startup-accent: #9a9a9a; background: #111111; color: #e8e8e8; }
   html.pwa-standalone.pwa-startup-ready .pwa-startup { opacity: 0; visibility: hidden; pointer-events: none; }
   .pwa-startup__inner {
     box-sizing: border-box; width: 100%; height: 100%; max-width: 760px; margin: 0 auto;
@@ -33,20 +34,20 @@
   }
   .pwa-startup__head, .pwa-startup__foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .pwa-startup__brand { font: 600 12px/1 var(--font-display, sans-serif); letter-spacing: .18em; }
-  .pwa-startup__brand span { color: #6b8b6b; }
-  .pwa-startup__status, .pwa-startup__version { font: 500 10px/1 var(--font-mono, monospace); letter-spacing: .12em; color: #8a887e; }
-  html[data-theme="dark"].pwa-standalone .pwa-startup__status, html[data-theme="dark"].pwa-standalone .pwa-startup__version { color: #92928c; }
+  .pwa-startup__brand span { color: var(--pwa-startup-accent); }
+  .pwa-startup__status, .pwa-startup__version { font: 500 10px/1 var(--font-mono, monospace); letter-spacing: .12em; color: #6d6d6d; }
+  html[data-theme="dark"].pwa-standalone .pwa-startup__status, html[data-theme="dark"].pwa-standalone .pwa-startup__version { color: #929292; }
   .pwa-startup__center { display: grid; justify-items: center; gap: 18px; }
-  .pwa-startup__pulse { position: relative; display: grid; place-items: center; width: 38px; height: 38px; color: #6b8b6b; }
+  .pwa-startup__pulse { position: relative; display: grid; place-items: center; width: 38px; height: 38px; color: var(--pwa-startup-accent); }
   .pwa-startup__pulse::before, .pwa-startup__pulse::after, .pwa-startup__pulse i { content: ""; position: absolute; border: 1px solid currentColor; border-radius: 50%; }
   .pwa-startup__pulse::before { width: 12px; height: 12px; background: currentColor; }
   .pwa-startup__pulse::after { width: 26px; height: 26px; opacity: .32; animation: pwa-startup-pulse 1.35s cubic-bezier(.22,.61,.36,1) infinite; }
   .pwa-startup__pulse i { width: 36px; height: 36px; opacity: .14; animation: pwa-startup-pulse 1.35s .28s cubic-bezier(.22,.61,.36,1) infinite; }
-  .pwa-startup__label { font: 400 12px/1.4 var(--font-mono, monospace); letter-spacing: .08em; color: #8a887e; }
-  html[data-theme="dark"].pwa-standalone .pwa-startup__label { color: #92928c; }
-  .pwa-startup__track { display: block; width: min(150px, 35vw); height: 1px; overflow: hidden; background: rgba(26,26,24,.16); }
-  html[data-theme="dark"].pwa-standalone .pwa-startup__track { background: rgba(232,232,227,.18); }
-  .pwa-startup__track i { display: block; width: 46%; height: 100%; background: #6b8b6b; transform-origin: left center; animation: pwa-startup-progress 1.2s cubic-bezier(.22,.61,.36,1) infinite; }
+  .pwa-startup__label { font: 400 12px/1.4 var(--font-mono, monospace); letter-spacing: .08em; color: #6d6d6d; }
+  html[data-theme="dark"].pwa-standalone .pwa-startup__label { color: #929292; }
+  .pwa-startup__track { display: block; width: min(150px, 35vw); height: 1px; overflow: hidden; background: rgba(26,26,26,.16); }
+  html[data-theme="dark"].pwa-standalone .pwa-startup__track { background: rgba(232,232,232,.18); }
+  .pwa-startup__track i { display: block; width: 46%; height: 100%; background: var(--pwa-startup-accent); transform-origin: left center; animation: pwa-startup-progress 1.2s cubic-bezier(.22,.61,.36,1) infinite; }
   @keyframes pwa-startup-pulse { 0%, 100% { transform: scale(.72); opacity: .12; } 50% { transform: scale(1); opacity: .45; } }
   @keyframes pwa-startup-progress { 0% { transform: translateX(-100%) scaleX(.55); } 50% { transform: translateX(75%) scaleX(1.15); } 100% { transform: translateX(230%) scaleX(.65); } }
   @media (prefers-reduced-motion: reduce) {
