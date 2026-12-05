@@ -162,8 +162,8 @@
       '</button>',
       playbackMode === 'background'
         ? '<span class="fp-playback-mode">后台播放已连接</span>'
-        : '<a class="fp-playback-mode" href="https://github.com/Levia808/blog/tree/main/browser-extension/blog-audio" target="_blank" rel="noopener">' +
-          (playbackMode === 'limited' ? '更新扩展以后台播放音乐库曲目' : '网页播放 · 刷新会断音 · 安装后台扩展') + '</a>',
+        : '<a class="fp-playback-mode" href="/downloads/levia-blog-audio-1.2.0.zip" download>' +
+          (playbackMode === 'limited' ? '下载新版后台扩展' : '网页播放 · 刷新会断音 · 下载后台扩展') + '</a>',
       '<div class="fp-wheel-panel" id="fpWheelPanel" role="listbox" tabindex="0" aria-label="歌曲列表" data-lenis-prevent-wheel>',
       '<div class="fp-song-wheel" id="fpSongWheel"></div>',
       '<div class="fp-song-status" id="fpSongStatus" aria-live="polite" hidden></div>',
@@ -194,6 +194,7 @@
 
   var player = createPlayerDom();
   var anchor = player.querySelector('#fpWheelAnchor');
+  var playbackModeControl = player.querySelector('.fp-playback-mode');
   var wheel = player.querySelector('#fpWheelPanel');
   var songWheel = player.querySelector('#fpSongWheel');
   var songStatus = player.querySelector('#fpSongStatus');
@@ -839,7 +840,7 @@
   });
 
   function isPlayerControl(target) {
-    return wheel.contains(target) || anchor.contains(target) || transport.contains(target);
+    return wheel.contains(target) || anchor.contains(target) || transport.contains(target) || playbackModeControl.contains(target);
   }
 
   function blockPageInput(event) {
@@ -940,6 +941,7 @@
     var target = event.target;
     var isEditable = target && target.closest && target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
     if (event.isComposing || isEditable) return;
+    if (event.key === 'Enter' && playbackModeControl.contains(target)) return;
 
     if (event.key === 'Escape') {
       collapse();

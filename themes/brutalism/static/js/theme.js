@@ -334,7 +334,7 @@
 
           var queuedPrefetches = new Set();
           function queuePrefetch(anchor, worker) {
-            if (!anchor || !anchor.href || !worker) return;
+            if (!anchor || !anchor.href || !worker || anchor.hasAttribute('download')) return;
             var target;
             try { target = new URL(anchor.href, window.location.href); } catch (_) { return; }
             if (target.origin !== window.location.origin || target.search || target.hash || target.pathname === window.location.pathname) return;

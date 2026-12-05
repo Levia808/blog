@@ -15,3 +15,7 @@
 /music-covers/*
   Cache-Control: public, max-age=31536000, immutable
   X-Content-Type-Options: nosniff
+
+/downloads/levia-blog-audio-1.2.0.zip
+  Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
