@@ -107,6 +107,7 @@
       card.replaceWith(fb);
     }
     fetchJson().then(finish).catch(function () {
+      if (window.BLOG_PRIVATE_MEDIA_ONLY) { fallback(); return; }
       /* 资源缺失: 本机 Cookie 桥可达时自动爬取 (无需手动), 完成后轮询渲染 */
       fetch('http://localhost:8788/api/status', { cache: 'no-store' })
         .then(function (r) { return r.json(); })

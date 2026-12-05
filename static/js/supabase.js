@@ -335,6 +335,7 @@ var Admin = window.Admin = {
 
   /* 超管修改用户头像/昵称: Edge Function (service role 上传 avatars + 更新 profiles) */
   async updateProfileOf(opts) {
+    if (window.BLOG_PRIVATE_MEDIA_ONLY && opts.avatarBase64) throw new Error('暂不接收新上传的头像。');
     const { data, error } = await blogSupabase.functions.invoke('admin-update-profile', {
       body: {
         user_id: opts.userId,

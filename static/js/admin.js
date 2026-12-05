@@ -929,6 +929,7 @@
   if (threadsTestBtn) threadsTestBtn.addEventListener('click', function () {
     setThreadsError('');
     setThreadsHint('');
+    if (window.BLOG_PRIVATE_MEDIA_ONLY) { setThreadsError('旧串文存储已停止接收文件。'); return; }
     threadsTestBtn.disabled = true;
     /* 桥模式: 真实浏览器渲染提取 (Threads 帖子为客户端渲染, og 元数据已废弃) */
     var testUrl = (threadsUrlInput.value || '').trim() || 'https://www.threads.com/@chaoliang_/post/Db5rr3Cm5Ht';
@@ -970,6 +971,7 @@
       .finally(function () { threadsTestBtn.disabled = false; });
   });
   if (threadsFetchBtn) threadsFetchBtn.addEventListener('click', function () {
+    if (window.BLOG_PRIVATE_MEDIA_ONLY) { setThreadsHint('暂不生成新的串文媒体。'); return; }
     var url = (threadsUrlInput.value || '').trim();
     if (!url) { setThreadsFetchError('请输入 Threads 链接'); return; }
     if (!/threads\.(net|com)\/@[^/]+\/post\/[A-Za-z0-9_-]+/i.test(url)) { setThreadsFetchError('无效的 Threads 串文链接'); return; }
@@ -1522,8 +1524,8 @@
           '<img id="ueAvatarPreview" alt="头像" hidden>' +
           '<span class="ue-avatar-empty mono" id="ueAvatarEmpty">无头像</span>' +
         '</div>' +
-        '<label class="ue-upload">上传头像 (方形, 自动压缩为 256px webp)' +
-          '<input type="file" id="ueAvatarFile" accept="image/*" hidden></label>' +
+        (window.BLOG_PRIVATE_MEDIA_ONLY ? '<input type="file" id="ueAvatarFile" hidden disabled>' :
+          '<label class="ue-upload">上传头像 (方形, 自动压缩为 256px webp)<input type="file" id="ueAvatarFile" accept="image/*" hidden></label>') +
         '<div class="au-form">' +
           '<label>昵称<input type="text" class="au-input" id="ueName" placeholder="显示名称" autocomplete="off"></label>' +
         '</div>' +

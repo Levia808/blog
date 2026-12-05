@@ -365,7 +365,7 @@
             <label class="sf-field sf-wide"><span>Cookie（自动登录后自动填充；手动登录时可从浏览器复制 <span class="mono">sessionid=…; ds_user_id=…</span>）</span><input type="password" id="cfgThreadsCookie" placeholder="sessionid=…; ds_user_id=…" autocomplete="off"></label>
             <div class="sf-actions">
               <button type="button" class="btn btn-primary" id="cfgThreadsSave">保存 Cookie</button>
-              <button type="button" class="btn" id="cfgThreadsTest">测试连接</button>
+              <button type="button" class="btn" id="cfgThreadsTest"{{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }} disabled{{ end }}>测试连接</button>
               <button type="button" class="btn" id="cfgThreadsClear">清除</button>
             </div>
             <p class="auth-error" id="cfgThreadsError" hidden></p>
@@ -375,11 +375,13 @@
           <div class="settings-form">
             <label class="sf-field sf-wide"><span>Threads 链接</span><input type="text" id="cfgThreadsUrl" placeholder="https://www.threads.net/@user/post/xxx 或 https://www.threads.com/@user/post/xxx"></label>
             <div class="sf-actions">
-              <button type="button" class="btn btn-primary" id="cfgThreadsFetch">爬取并生成资源</button>
+              <button type="button" class="btn btn-primary" id="cfgThreadsFetch"{{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }} disabled{{ end }}>爬取并生成资源</button>
               <span class="hint" id="cfgThreadsHint" style="margin:0;align-self:center;"></span>
             </div>
             <p class="auth-error" id="cfgThreadsFetchError" hidden></p>
+            {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<div class="note">已生成的串文卡片继续读取原资源，暂不生成新的串文媒体。</div>{{ else }}
             <div class="note">爬取在 Supabase Edge Function 执行（部署：<span class="mono">supabase functions deploy threads-fetch</span>），结果存 <span class="mono">threads-reposts</span> 存储桶，文章中的串文链接会自动渲染成转发卡片。</div>
+            {{ end }}
           </div>
         </section>
 
