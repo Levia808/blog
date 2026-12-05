@@ -411,6 +411,10 @@
           <div class="panel-title">播放源</div>
           <div class="settings-form">
             <label class="sf-field"><span>启用播放器</span><select id="playerEnabled"><option value="true">启用</option><option value="false">关闭</option></select></label>
+            <div class="music-publish sf-wide">
+              <div><strong id="playerShowPlaylistLabel">显示外部歌单</strong><p class="hint" id="playerShowPlaylistHint">关闭后，公开播放器仅显示已上线的音乐库曲目。歌单设置会保留，保存配置并部署后生效。</p></div>
+              <button type="button" id="playerShowPlaylist" class="music-switch" role="switch" aria-checked="true" aria-labelledby="playerShowPlaylistLabel" aria-describedby="playerShowPlaylistHint" disabled><span aria-hidden="true"></span></button>
+            </div>
             <label class="sf-field"><span>自动加载歌单</span><select id="playerAutoLoad"><option value="false">手动</option><option value="true">自动</option></select></label>
             <label class="sf-field"><span>网易云歌单 ID</span><input type="text" id="playerPlaylistId" placeholder="3778678"></label>
             <label class="sf-field sf-wide"><span>代理地址</span><input type="url" id="playerProxyBase" placeholder="http://127.0.0.1:4188"></label>

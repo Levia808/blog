@@ -1030,6 +1030,7 @@
 
   /* ── 播放器配置 (data/player.yaml 读写) ── */
   var playerCfgSha = null;
+  var playerShowPlaylist = document.getElementById('playerShowPlaylist');
   var PLAYER_FIELDS = {
     enabled: 'playerEnabled',
     autoLoad: 'playerAutoLoad',
@@ -1050,6 +1051,7 @@
   };
   var PLAYER_DEFAULTS = {
     enabled: true,
+    showPlaylist: true,
     autoLoad: false,
     playlistId: '',
     proxyBase: 'https://blog-music-api.onrender.com',
@@ -1085,6 +1087,7 @@
 
   function fillPlayerForm(cfg) {
     cfg = Object.assign({}, PLAYER_DEFAULTS, cfg || {});
+    if (playerShowPlaylist) playerShowPlaylist.setAttribute('aria-checked', String(readBoolean(cfg.showPlaylist)));
     Object.keys(PLAYER_FIELDS).forEach(function (key) {
       var el = document.getElementById(PLAYER_FIELDS[key]);
       if (!el) return;
@@ -1102,6 +1105,7 @@
   function readPlayerForm() {
     return {
       enabled: readBoolean(document.getElementById('playerEnabled').value),
+      showPlaylist: readBoolean(playerShowPlaylist.getAttribute('aria-checked')),
       autoLoad: readBoolean(document.getElementById('playerAutoLoad').value),
       playlistId: String(document.getElementById('playerPlaylistId').value || '').trim(),
       proxyBase: String(document.getElementById('playerProxyBase').value || PLAYER_DEFAULTS.proxyBase).trim(),
@@ -1130,6 +1134,7 @@
     return [
       '# 悬浮播放器配置（管理后台「播放器配置」可编辑）',
       'enabled: ' + yamlScalar(values.enabled),
+      'showPlaylist: ' + yamlScalar(values.showPlaylist),
       'autoLoad: ' + yamlScalar(values.autoLoad),
       'playlistId: ' + yamlScalar(values.playlistId),
       'proxyBase: ' + yamlScalar(values.proxyBase),
@@ -1155,11 +1160,13 @@
     }
     setPlayerError('');
     setPlayerHint('读取中...');
+    if (playerShowPlaylist) playerShowPlaylist.disabled = true;
     return ghFetch('/repos/' + GH_REPO + '/contents/data/player.yaml')
       .then(function (file) {
         playerCfgSha = file.sha;
         var cfg = parseDataSimple(atob(String(file.content).replace(/\s/g, '')));
         fillPlayerForm(cfg);
+        if (playerShowPlaylist) playerShowPlaylist.disabled = false;
         setPlayerHint('已加载 data/player.yaml');
       })
       .catch(function (error) {
@@ -1171,6 +1178,10 @@
   function savePlayerConfig() {
     if (!getGhToken()) {
       setPlayerError('请先授权 GitHub 后再保存播放器配置。');
+      return;
+    }
+    if (playerShowPlaylist.disabled) {
+      setPlayerError('请先重新加载播放器配置。');
       return;
     }
     var values = readPlayerForm();
@@ -1367,6 +1378,9 @@
     });
   }
 
+  if (playerShowPlaylist) playerShowPlaylist.addEventListener('click', function () {
+    this.setAttribute('aria-checked', String(this.getAttribute('aria-checked') !== 'true'));
+  });
   var playerCfgReloadBtn = document.getElementById('playerCfgReloadBtn');
   if (playerCfgReloadBtn) playerCfgReloadBtn.addEventListener('click', loadPlayerConfig);
   var playerCfgSaveBtn = document.getElementById('playerCfgSaveBtn');

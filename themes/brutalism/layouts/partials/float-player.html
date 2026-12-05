@@ -34,7 +34,7 @@ window.__FLOAT_PLAYER_CONFIG = {{ . | jsonify | safeJS }};
 window.__FLOAT_PLAYER_CONFIG.libraryUrl = {{ (resources.FromString "published-music.json" ($publishedMusic | jsonify)).RelPermalink | jsonify | safeJS }};
 (function () {
   var config = window.__FLOAT_PLAYER_CONFIG || {};
-  if (config.enabled === false || !config.autoLoad || !config.playlistId || !config.proxyBase || (window.matchMedia && window.matchMedia('(max-width: 768px)').matches)) return;
+  if (config.enabled === false || config.showPlaylist === false || !config.autoLoad || !config.playlistId || !config.proxyBase || (window.matchMedia && window.matchMedia('(max-width: 768px)').matches)) return;
   var params = new URLSearchParams();
   params.set('id', config.playlistId);
   params.set('limit', String(config.initialLimit || config.limit || 18));

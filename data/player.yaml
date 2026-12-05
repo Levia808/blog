@@ -1,5 +1,6 @@
 # 悬浮播放器配置（管理后台「播放器配置」可编辑）
 enabled: true
+showPlaylist: true
 autoLoad: true
 playlistId: ""
 proxyBase: "https://blog-music-api.onrender.com"

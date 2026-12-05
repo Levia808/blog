@@ -71,15 +71,10 @@
     var cfg = Object.assign({}, bootConfig, runtimeConfig || {});
     window.__FLOAT_PLAYER_RUNTIME_CONFIG = cfg;
     if (cfg.enabled === false || document.querySelector('.fp-wheel-player')) return;
+    var showPlaylist = cfg.showPlaylist !== false;
+    var playlistKey = showPlaylist ? cfg.playlistId : null;
 
-  var fallbackTracks = [
-    { name: 'Prism Drift', artist: 'Night Tape Unit', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
-    { name: 'Chrome Afterimage', artist: 'Sora Frequency', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
-    { name: 'Slow Orbit', artist: 'Velvet Switch', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' }
-  ];
-  var tracks = (window.__FLOAT_PLAYER_TRACKS && window.__FLOAT_PLAYER_TRACKS.length)
-    ? window.__FLOAT_PLAYER_TRACKS.slice()
-    : (cfg.playlistId ? [] : fallbackTracks.slice());
+  var tracks = showPlaylist && Array.isArray(window.__FLOAT_PLAYER_TRACKS) ? window.__FLOAT_PLAYER_TRACKS.slice() : [];
 
   var sourceTracks = tracks.slice();
   var libraryTracks = [];
@@ -121,7 +116,10 @@
         replaceTracks(mergedTracks(), { preservePlayback: true });
         if (isLibraryTrack(backgroundTrack)) showBackgroundTrack(backgroundTrack);
         if (tracks.length) setPlaylistStatus('');
-      }).catch(function () { /* The regular playlist still works without the published library. */ })
+        else if (!playlistKey) setPlaylistStatus('暂无已上线的音乐');
+      }).catch(function () {
+        if (!tracks.length && !playlistKey) setPlaylistStatus('音乐库暂时无法加载');
+      })
       .finally(function () { libraryRequest = null; });
     return libraryRequest;
   }
@@ -371,7 +369,17 @@
     });
   }
 
+  function hiddenPlaylistTrack(track) {
+    // Older extension queues can still hold a removed demo or a hidden playlist track.
+    return track && !isLibraryTrack(track) && (!showPlaylist || /^https:\/\/www\.soundhelix\.com\/examples\/mp3\/SoundHelix-Song-[123]\.mp3$/.test(track.url));
+  }
+
   function showBackgroundTrack(track) {
+    if (hiddenPlaylistTrack(track)) {
+      backgroundTrack = null;
+      if (!audio.paused) audio.pause();
+      return;
+    }
     backgroundTrack = track;
     state.playing = !audio.paused;
     if (track) {
@@ -520,7 +528,7 @@
       : preserveTrack && !audio.error && (!audio.paused || (audio.currentTime > 0 && !audio.ended)));
     var normalized = normalizeTracks(nextTracks);
     // A song from the regular playlist may have fallen outside the latest fetched range.
-    if (keepSource && !isLibraryTrack(previous) && !normalized.some(function (track) { return track.id === previousId; })) {
+    if (keepSource && !isLibraryTrack(previous) && !hiddenPlaylistTrack(previous) && !normalized.some(function (track) { return track.id === previousId; })) {
       normalized.unshift(previous);
     }
     tracks = normalized;
@@ -560,6 +568,7 @@
   }
 
   function loadPlaylist(id, options) {
+    if (!showPlaylist) return Promise.reject(new Error('External playlist is disabled.'));
     options = options || {};
     if (!id) return Promise.reject(new Error('Playlist id is required.'));
     id = String(id);
@@ -692,8 +701,8 @@
     window.setTimeout(function () {
       wheel.focus({ preventScroll: true });
     }, 80);
-    if (cfg.playlistId && state.playlistStatus === 'idle') {
-      loadPlaylistWithRetry(cfg.playlistId, { limit: cfg.limit, level: cfg.level }).catch(function () {});
+    if (playlistKey && state.playlistStatus === 'idle') {
+      loadPlaylistWithRetry(playlistKey, { limit: cfg.limit, level: cfg.level }).catch(function () {});
     }
   }
 
@@ -893,7 +902,7 @@
       state.playbackAttempt += 1;
       state.sourceRetried = false;
       setPlaylistStatus('loading');
-      loadPlaylistWithRetry(cfg.playlistId, { limit: cfg.limit, level: cfg.level, force: true }).catch(function () {
+      loadPlaylistWithRetry(playlistKey, { limit: cfg.limit, level: cfg.level, force: true }).catch(function () {
         setPlaylistStatus('歌单加载失败，点击重试', true);
       });
       return;
@@ -1014,7 +1023,7 @@
       var current = tracks.findIndex(function (item) { return item.id === track.id; });
       var next = current >= 0 && tracks[current].url !== failedSource ? current : current + 1;
       if (next < tracks.length) playTrack(next, true);
-      else setPlaylistStatus('没有可播放的歌曲，点击刷新歌单', Boolean(cfg.playlistId));
+      else setPlaylistStatus('没有可播放的歌曲，点击刷新歌单', Boolean(playlistKey));
     }
 
     if (state.loadedPlaylistId && !state.sourceRetried) {
@@ -1055,9 +1064,9 @@
   else render();
   refreshLibrary();
   window.addEventListener('pageshow', function (event) { if (event.persisted) refreshLibrary(); });
-  if (cfg.autoLoad && cfg.playlistId) {
-    loadPlaylistWithRetry(cfg.playlistId, { limit: cfg.initialLimit || cfg.limit, level: cfg.level }).then(function () {
-      schedulePlaylistRefresh(cfg.playlistId);
+  if (cfg.autoLoad && playlistKey) {
+    loadPlaylistWithRetry(playlistKey, { limit: cfg.initialLimit || cfg.limit, level: cfg.level }).then(function () {
+      schedulePlaylistRefresh(playlistKey);
     }).catch(function () {});
   }
   }
