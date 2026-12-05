@@ -42,9 +42,6 @@
   {{ partial "auth-modal.html" . }}
   {{- end }}
   {{- end }}
-  {{- if and (ne .Layout "admin") (not (hasPrefix .RelPermalink "/login/")) }}
-  {{ partial "mobile-dock.html" . }}
-  {{- end }}
   {{ partial "scripts.html" . }}
 </body>
 </html>

@@ -7,14 +7,14 @@ This is the project’s own design guide. It adapts the Apple and Linear referen
 - Quiet editorial surfaces: content and typography lead; navigation stays compact and low-contrast until active.
 - Keep the gray accent, neutral light canvas, near-black dark canvas, local fonts, and hairline dividers. Do not introduce a new brand gradient or a second accent color.
 - Borrow the Apple reference’s edge-to-edge treatment and careful safe-area handling on phones, and the Linear reference’s restrained hierarchy, precise spacing, and sparse accent use.
-- Preserve the existing desktop header and browser-mobile top bar. The bottom dock is exclusive to installed standalone PWA mode.
+- Preserve the desktop header, the identity and search controls on mobile, and both launch experiences.
 
-## PWA navigation
+## Mobile and PWA navigation
 
-- The dock is one floating rounded tray, aligned to the safe-area inset and clear of page controls.
-- Four destinations only: home, articles, moments, and menu. Keep labels visible only for the active destination; use the gray surface as the single active cue.
-- Opening the menu reveals one rounded sheet with short, scannable categories. Avoid a second permanent navigation rail or a competing bottom bar in normal mobile web mode.
-- Keep page transitions quick and preserve browser back/forward behavior. Prefer one restrained spring or transform over page-wide motion.
+- Use one rounded floating menu on the mobile website and in the installed PWA, without a duplicate bottom navigation bar.
+- Drag the handle to a side and release it to tuck it against the edge. Restore the last edge and vertical position before rendering the handle.
+- Open the page links into an inward-facing arc with background blur. Keep page transitions, touch targets, keyboard focus, safe areas, and reduced-motion preferences intact.
+- Keep the Moments page’s separate floating compose action, clear of the menu handle.
 
 ## Animated icon rules
 

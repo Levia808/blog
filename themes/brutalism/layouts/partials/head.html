@@ -1,5 +1,5 @@
 
-{{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}{{- $css := slice (resources.Get "css/main.css") (resources.Get "css/features.css") (resources.Get "css/swiss.css") (resources.Get "css/open-components.css") | resources.Concat "css/bundle.css" -}}
+{{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}{{- $css := slice (resources.Get "css/main.css") (resources.Get "css/features.css") (resources.Get "css/swiss.css") (resources.Get "css/open-components.css") (resources.Get "css/mobile.css") | resources.Concat "css/bundle.css" -}}
 {{- if hugo.IsProduction }}{{ $css = $css | minify | fingerprint }}{{ end }}
 <meta name="description" content="{{ with $P.description }}{{ . }}{{ else }}{{ with .Summary }}{{ . | plainify }}{{ end }}{{ end }}">
 <meta property="og:title" content="{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}">

@@ -147,12 +147,68 @@
 
   /* ── 移动端菜单：状态/token 驱动，快速反复开合时取消过期帧和收尾任务 ── */
   function initMobileMenu() {
-    var toggles = [document.getElementById('mobileMenuToggle'), document.getElementById('mobileDockMenu')].filter(Boolean);
+    var floatingToggle = document.getElementById('mobileMenuToggle');
+    var layer = document.getElementById('mobileMenuLayer');
+    var toggles = [floatingToggle, document.getElementById('mobileDockMenu')].filter(Boolean);
     var drawer = document.getElementById('mobileDrawer');
     var mask = document.getElementById('drawerMask');
     var closeBtn = document.getElementById('drawerClose');
-    var menu = document.getElementById('mobileDrawerMenu');
+    var settingsBtn = document.getElementById('drawerFanSettings');
     if (!toggles.length || !drawer || !mask) return;
+
+    var title = drawer.querySelector('.drawer-logo');
+    var viewport = window.matchMedia('(max-width: 768px)');
+    var outside = [];
+    var previousOverflow = '';
+    var radial = false;
+
+    if (settingsBtn) {
+      var entries = Array.from(settingsBtn.parentElement.children);
+      // One upper arc, in the same order as the site's navigation and keyboard focus.
+      entries.forEach(function (entry, index) {
+        var angle = (180 - 180 * index / Math.max(entries.length - 1, 1)) * Math.PI / 180;
+        entry.style.setProperty('--fan-x', Math.cos(angle).toFixed(4));
+        entry.style.setProperty('--fan-y', Math.sin(angle).toFixed(4));
+      });
+      settingsBtn.addEventListener('click', function () {
+        if (!isOpen || !radial) return;
+        drawer.classList.add('is-settings');
+        if (title) title.textContent = '账户和设置';
+        if (closeBtn) closeBtn.focus({ preventScroll: true });
+      });
+    }
+
+    function lockRadial() {
+      if (layer.classList.contains('is-modal')) return;
+      layer.classList.add('is-modal');
+      layer.setAttribute('role', 'dialog');
+      layer.setAttribute('aria-modal', 'true');
+      layer.setAttribute('aria-label', '站点菜单');
+      drawer.removeAttribute('role');
+      drawer.removeAttribute('aria-modal');
+      drawer.removeAttribute('aria-label');
+      floatingToggle.focus({ preventScroll: true });
+      outside = Array.from(document.body.children).filter(function (el) {
+        return el !== layer && !el.inert && !el.matches('script, style, link');
+      });
+      outside.forEach(function (el) { el.inert = true; });
+      previousOverflow = document.body.style.overflow;
+    }
+
+    function unlockRadial() {
+      outside.forEach(function (el) { el.inert = false; });
+      outside = [];
+      layer.classList.remove('is-modal');
+      layer.removeAttribute('role');
+      layer.removeAttribute('aria-modal');
+      layer.removeAttribute('aria-label');
+      drawer.setAttribute('role', 'dialog');
+      drawer.setAttribute('aria-modal', 'true');
+      drawer.setAttribute('aria-label', '主导航');
+      drawer.classList.remove('is-settings');
+      if (title) title.textContent = '菜单';
+      document.body.style.overflow = previousOverflow;
+    }
 
     var activeToggle = null;
     var isOpen = false;
@@ -160,51 +216,6 @@
     var openFrame = 0;
     var closeTimer = 0;
     var onCloseTransitionEnd = null;
-    var menuLevel = 'root';
-    var submenuOpener = null;
-
-    function setMenuLevel(level, moveFocus) {
-      if (!menu) return;
-      var nextView = menu.querySelector('[data-menu-view="' + level + '"]');
-      if (!nextView) level = 'root';
-      menuLevel = level;
-      menu.setAttribute('data-menu-level', level);
-      menu.querySelectorAll('[data-menu-view]').forEach(function (view) {
-        var active = view.getAttribute('data-menu-view') === level;
-        view.setAttribute('aria-hidden', active ? 'false' : 'true');
-        view.inert = !active;
-      });
-      menu.querySelectorAll('[data-menu-open]').forEach(function (button) {
-        button.setAttribute('aria-expanded', button.getAttribute('data-menu-open') === level ? 'true' : 'false');
-      });
-      if (moveFocus) {
-        var focusTarget = level === 'root'
-          ? (submenuOpener && submenuOpener.isConnected ? submenuOpener : menu.querySelector('[data-menu-open]'))
-          : menu.querySelector('[data-menu-view="' + level + '"] a, [data-menu-view="' + level + '"] [data-menu-back]');
-        if (focusTarget) focusTarget.focus({ preventScroll: true });
-      }
-    }
-
-    function resetMenuLevel() {
-      if (!menu) return;
-      var activeSubmenu = menu.querySelector('.drawer-level--sub a.active');
-      var activeView = activeSubmenu && activeSubmenu.closest('[data-menu-view]');
-      submenuOpener = activeView ? menu.querySelector('[data-menu-open="' + activeView.getAttribute('data-menu-view') + '"]') : null;
-      setMenuLevel(activeView ? activeView.getAttribute('data-menu-view') : 'root', false);
-    }
-
-    if (menu) {
-      menu.addEventListener('click', function (event) {
-        var opener = event.target.closest('[data-menu-open]');
-        if (opener) {
-          submenuOpener = opener;
-          setMenuLevel(opener.getAttribute('data-menu-open'), true);
-          return;
-        }
-        if (event.target.closest('[data-menu-back]')) setMenuLevel('root', true);
-      });
-    }
-
     function clearPendingMotion() {
       if (openFrame) window.cancelAnimationFrame(openFrame);
       if (closeTimer) window.clearTimeout(closeTimer);
@@ -219,7 +230,8 @@
       var token = ++motionToken;
       isOpen = true;
       activeToggle = toggle || activeToggle || toggles[0];
-      resetMenuLevel();
+      radial = activeToggle === floatingToggle && !!layer;
+      if (radial) lockRadial();
       mask.hidden = false;
       drawer.hidden = false;
       drawer.inert = false;
@@ -234,7 +246,7 @@
         if (!isOpen || token !== motionToken) return;
         drawer.classList.add('is-open');
         mask.classList.add('is-show');
-        if (closeBtn) closeBtn.focus({ preventScroll: true });
+        if (closeBtn && (!radial || drawer.classList.contains('is-settings'))) closeBtn.focus({ preventScroll: true });
       });
     }
 
@@ -246,6 +258,8 @@
       mask.hidden = true;
       mask.setAttribute('aria-hidden', 'true');
       drawer.setAttribute('aria-hidden', 'true');
+      if (radial) unlockRadial();
+      radial = false;
       if (activeToggle && activeToggle.isConnected) activeToggle.focus({ preventScroll: true });
     }
 
@@ -255,12 +269,13 @@
       var token = ++motionToken;
       isOpen = false;
       drawer.classList.remove('is-open');
+      if (radial) floatingToggle.focus({ preventScroll: true });
       drawer.inert = true;
       mask.classList.remove('is-show');
       toggles.forEach(function (item) { item.setAttribute('aria-expanded', 'false'); });
-      document.body.style.overflow = '';
+      if (!radial) document.body.style.overflow = '';
 
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if ((radial && !viewport.matches) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         finishClose(token);
         return;
       }
@@ -271,19 +286,99 @@
       closeTimer = window.setTimeout(function () { finishClose(token); }, 480);
     }
 
+    var drag = null;
+    var suppressPointerClick = false;
+    if (floatingToggle && layer) {
+      var dockKey = layer.dataset.fabStorage;
+
+      floatingToggle.addEventListener('pointerdown', function (event) {
+        if (!event.isPrimary || event.button !== 0 || drag) return;
+        suppressPointerClick = false;
+        var dockTouch = event.pointerType === 'touch' && !!layer.dataset.fabEdge;
+        if (isOpen && !dockTouch) return;
+        var rect = floatingToggle.getBoundingClientRect();
+        drag = {
+          id: event.pointerId, startX: event.clientX, startY: event.clientY,
+          centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2,
+          dockTouch: dockTouch, startTime: event.timeStamp, canMove: !isOpen, moved: false
+        };
+        floatingToggle.setPointerCapture(event.pointerId);
+      });
+      floatingToggle.addEventListener('pointermove', function (event) {
+        if (!drag || drag.id !== event.pointerId) return;
+        var dx = event.clientX - drag.startX;
+        var dy = event.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(dx, dy) < 7) return;
+        drag.moved = true;
+        if (!drag.canMove) return;
+        drag.x = drag.centerX + dx;
+        drag.y = drag.centerY + dy;
+        layer.style.setProperty('--fab-pointer-x', drag.x + 'px');
+        layer.style.setProperty('--fab-pointer-y', drag.y + 'px');
+        layer.classList.add('is-fab-dragging');
+      });
+      function endFabDrag(event) {
+        if (!drag || drag.id !== event.pointerId) return;
+        var finished = drag;
+        drag = null;
+        suppressPointerClick = finished.moved || finished.dockTouch;
+        if (!finished.moved) {
+          // A browser can drop the synthesized tap just after a drag. Activate the docked handle on release.
+          if (finished.dockTouch && event.type === 'pointerup' && event.timeStamp - finished.startTime < 600 &&
+              Math.hypot(event.clientX - finished.startX, event.clientY - finished.startY) < 7) floatingToggle.click();
+          return;
+        }
+        if (!finished.canMove) return;
+        var edge = finished.x < window.innerWidth / 2 ? 'left' : 'right';
+        var y = Math.max(0, Math.min(1, finished.y / window.innerHeight));
+        layer.dataset.fabEdge = edge;
+        layer.style.setProperty('--fab-y-ratio', y);
+        layer.classList.remove('is-fab-dragging');
+        layer.style.removeProperty('--fab-pointer-x');
+        layer.style.removeProperty('--fab-pointer-y');
+        var dock = JSON.stringify({ edge: edge, y: y });
+        try { localStorage.setItem(dockKey, dock); } catch (_) {
+          try { sessionStorage.setItem(dockKey, dock); } catch (_) { /* Optional. */ }
+        }
+      }
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
+        floatingToggle.addEventListener(type, endFabDrag);
+      });
+    }
+
     toggles.forEach(function (toggle) {
-      toggle.addEventListener('click', function () {
+      toggle.addEventListener('click', function (event) {
+        if (toggle === floatingToggle && event.detail !== 0 && (suppressPointerClick || (drag && drag.moved))) return;
         if (isOpen) closeDrawer();
         else openDrawer(toggle);
       });
     });
+    function onViewportChange() {
+      if (!viewport.matches && radial) closeDrawer();
+    }
+    if (viewport.addEventListener) viewport.addEventListener('change', onViewportChange);
+    else if (viewport.addListener) viewport.addListener(onViewportChange);
     if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
     mask.addEventListener('click', closeDrawer);
     drawer.addEventListener('click', function (event) {
       if (event.target.closest('a')) closeDrawer();
     });
     document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && isOpen) closeDrawer();
+      if (!isOpen) return;
+      if (event.key === 'Escape') {
+        closeDrawer();
+      } else if (event.key === 'Tab') {
+        var controls = Array.from(drawer.querySelectorAll('a[href], button:not(:disabled)')).filter(function (el) {
+          return el.getClientRects().length > 0;
+        });
+        if (radial) controls.unshift(floatingToggle);
+        var first = controls[0], last = controls[controls.length - 1];
+        if (!first) return;
+        if (!controls.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
     });
 
     var mobileLoginBtn = document.getElementById('mobileLoginBtn');
@@ -353,7 +448,7 @@
             var slowOrMetered = connection && (connection.saveData || /^(slow-2g|2g)$/.test(connection.effectiveType || ''));
             if (slowOrMetered) return;
 
-            document.querySelectorAll('.mobile-dock a[href], #mobileDrawerMenu a[href]').forEach(function (anchor) {
+            document.querySelectorAll('.pwa-app-brand[href], #mobileDrawerMenu a[href]').forEach(function (anchor) {
               queuePrefetch(anchor, worker);
             });
 
@@ -1869,6 +1964,14 @@
     var page = document.querySelector('.archives-page');
     if (!page) return;
 
+    var timeline = page.querySelector('.archive-timeline-disclosure');
+    var compact = window.matchMedia('(max-width: 768px)');
+    if (timeline) {
+      function resetTimeline() { timeline.open = !compact.matches; }
+      resetTimeline();
+      if (compact.addEventListener) compact.addEventListener('change', resetTimeline);
+      else if (compact.addListener) compact.addListener(resetTimeline);
+    }
     var monthLinks = Array.prototype.slice.call(page.querySelectorAll('[data-archive-month-link]'));
     var monthSections = Array.prototype.slice.call(page.querySelectorAll('[data-archive-month-section]'));
 
@@ -1886,8 +1989,14 @@
       setActiveMonth(monthSections[0].id);
 
       monthLinks.forEach(function (link) {
-        link.addEventListener('click', function () {
-          setActiveMonth(link.dataset.archiveMonthLink);
+        link.addEventListener('click', function (event) {
+          var monthId = link.dataset.archiveMonthLink;
+          setActiveMonth(monthId);
+          if (timeline && compact.matches && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            timeline.open = false;
+            var section = document.getElementById(monthId);
+            if (section) section.focus({ preventScroll: true });
+          }
         });
       });
 

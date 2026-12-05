@@ -1,6 +1,6 @@
 
 {{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}{{- $currentPage := . -}}
-{{- $logo := $P.navLogo | default ($P.author | default site.Title) -}}
+{{- $searchURL := "search/" | relLangURL -}}
 
 <nav class="nav-full" id="siteHeader" aria-label="主导航" data-component="top-nav">
   <a class="nf-logo nav-wordmark" href="{{ "" | relLangURL }}">LEVIA<span class="nav-wordmark-sub">’s blog</span></a>
@@ -44,54 +44,75 @@
 
 <div class="nav-mobile" id="siteHeaderMobile" aria-label="主导航" data-component="mobile-nav">
   <a class="nm-logo nav-wordmark" href="{{ "" | relLangURL }}">LEVIA<span class="nav-wordmark-sub">’s blog</span></a>
-  <button type="button" class="nm-toggle" id="mobileMenuToggle" aria-label="打开菜单" aria-expanded="false">
-    <span class="nav-menu-icon lottie-icon" data-lottie-src="{{ "vendor/lottie-icons/menu.json" | relURL }}" aria-hidden="true"><svg class="lottie-fallback" viewBox="0 0 256 256" width="20" height="20" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></svg></span>
-  </button>
+  <div class="nm-actions">
+    {{- if and (not .IsHome) (ne .RelPermalink $searchURL) }}
+    <a class="nm-search" href="{{ $searchURL }}" aria-label="搜索文章">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.3 4.3"/></svg>
+    </a>
+    {{- end }}
+  </div>
 </div>
 
-<div class="drawer-mask" id="drawerMask" hidden aria-hidden="true"></div>
-<aside class="drawer" id="mobileDrawer" hidden role="dialog" aria-modal="true" aria-label="主导航" aria-hidden="true" inert data-component="side-nav">
-  <div class="drawer-head">
-    <span class="drawer-logo nav-wordmark">LEVIA<span class="nav-wordmark-sub">’s blog</span></span>
-    <button type="button" class="drawer-close" id="drawerClose" aria-label="关闭菜单">
-      <svg viewBox="0 0 256 256" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M205.7,194.3a8.1,8.1,0,0,1-11.4,11.4L128,139.3,61.7,205.7a8.1,8.1,0,0,1-11.4,0,8.2,8.2,0,0,1,0-11.4L116.7,128,50.3,61.7A8.1,8.1,0,0,1,61.7,50.3L128,116.7,194.3,50.3a8.1,8.1,0,0,1,11.4,11.4L139.3,128Z"/></svg>
-    </button>
-  </div>
-  <nav class="drawer-menu" id="mobileDrawerMenu" data-menu-level="root" aria-label="导航分类">
-    <section class="drawer-level drawer-level--root" data-menu-view="root" aria-label="导航分类">
-      <button class="drawer-category" type="button" data-menu-open="reading" aria-controls="drawerSubmenuReading" aria-expanded="false">
-        <span class="dm-idx">01</span><span class="drawer-category-copy"><strong>内容</strong><small>动态、感知与文章归档</small></span><span class="dm-arr">›››</span>
+<div class="mobile-menu-layer" id="mobileMenuLayer" data-fab-storage="blog-mobile-menu-dock">
+  {{- /* Restore the dock before parsing the button so it never flashes at the default position. */}}
+  <script>
+    (function () {
+      var layer = document.currentScript.parentElement;
+      var key = layer.dataset.fabStorage;
+      function readDock(storage) {
+        var dock = JSON.parse(storage.getItem(key));
+        return dock && (dock.edge === 'left' || dock.edge === 'right') && Number.isFinite(dock.y) ? dock : null;
+      }
+      var dock;
+      try { dock = readDock(localStorage); } catch (_) { /* Storage is optional. */ }
+      if (!dock) {
+        try { dock = readDock(sessionStorage); } catch (_) { /* Previous versions used session storage. */ }
+        if (dock) {
+          try { localStorage.setItem(key, JSON.stringify(dock)); } catch (_) { /* Keep using session storage. */ }
+        }
+      }
+      if (dock) {
+        layer.dataset.fabEdge = dock.edge;
+        layer.style.setProperty('--fab-y-ratio', Math.max(0, Math.min(1, dock.y)));
+      }
+    }());
+  </script>
+  <button type="button" class="mobile-menu-fab" id="mobileMenuToggle" aria-haspopup="dialog" aria-controls="mobileDrawer" aria-expanded="false">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false">
+      <path d="M4 8h16"/><path d="M4 16h16"/>
+    </svg>
+    <span class="mobile-menu-label-open">菜单</span><span class="mobile-menu-label-close">收起</span>
+  </button>
+  <div class="drawer-mask" id="drawerMask" hidden aria-hidden="true"></div>
+  <aside class="drawer" id="mobileDrawer" hidden role="dialog" aria-modal="true" aria-label="主导航" aria-hidden="true" inert data-component="side-nav">
+    <div class="drawer-head">
+      <h2 class="drawer-logo">菜单</h2>
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="关闭菜单">
+        <svg viewBox="0 0 256 256" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M205.7,194.3a8.1,8.1,0,0,1-11.4,11.4L128,139.3,61.7,205.7a8.1,8.1,0,0,1-11.4,0,8.2,8.2,0,0,1,0-11.4L116.7,128,50.3,61.7A8.1,8.1,0,0,1,61.7,50.3L128,116.7,194.3,50.3a8.1,8.1,0,0,1,11.4,11.4L139.3,128Z"/></svg>
       </button>
-      <button class="drawer-category" type="button" data-menu-open="discover" aria-controls="drawerSubmenuDiscover" aria-expanded="false">
-        <span class="dm-idx">02</span><span class="drawer-category-copy"><strong>发现</strong><small>搜索与标签</small></span><span class="dm-arr">›››</span>
-      </button>
-      <a class="drawer-category drawer-category--link{{ if eq $currentPage.RelPermalink ("about/" | relLangURL) }} active{{ end }}" href="{{ "about/" | relLangURL }}">
-        <span class="dm-idx">03</span><span class="drawer-category-copy"><strong>关于</strong><small>了解这个博客</small></span><span class="dm-arr">›››</span>
-      </a>
-    </section>
-    <section class="drawer-level drawer-level--sub" id="drawerSubmenuReading" data-menu-view="reading" aria-label="内容" aria-hidden="true" inert>
-      <div class="drawer-submenu-heading"><button class="drawer-submenu-back" type="button" data-menu-back aria-label="返回导航分类"><span aria-hidden="true">←</span><span>导航</span></button><h2>内容</h2></div>
-      <a href="{{ "moments/" | relLangURL }}"{{ if or (eq $currentPage.RelPermalink ("moments/" | relLangURL)) (hasPrefix $currentPage.RelPermalink ("moments/" | relLangURL)) }} class="active"{{ end }}><span class="dm-idx">01</span>动态<span class="dm-arr">›››</span></a>
-      <a href="{{ "perception/" | relLangURL }}"{{ if or (eq $currentPage.RelPermalink ("perception/" | relLangURL)) (hasPrefix $currentPage.RelPermalink ("perception/" | relLangURL)) }} class="active"{{ end }}><span class="dm-idx">02</span>感知<span class="dm-arr">›››</span></a>
-      <a href="{{ "archives/" | relLangURL }}"{{ if or (eq $currentPage.Section "posts") (eq $currentPage.RelPermalink ("archives/" | relLangURL)) (hasPrefix $currentPage.RelPermalink ("archives/" | relLangURL)) }} class="active"{{ end }}><span class="dm-idx">03</span>文章归档<span class="dm-arr">›››</span></a>
-    </section>
-    <section class="drawer-level drawer-level--sub" id="drawerSubmenuDiscover" data-menu-view="discover" aria-label="发现" aria-hidden="true" inert>
-      <div class="drawer-submenu-heading"><button class="drawer-submenu-back" type="button" data-menu-back aria-label="返回导航分类"><span aria-hidden="true">←</span><span>导航</span></button><h2>发现</h2></div>
-      <a href="{{ "search/" | relLangURL }}"{{ if or (eq $currentPage.RelPermalink ("search/" | relLangURL)) (hasPrefix $currentPage.RelPermalink ("search/" | relLangURL)) }} class="active"{{ end }}><span class="dm-idx">01</span>搜索<span class="dm-arr">›››</span></a>
-      <a href="{{ "tags/" | relLangURL }}"{{ if or (eq $currentPage.RelPermalink ("tags/" | relLangURL)) (hasPrefix $currentPage.RelPermalink ("tags/" | relLangURL)) }} class="active"{{ end }}><span class="dm-idx">02</span>标签<span class="dm-arr">›››</span></a>
-    </section>
-  </nav>
-  <div class="drawer-user">
-    <button type="button" id="mobileThemeToggle" aria-label="切换到明亮模式"><span class="theme-toggle-icon lottie-icon" data-lottie-src="{{ "vendor/lottie-icons/toggle.json" | relURL }}" aria-hidden="true"><span class="lottie-fallback theme-glyph">◐</span></span><span class="theme-toggle-label">切换到明亮模式</span></button>
-    <button type="button" id="pwaInstallBtn" hidden><span class="drawer-action-icon lottie-icon" data-lottie-src="{{ "vendor/lottie-icons/download.json" | relURL }}" aria-hidden="true"><span class="lottie-fallback">↓</span></span>安装博客应用</button>
-    <p class="pwa-ios-hint" id="pwaIosHint" hidden>在 Safari 中点“分享” → “添加到主屏幕”，即可像 App 一样打开。</p>
-  {{- if $P.auth }}
-    <a href="{{ "profile/" | relLangURL }}"><span class="dm-idx">•</span>个人主页</a>
-    <a href="{{ "admin-cms/" | relURL }}" id="mobileCmsLink" hidden><span class="dm-idx">✎</span>写文章</a>
-    <a href="{{ "admin/" | relLangURL }}" id="mobileAdminLink" hidden><span class="dm-idx">▦</span>管理后台</a>
-    <a href="{{ "login/" | relLangURL }}" id="mobileLoginBtn" data-smooth-login><span class="dm-idx">›</span>登录</a>
-    <button type="button" id="mobileLogoutBtn" hidden><span class="dm-idx">×</span>退出登录</button>
-  {{- end }}
-  </div>
-  <div class="drawer-foot mono">build {{ now.Year }} · hugo v{{ hugo.Version }}</div>
-</aside>
+    </div>
+    <nav class="drawer-menu" id="mobileDrawerMenu" aria-label="站点页面">
+      {{- range site.Menus.main }}
+      {{- if not (in (lower .URL) "login") }}
+      {{- $url := .URL | relLangURL }}
+      {{- $path := strings.TrimPrefix "/" .URL }}
+      {{- $active := or (eq $currentPage.RelPermalink $url) (hasPrefix $currentPage.RelPermalink $url) (and (eq $path "archives/") (eq $currentPage.Section "posts")) }}
+      <a href="{{ $url }}"{{ if $active }} aria-current="{{ if eq $currentPage.RelPermalink $url }}page{{ else }}location{{ end }}"{{ end }}>{{ .Name }}</a>
+      {{- end }}
+      {{- end }}
+      <button type="button" class="drawer-fan-settings" id="drawerFanSettings" aria-label="账户和设置">更多</button>
+    </nav>
+    <div class="drawer-user">
+      <button type="button" id="mobileThemeToggle" aria-label="切换到明亮模式"><span class="theme-toggle-icon lottie-icon" data-lottie-src="{{ "vendor/lottie-icons/toggle.json" | relURL }}" aria-hidden="true"><span class="lottie-fallback theme-glyph">◐</span></span><span class="theme-toggle-label">切换到明亮模式</span></button>
+      <button type="button" id="pwaInstallBtn" hidden><span class="drawer-action-icon lottie-icon" data-lottie-src="{{ "vendor/lottie-icons/download.json" | relURL }}" aria-hidden="true"><span class="lottie-fallback">↓</span></span>安装博客应用</button>
+      <p class="pwa-ios-hint" id="pwaIosHint" hidden>在 Safari 中点“分享” → “添加到主屏幕”，即可像 App 一样打开。</p>
+    {{- if $P.auth }}
+      <a href="{{ "profile/" | relLangURL }}">个人主页</a>
+      <a href="{{ "admin-cms/" | relURL }}" id="mobileCmsLink" hidden>写文章</a>
+      <a href="{{ "admin/" | relLangURL }}" id="mobileAdminLink" hidden>管理后台</a>
+      <a href="{{ "login/" | relLangURL }}" id="mobileLoginBtn" data-smooth-login>登录</a>
+      <button type="button" id="mobileLogoutBtn" hidden>退出登录</button>
+    {{- end }}
+    </div>
+  </aside>
+</div>

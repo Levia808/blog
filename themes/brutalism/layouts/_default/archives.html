@@ -14,31 +14,36 @@
 
   {{- $yearGroups := $pages.GroupByDate "2006" }}
   <div class="archive-index">
-    <aside class="archive-timeline" aria-label="归档时间线" data-archive-timeline data-reveal>
-      {{- range $yearGroups }}
-      <section class="archive-timeline-year">
-        <h2 class="mono archive-timeline-title">{{ .Key }}</h2>
-        <p class="mono archive-timeline-count">{{ len .Pages }} posts</p>
-        <nav class="archive-timeline-months" aria-label="{{ .Key }} 月份">
-          {{- range (.Pages.GroupByDate "2006-01") }}
-          {{- $monthId := printf "archive-%s" .Key }}
-          {{- $firstPage := index .Pages 0 }}
-          <a href="#{{ $monthId }}" data-archive-month-link="{{ $monthId }}">
-            <span>{{ $firstPage.Date.Format "01 月" }}</span>
-            <small>{{ len .Pages }}</small>
-          </a>
-          {{- end }}
-        </nav>
-      </section>
-      {{- end }}
-    </aside>
+    {{- if $yearGroups }}
+    <details class="archive-timeline-disclosure" open data-reveal>
+      <summary>按月份跳转</summary>
+      <aside class="archive-timeline" aria-label="归档时间线" data-archive-timeline>
+        {{- range $yearGroups }}
+        <section class="archive-timeline-year">
+          <h2 class="mono archive-timeline-title">{{ .Key }}</h2>
+          <p class="mono archive-timeline-count">{{ len .Pages }} posts</p>
+          <nav class="archive-timeline-months" aria-label="{{ .Key }} 月份">
+            {{- range (.Pages.GroupByDate "2006-01") }}
+            {{- $monthId := printf "archive-%s" .Key }}
+            {{- $firstPage := index .Pages 0 }}
+            <a href="#{{ $monthId }}" data-archive-month-link="{{ $monthId }}">
+              <span>{{ $firstPage.Date.Format "01 月" }}</span>
+              <small>{{ len .Pages }}</small>
+            </a>
+            {{- end }}
+          </nav>
+        </section>
+        {{- end }}
+      </aside>
+    </details>
+    {{- end }}
 
     <div class="archive-stack">
       {{- range $yearGroups }}
       {{- range (.Pages.GroupByDate "2006-01") }}
       {{- $monthId := printf "archive-%s" .Key }}
       {{- $firstPage := index .Pages 0 }}
-      <section class="archive-month" id="{{ $monthId }}" data-archive-month-section data-reveal>
+      <section class="archive-month" id="{{ $monthId }}" tabindex="-1" data-archive-month-section data-reveal>
         <header class="archive-month-head">
           <span class="mono">{{ $firstPage.Date.Format "2006 · 01" }}</span>
           <small class="mono">{{ len .Pages }} posts</small>
