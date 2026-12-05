@@ -10,10 +10,9 @@ const MAX_ASSETS = 80;
 self.addEventListener('install', (event) => {
   const scope = self.registration.scope;
   event.waitUntil(
-    caches.open(CORE_CACHE).then((cache) => Promise.all([
-      cache.add(new URL('offline.html', scope).href).catch(() => null),
-      cache.add(scope).catch(() => null)
-    ])).then(() => self.skipWaiting())
+    caches.open(CORE_CACHE)
+      .then((cache) => cache.add(new URL('offline.html', scope).href).catch(() => null))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -24,7 +23,7 @@ self.addEventListener('activate', (event) => {
       .map((key) => caches.delete(key))))
       .then(async () => {
         if (self.registration.navigationPreload) {
-          try { await self.registration.navigationPreload.enable(); } catch (_) { /* Optional browser optimization. */ }
+          try { await self.registration.navigationPreload.disable(); } catch (_) { /* Optional browser optimization. */ }
         }
         await self.clients.claim();
       })
@@ -43,6 +42,35 @@ async function trimCache(cacheName, maxEntries) {
   await Promise.all(keys.slice(0, Math.max(0, keys.length - maxEntries)).map((key) => cache.delete(key)));
 }
 
+async function pageStyles(request, response) {
+  const cssPath = `${new URL(self.registration.scope).pathname}css/`;
+  const head = (await response.clone().text()).split('</head>', 1)[0];
+  // Hugo emits both quoted and unquoted href attributes in the generated head.
+  return Array.from(head.matchAll(/<link\s+[^>]*\bhref=(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi), (match) =>
+    new URL(match[1] || match[2] || match[3], request.url))
+    .filter((url) => url.origin === self.location.origin && url.pathname.startsWith(cssPath) && /\.min\.[a-f0-9]{64}\.css$/i.test(url.pathname));
+}
+
+function isStylesheet(response) {
+  return /^text\/css\b/i.test(response?.headers.get('Content-Type') || '');
+}
+
+async function savePage(request, response) {
+  if (response.status !== 200 || response.type !== 'basic' || !/^text\/html\b/i.test(response.headers.get('Content-Type') || '') || /no-store|private/i.test(response.headers.get('Cache-Control') || '')) return;
+  const cache = await caches.open(PAGE_CACHE);
+  await cache.put(request, response);
+  await trimCache(PAGE_CACHE, 40).catch(() => {});
+}
+
+async function cachedPage(request) {
+  const page = await caches.match(request, { cacheName: PAGE_CACHE });
+  if (!page) return;
+  const assets = await caches.open(ASSET_CACHE);
+  const styles = await pageStyles(request, page);
+  // An offline HTML page is only useful if its own version of the layout CSS is still cached.
+  if ((await Promise.all(styles.map(async (url) => isStylesheet(await assets.match(url.href))))).every(Boolean)) return page;
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || data.type !== 'PREFETCH_URLS' || !Array.isArray(data.urls)) return;
@@ -52,31 +80,22 @@ self.addEventListener('message', (event) => {
       try {
         const url = new URL(rawURL, self.registration.scope);
         if (url.origin !== self.location.origin || url.search || isPrivatePath(url.pathname) || url.pathname.endsWith('/sw.js') || /\.(?:mp4|webm|mov|mp3|m4a|m4v|avi|pdf)$/i.test(url.pathname)) continue;
-        const request = new Request(url.href, { method: 'GET', credentials: 'same-origin', headers: { Accept: 'text/html' } });
-        const cached = await caches.match(request, { cacheName: PAGE_CACHE });
-        if (cached) continue;
+        const request = new Request(url.href, { credentials: 'same-origin', headers: { Accept: 'text/html' }, cache: 'no-cache' });
+        if (await cachedPage(request)) continue;
         const response = await fetch(request);
-        if (response && response.status === 200 && response.type === 'basic' && /^text\/html\b/i.test(response.headers.get('Content-Type') || '') && !/no-store|private/i.test(response.headers.get('Cache-Control') || '')) {
-          const cache = await caches.open(PAGE_CACHE);
-          await cache.put(request, response.clone());
-          trimCache(PAGE_CACHE, 40).catch(() => {});
-        }
+        if (!response.ok || !/^text\/html\b/i.test(response.headers.get('Content-Type') || '')) continue;
+        const assets = await caches.open(ASSET_CACHE);
+        await Promise.all((await pageStyles(request, response)).map(async (style) => {
+          if (isStylesheet(await assets.match(style.href))) return;
+          const stylesheet = await fetch(style.href);
+          if (stylesheet.ok && isStylesheet(stylesheet)) await assets.put(style.href, stylesheet);
+        }));
+        await trimCache(ASSET_CACHE, MAX_ASSETS).catch(() => {});
+        await savePage(request, response);
       } catch (_) { /* Prefetch must never interfere with the foreground page. */ }
     }
   })());
 });
-
-async function refreshPage(request, preloadResponse) {
-  // Navigation Preload starts the HTML request before a sleeping worker wakes.
-  // Unsupported browsers simply fall back to fetch(request).
-  const response = (await preloadResponse) || await fetch(request);
-  if (response && response.status === 200 && response.type === 'basic' && !/no-store|private/i.test(response.headers.get('Cache-Control') || '')) {
-    const cache = await caches.open(PAGE_CACHE);
-    await cache.put(request, response.clone());
-    trimCache(PAGE_CACHE, 40).catch(() => {});
-  }
-  return response;
-}
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
@@ -86,16 +105,14 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     if (url.search) return;
-    const refresh = refreshPage(request, event.preloadResponse);
-    event.waitUntil(refresh.then(() => undefined).catch(() => undefined));
-    event.respondWith((async () => {
-      const cached = await caches.match(request, { cacheName: PAGE_CACHE });
-      if (cached) return cached;
-      try { return await refresh; } catch (_) {
-        const offlineURL = new URL('offline.html', self.registration.scope).href;
-        return (await caches.match(offlineURL, { cacheName: CORE_CACHE })) || Response.error();
-      }
-    })());
+    // Revalidate HTML before using it: a new deployment can remove the previous CSS fingerprint.
+    const network = fetch(request, { cache: 'no-cache' });
+    event.waitUntil(network.then((response) => savePage(request, response.clone())).catch(() => {}));
+    event.respondWith(network.catch(async () => {
+      const page = await cachedPage(request).catch(() => undefined);
+      const offlineURL = new URL('offline.html', self.registration.scope).href;
+      return page || (await caches.match(offlineURL, { cacheName: CORE_CACHE })) || Response.error();
+    }));
     return;
   }
 
@@ -105,7 +122,7 @@ self.addEventListener('fetch', (event) => {
     const lengthHeader = response.headers.get('Content-Length');
     const isMedia = /\.(?:svg|png|jpe?g|webp|ico)$/i.test(url.pathname);
     const mediaIsSmall = lengthHeader && Number(lengthHeader) <= 5 * 1024 * 1024;
-    if (response && response.status === 200 && response.type === 'basic' && (!isMedia || mediaIsSmall)) {
+    if (response.status === 200 && response.type === 'basic' && (!isMedia || mediaIsSmall) && (!url.pathname.endsWith('.css') || isStylesheet(response))) {
       const cache = await caches.open(ASSET_CACHE);
       await cache.put(request, response.clone());
       trimCache(ASSET_CACHE, MAX_ASSETS).catch(() => {});
@@ -116,7 +133,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(ASSET_CACHE);
     const cached = await cache.match(request);
-    if (cached) return cached;
+    if (cached && (!url.pathname.endsWith('.css') || isStylesheet(cached))) return cached;
     try { return await refresh; } catch (_) { return Response.error(); }
   })());
 });
