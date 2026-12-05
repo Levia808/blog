@@ -5,8 +5,8 @@
 {{ partial "search-overlay.html" . }}
 {{- end }}
 {{- if $P.auth }}
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script>window.BLOG_MEDIA_ORIGIN = {{ site.Params.mediaOrigin | default "" | jsonify | safeJS }};</script>
+<script defer src="{{ "vendor/pinned/supabase-2.120.0.min.js" | relURL }}"></script>
+<script>window.BLOG_MEDIA_ORIGIN = {{ site.Params.mediaOrigin | default "" | jsonify | safeJS }}; window.BLOG_PRIVATE_MEDIA_ONLY = {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}true{{ else }}false{{ end }};</script>
 <script>window.BLOG_MEDIA_BACKEND = {{ site.Params.mediaBackend | default "" | jsonify | safeJS }}; window.BLOG_PAGES_MEDIA_ORIGIN = {{ site.Params.pagesMediaOrigin | default "https://blog-go3.pages.dev" | jsonify | safeJS }};</script>
 <script defer src="{{ "js/media-policy.js" | relURL }}?v={{ now.Unix }}"></script>
 <script defer src="{{ "js/github-media.js" | relURL }}?v={{ now.Unix }}"></script>

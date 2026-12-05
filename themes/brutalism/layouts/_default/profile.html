@@ -32,7 +32,7 @@
             <label class="profile-field profile-field-wide" for="editBio">个人简介<textarea id="editBio" placeholder="介绍一下你自己"></textarea></label>
             <label class="profile-field profile-field-wide" for="editWebsite">网站<input id="editWebsite" placeholder="https://example.com" type="url"></label>
           </div>
-          <div class="profile-actions"><button class="auth-btn auth-btn-primary" id="saveProfileBtn">保存</button><label class="auth-btn profile-upload">上传头像<input type="file" id="avatarUpload" accept="image/*" hidden></label><button class="auth-btn" id="syncGithubBtn">同步 GitHub 头像</button></div>
+          <div class="profile-actions"><button class="auth-btn auth-btn-primary" id="saveProfileBtn">保存</button>{{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<input type="file" id="avatarUpload" hidden disabled>{{ else }}<label class="auth-btn profile-upload">上传头像<input type="file" id="avatarUpload" accept="image/*" hidden></label>{{ end }}<button class="auth-btn" id="syncGithubBtn">同步 GitHub 头像</button></div>
           <p class="auth-success" id="profileSuccess" hidden>已保存。</p><p class="auth-error" id="profileError" hidden></p>
         </div>
       </div>

@@ -107,6 +107,8 @@
       });
     });
 
+    if (name === 'media') loadMedia().catch(function (error) { showError(errorText(error), 'adminMediaError'); });
+
     // Load data when switching to music panel
     if (name === 'music' && typeof loadMusicLibrary === 'function') {
       loadMusicLibrary();
@@ -1417,20 +1419,24 @@
   }
 
   async function authorizeGitHub(event) {
-    var musicAuth = event && event.currentTarget && event.currentTarget.id === 'adminMusicGithubAuth';
-    var authBtn = musicAuth ? event.currentTarget : document.getElementById('ghAuthBtn');
+    var source = event && event.currentTarget;
+    var musicAuth = source && source.id === 'adminMusicGithubAuth';
+    var mediaAuth = source && source.id === 'adminMediaGithubAuth';
+    var authBtn = source || document.getElementById('ghAuthBtn');
     if (musicAuth) clearError('adminMusicError');
+    if (mediaAuth) clearError('adminMediaError');
     if (authBtn) { authBtn.classList.add('is-loading'); authBtn.disabled = true; }
     try {
       await window.GitHubMedia.authorize();
       if (adminProfile && adminProfile.role === 'superadmin' && adminProfile.account_status === 'active' && !repositoryMode && !content.hidden) updateGhAuthStatus();
       else await openRepositoryMedia();
       if (musicAuth) await loadMusicLibrary();
+      if (mediaAuth && !repositoryMode) await loadMedia();
       showToast('GitHub 授权成功', 'success');
     } catch (e) {
       var target = document.getElementById('repositoryAuthError');
       if (target && !unauthorized.hidden) { target.textContent = e.message; target.hidden = false; }
-      else showError(e.message, musicAuth ? 'adminMusicError' : repositoryMode ? 'adminMediaError' : 'adminError');
+      else showError(e.message, musicAuth ? 'adminMusicError' : mediaAuth || repositoryMode ? 'adminMediaError' : 'adminError');
     } finally {
       if (authBtn) { authBtn.classList.remove('is-loading'); authBtn.disabled = false; }
     }
@@ -1451,6 +1457,8 @@
     return true;
   }
 
+  var mediaAuthButton = document.getElementById('adminMediaGithubAuth');
+  if (mediaAuthButton) mediaAuthButton.addEventListener('click', authorizeGitHub);
   var repositoryAuth = document.getElementById('repositoryMediaAuth');
   if (repositoryAuth) repositoryAuth.addEventListener('click', authorizeGitHub);
   var repositoryLogout = document.getElementById('repositoryLogout');
@@ -1743,11 +1751,15 @@
     if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) return 'image/' + (ext === 'jpg' ? 'jpeg' : ext);
     if (ext === 'mp4') return 'video/mp4';
     if (ext === 'webm') return 'video/webm';
+    if (ext === 'mov') return 'video/quicktime';
+    if (['avif', 'heic', 'heif'].includes(ext)) return 'image/' + ext;
+    if (ext === 'flac') return 'audio/flac';
     if (['mp3', 'm4a', 'wav', 'ogg'].includes(ext)) return 'audio/' + ext;
     return 'application/octet-stream';
   }
 
   var mediaAssets = [];
+  var mediaRequest = 0;
   var localMediaUrls = Object.create(null);
   var mediaRenderGeneration = 0;
 
@@ -1766,7 +1778,7 @@
   function renderMedia(assets) {
     var grid = document.getElementById('adminMediaGrid');
     if (!assets.length) {
-      grid.innerHTML = '<div class="empty-state"><span class="es-glyph">▦</span><span class="es-title">媒体库为空</span><span class="es-desc">点击「上传媒体」添加图片 / 视频 / 音频</span></div>';
+      grid.innerHTML = '<div class="empty-state"><span class="es-glyph">▦</span><span class="es-title">媒体库为空</span><span class="es-desc">可通过「服务器媒体库」保存新素材</span></div>';
       return;
     }
     grid.innerHTML = assets.map(function (asset) {
@@ -1778,7 +1790,7 @@
       if (/^image\//i.test(mime)) {
         preview = '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(asset.file_name || asset.name) + '" loading="lazy">';
       } else if (/^video\//i.test(mime)) {
-        preview = '<video src="' + escapeHtml(url) + '" controls preload="metadata"></video>';
+        preview = '<video src="' + escapeHtml(url) + '" controls preload="none"></video>';
         embedBtn = '<button type="button" class="admin-row-action is-primary" data-copy-embed="video" data-url="' + escapeHtml(url) + '">复制视频代码</button>';
       } else if (/^audio\//i.test(mime)) {
         preview = '<div class="admin-media-audio">AUDIO</div>';
@@ -1800,21 +1812,19 @@
 
   async function loadGhMedia() {
     if (!getGhToken()) return [];
-    var files = window.GitHubMedia ? await window.GitHubMedia.list() : [];
-    try {
-      for (var dir of ['assets/images', 'static/images']) {
-        var list = await ghFetch('/repos/' + GH_REPO + '/contents/' + dir);
-        if (!Array.isArray(list)) continue;
-        list.forEach(function (f) {
-          if (f.type !== 'file') return;
-          // Hugo publishes referenced videos under /images; source images may only have resized outputs.
-          var url = '/images/' + encodeURIComponent(f.name);
-          if (dir === 'assets/images' && !/^video\//i.test(guessMime(f.name))) url = f.download_url;
-          files.push({ name: f.name, sha: f.sha, size: f.size, url: url, source: 'github', gh_path: dir + '/' + f.name });
-        });
-      }
-    } catch (e) { /* 目录不存在或未授权时忽略 */ }
-    return files;
+    var dirs = ['assets/images', 'static/images'];
+    var results = await Promise.all([window.GitHubMedia.list()].concat(dirs.map(function (dir) {
+      return ghFetch('/repos/' + GH_REPO + '/contents/' + dir).catch(function (error) {
+        if (error.status === 404) return [];
+        throw error;
+      });
+    })));
+    return results[0].concat(dirs.flatMap(function (dir, i) {
+      return results[i + 1].filter(function (f) { return f.type === 'file'; }).map(function (f) {
+        var url = dir === 'assets/images' && !/^video\//i.test(guessMime(f.name)) ? f.download_url : '/images/' + encodeURIComponent(f.name);
+        return { name: f.name, sha: f.sha, size: f.size, url: url, source: 'github', gh_path: dir + '/' + f.name };
+      });
+    }));
   }
 
   async function loadUsers() {
@@ -1895,12 +1905,26 @@
   }
 
   async function loadMedia() {
-    var results = await Promise.all([
-      repositoryMode ? [] : Admin.getMedia().catch(function () { return []; }),
-      loadGhMedia()
+    var request = ++mediaRequest;
+    var status = document.getElementById('adminMediaStatus');
+    clearError('adminMediaError');
+    status.textContent = '正在读取媒体清单…';
+    var authorized = Boolean(getGhToken());
+    var results = await Promise.allSettled([
+      repositoryMode ? [] : Admin.getMedia(),
+      authorized ? loadGhMedia() : []
     ]);
-    mediaAssets = results[0].concat(results[1]);
-    await renderLocalMedia();
+    if (request !== mediaRequest) return;
+    var unavailable = [];
+    mediaAssets = results.flatMap(function (result, index) {
+      if (result.status === 'fulfilled') return result.value;
+      unavailable.push((index === 0 ? '旧 Supabase 清单' : 'GitHub 清单') + '：' + errorText(result.reason));
+      return [];
+    });
+    try { await renderLocalMedia(); } catch (error) { if (request === mediaRequest) renderMedia(mediaAssets); }
+    if (request !== mediaRequest) return;
+    status.textContent = '已读到 ' + mediaAssets.length + ' 项。' + (!authorized ? '授权 GitHub 可查看仓库素材。' : '');
+    if (unavailable.length) showError(unavailable.join('；'), 'adminMediaError');
     return mediaAssets.length;
   }
 
@@ -1917,13 +1941,11 @@
     var results = await Promise.all([
       Admin.getStats().catch(function (error) { showError(errorText(error)); return null; }),
       Admin.getAllUsers().catch(function (error) { showError(errorText(error)); return []; }),
-      Admin.getComments().catch(function (error) { showError(errorText(error)); return []; }),
-      Admin.getMedia().catch(function (error) { showError(errorText(error)); return []; })
+      Admin.getComments().catch(function (error) { showError(errorText(error)); return []; })
     ]);
     renderStats(results[0] || { posts: '—', comments: '—', users: '—', pending: '—' });
     renderUsers(results[1]);
     renderComments(results[2]);
-    renderMedia(results[3]);
     document.getElementById('adminIdentity').textContent =
       (adminProfile.display_name || adminProfile.username || '管理员') + ' · ' + adminProfile.role;
     show(content);
@@ -1961,7 +1983,7 @@
         if (refresh.dataset.adminRefresh === 'users') await loadUsers();
         if (refresh.dataset.adminRefresh === 'comments') await loadComments();
         if (refresh.dataset.adminRefresh === 'media') {
-          var count = await loadMedia();
+          await loadMedia();
         }
         if (refresh.dataset.adminRefresh === 'music') {
           if (typeof loadMusicLibrary === 'function') {
@@ -2184,103 +2206,6 @@
         showError(errorText(error));
       }
       });
-    }
-  });
-
-  async function syncFontToGitHub(file) {
-    var dataUrl = await new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () { resolve(String(reader.result)); };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    var b64 = dataUrl.split(',')[1] || '';
-    var fileName = file.name;
-    var fontPath = '/repos/' + GH_REPO + '/contents/assets/images/' + encodeURIComponent(fileName);
-    var ghHeaders = { 'Content-Type': 'application/json' };
-    try {
-      await ghFetch(fontPath, {
-        method: 'PUT', headers: ghHeaders,
-        body: JSON.stringify({ message: '上传字体: ' + fileName, content: b64 })
-      });
-    } catch (error) {
-      throw new Error('字体同步仓库失败（确认已授权 GitHub）：' + (error.message || error));
-    }
-    var list = [];
-    var fs = null;
-    try {
-      fs = await ghFetch('/repos/' + GH_REPO + '/contents/static/fonts.json');
-      list = JSON.parse(atob(String(fs.content).replace(/\s/g, '')));
-    } catch (error) { /* 首次创建 */ }
-    var entry = '/images/' + fileName;
-    if (list.indexOf(entry) < 0) list.push(entry);
-    try {
-      await ghFetch('/repos/' + GH_REPO + '/contents/static/fonts.json', {
-        method: 'PUT', headers: ghHeaders,
-        body: JSON.stringify({
-          message: '字体库更新: ' + fileName,
-          content: base64Encode(JSON.stringify(list)),
-          sha: fs ? fs.sha : undefined
-        })
-      });
-    } catch (error) {
-      throw new Error('字体清单更新失败：' + (error.message || error));
-    }
-  }
-
-  var uploadButton = document.getElementById('adminMediaUpload');
-  if (uploadButton) uploadButton.addEventListener('click', async function () {
-    var input = document.getElementById('adminMediaInput');
-    var file = input.files[0];
-    clearError('adminMediaError');
-    if (!file) {
-      showError('请选择一个媒体文件。', 'adminMediaError');
-      return;
-    }
-    try {
-      uploadButton.disabled = true;
-      if (window.BLOG_MEDIA_BACKEND === 'github-pages' && window.PwaSync) {
-        var session = await window.GitHubMedia.session();
-        if (!session) throw new Error('请先授权 GitHub 仓库发布。');
-        if (file.size > 100 * 1024 * 1024) throw new Error('源文件不能超过 100 MiB，请先压缩；Pages 发布文件上限为 25 MiB。');
-        await window.PwaSync.enqueue(session.user.id, 'repository.media', { file: file, fileName: file.name, fileType: file.type, lastModified: file.lastModified });
-        input.value = '';
-        await renderLocalMedia();
-        showToast('已存到此设备，正在后台发布。', 'info');
-        return;
-      }
-      uploadButton.textContent = '上传中…';
-      var isFont = /^\.(ttf|otf|woff2?|eot)$/i.test('.' + (file.name.split('.').pop() || ''));
-      if (isFont && getGhToken()) {
-        await syncFontToGitHub(file);
-        uploadButton.disabled = false;
-        uploadButton.textContent = '上传媒体';
-        showToast('字体已同步仓库，构建部署后编辑器下拉自动收录（约1分钟）', 'success');
-        return;
-      }
-      var progressEl = document.getElementById('adminUploadProgress');
-      var progressFill = document.getElementById('adminUploadProgressFill');
-      var progressText = document.getElementById('adminUploadProgressText');
-      if (progressEl) progressEl.hidden = false;
-      await Admin.uploadMedia(file, function (event) {
-        if (!progressFill || !progressText || !event) return;
-        var pct = 0;
-        if (event.total > 0) pct = Math.min(100, Math.round((event.loaded / event.total) * 100));
-        else if (typeof event.progress === 'number') pct = Math.min(100, Math.round(event.progress * 100));
-        progressFill.style.width = pct + '%';
-        progressText.textContent = pct + '%';
-      });
-      if (progressEl) progressEl.hidden = true;
-      if (progressFill) progressFill.style.width = '0%';
-      input.value = '';
-      await loadMedia();
-    } catch (error) {
-      var progressEl = document.getElementById('adminUploadProgress');
-      if (progressEl) progressEl.hidden = true;
-      showError(error.message, 'adminMediaError');
-    } finally {
-      uploadButton.disabled = false;
-      uploadButton.textContent = '上传媒体';
     }
   });
 
@@ -2738,9 +2663,10 @@
       cover.addEventListener('error', function (event) { event.target.hidden = true; }, true);
     });
     byId('Search').addEventListener('input', renderMusic);
+    if (window.BLOG_PRIVATE_MEDIA_ONLY) ['RepairCovers', 'ChooseCover', 'ExtractCover'].forEach(function (name) { byId(name).hidden = true; });
     byId('RepairCovers').addEventListener('click', async function () {
       var tracks = missingMusicCovers();
-      if (coverBatchBusy || !tracks.length) return;
+      if (window.BLOG_PRIVATE_MEDIA_ONLY || coverBatchBusy || !tracks.length) return;
       var report = byId('CoverReport'), done = 0, saved = 0, missing = 0, unreadable = 0, failed = 0, skipped = 0;
       var firstFailure = '';
       coverBatchBusy = true;
@@ -2863,7 +2789,7 @@
           if (metadata[key]) fields[key].value = metadata[key].slice(0, 250);
         });
         if (metadata.duration) draftDuration = metadata.duration;
-        if (metadata.coverDataUrl) setDraftCover(metadata.coverDataUrl);
+        if (metadata.coverDataUrl && !window.BLOG_PRIVATE_MEDIA_ONLY) setDraftCover(metadata.coverDataUrl);
         var found = metadata.title || metadata.artist || metadata.album || metadata.coverDataUrl || metadata.duration && metadata.duration !== editingTrack.duration;
         var message = found ? '已填入能读到的信息。核对后点保存，原音频不会被改写。' : '没有读到可用标签，可以手动填写。';
         editMessage(metadata.coverDataUrl ? message : message + ' ' + musicCoverNote(metadata.coverStatus));
@@ -2891,6 +2817,7 @@
       event.preventDefault();
       editOperation(async function () {
         var track = editingTrack;
+        if (window.BLOG_PRIVATE_MEDIA_ONLY && draftCover && draftCover !== track.cover_url) throw new Error('新封面请先保存到服务器媒体库。');
         var changes = { title: fields.title.value.trim() || unnamedTrack, artist: fields.artist.value.trim() || null,
           album: fields.album.value.trim() || null, cover_url: draftCover, duration: draftDuration || 0 };
         var { error } = await window.blogSupabase.from('music_library').update(changes)

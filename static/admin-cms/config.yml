@@ -4,22 +4,13 @@
 # 发布 = 在编辑页把「发布状态」开关取消勾选（draft: false）后保存。
 # 注意: 草稿状态（draft: true）的文章保存后不会出现在站点上。
 
-# 媒体使用说明:
-# - 图片: 正文中直接拖入媒体库图片即可（markdown ![](/images/...))
-# - 视频/音频: 先在媒体库上传 .mp4/.mp3 等文件，然后在正文中写入:
-#     {{< video src="/images/xxx.mp4" poster="/images/xxx.jpg" caption="视频标题" >}}
-#     {{< audio src="/media/xxx.mp3" caption="音频标题" >}}
-#   （markdown 渲染器已开启 unsafe，shortcode 会被 Hugo 渲染为播放器）
+# 新素材从后台上传到服务器。编辑器仅引用已有的公开媒体 URL。
 
 backend:
   name: github
   repo: Levia808/blog
   branch: main
   base_url: https://sveltia-cms-auth.18013013170.workers.dev
-
-media_folder: assets/images
-public_folder: /images
-# 图片上传到 assets/images 后由主题 Hugo Pipes 自动压缩: 卡片封面 320px · 文章底图 2K
 
 locale: zh-cn
 site_url: https://l3via.cc.cd/
@@ -169,8 +160,7 @@ collections:
         required: false
       - label: 文章底图（页面顶部横幅，与卡片封面无关）
         name: background
-        widget: image
-        choose_url: true
+        widget: string
         required: false
       - label: 全屏标题字体
         name: entry_title_font
@@ -180,9 +170,9 @@ collections:
         hint: "下拉选择后下方预览窗格即时显示字体渲染效果；适用于「全屏杂志封面」和「精选横幅」卡片"
       - label: 自定义标题字体文件
         name: entry_title_font_file
-        widget: file
+        widget: string
         required: false
-        hint: "选择「自定义字体」后上传字体文件（推荐 .woff2/.ttf）"
+        hint: "选择「自定义字体」后填写已有字体地址（推荐 .woff2/.ttf）"
       - label: 自定义字体名称
         name: entry_title_font_name
         widget: string
@@ -254,15 +244,12 @@ collections:
         fields:
           - label: 封面图片
             name: image
-            widget: image
-            choose_url: true
+            widget: string
             required: false
           - label: 封面视频（全屏/精选横幅生效）
             name: video
-            widget: file
-            choose_url: true
+            widget: string
             required: false
-            accept: ".mp4,.webm,.mov"
             hint: "设置后全屏卡片会自动播放；精选横幅默认显示首帧，鼠标悬停或聚焦时播放；视频优先于封面图片"
       - label: 正文
         name: body

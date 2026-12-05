@@ -1,0 +1,2 @@
+# Preserve the upstream bundle byte for byte, including whitespace in templates.
+supabase-2.120.0.min.js -whitespace

@@ -10,7 +10,13 @@
   function encoded(path) { return String(path).split('/').map(encodeURIComponent).join('/'); }
   window.BlogStorage = {
     from: function (bucket) {
-      if (window.BLOG_MEDIA_BACKEND === 'github-pages' && bucket !== 'threads-reposts') return window.GitHubMedia.from(bucket);
+      var github = window.BLOG_MEDIA_BACKEND === 'github-pages' && bucket !== 'threads-reposts';
+      if (window.BLOG_PRIVATE_MEDIA_ONLY) {
+        var legacy = github ? window.GitHubMedia.from(bucket) : window.blogSupabase.storage.from(bucket);
+        var blocked = async function () { return { data: null, error: Object.assign(new Error('新文件只存服务器。请从后台打开服务器媒体库；暂不支持公开附件。'), { code: 'PRIVATE_MEDIA_ONLY' }) }; };
+        return Object.assign(Object.create(legacy), { upload: blocked, uploadBatch: blocked });
+      }
+      if (github) return window.GitHubMedia.from(bucket);
       if (!endpoint()) return window.blogSupabase.storage.from(bucket);
       var base = endpoint() + '/object/';
       async function request(path, method, body, headers, onProgress) {

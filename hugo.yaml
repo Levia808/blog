@@ -19,6 +19,7 @@ outputs:
 
 params:
   mediaBackend: github-pages
+  mediaInbox: https://learning-studio.tailedd842.ts.net:10000/
   pagesMediaOrigin: https://blog-go3.pages.dev
   env: production
   author: Levia

@@ -1365,8 +1365,8 @@
   function renderEditMedia() {
     return '<div class="mem-hint mono">拖动缩略图调整顺序 · 右上角 × 删除</div>' +
       '<div class="mem-list" data-edit-media-list></div>' +
-      '<label class="mem-add">+ 添加图片 / 视频' +
-      '<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>';
+      (window.BLOG_PRIVATE_MEDIA_ONLY ? '<span class="hint">暂不新增公开附件</span><input type="file" data-edit-media-add hidden disabled>' :
+        '<label class="mem-add">+ 添加图片 / 视频<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>');
   }
 
   /* 编辑面板地点栏 (复用发布器 mlp-* 结构; 自定义选择仅用条目字段, 不混 GPS 数据) */

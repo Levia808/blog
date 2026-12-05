@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <title>文章编辑器 - Levia's blog</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="../fonts/Playfair_Display.css" rel="stylesheet">
   <link href="../fonts/Space_Grotesk.css" rel="stylesheet">
   <link href="../fonts/JetBrains_Mono.css" rel="stylesheet">
@@ -35,7 +33,7 @@
       <a id="cmsGateBack" href="../admin/" hidden>返回管理后台</a>
     </div>
   </main>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="../vendor/pinned/supabase-2.120.0.min.js"></script>
   <script src="../js/supabase.js"></script>
   <script src="font-preview.js"></script>
   <script>
@@ -65,7 +63,7 @@
       }
     })();
 
-    // 编辑器内嵌组件: 视频 / 音频 (Hugo shortcode, 支持编辑器内直接上传文件)
+    // 编辑器内嵌组件: 视频 / 音频 (Hugo shortcode, 引用已有文件地址)
     function registerEditorComponents() {
       var CMS = window.CMS;
       if (!CMS || typeof CMS.registerEditorComponent !== 'function') return;
@@ -75,8 +73,8 @@
         label: '视频',
         icon: 'play_circle',
         fields: [
-          { name: 'src', label: '视频文件', widget: 'file', required: true },
-          { name: 'poster', label: '封面图', widget: 'image', required: false },
+          { name: 'src', label: '视频地址', widget: 'string', required: true },
+          { name: 'poster', label: '封面地址', widget: 'string', required: false },
           { name: 'caption', label: '说明', required: false }
         ],
         pattern: /{{< video src="(?<src>.*?)"(?: poster="(?<poster>.*?)")?(?: caption="(?<caption>.*?)")? >}}/,
@@ -102,7 +100,7 @@
         label: '音频',
         icon: 'music_note',
         fields: [
-          { name: 'src', label: '音频文件', widget: 'file', required: true },
+          { name: 'src', label: '音频地址', widget: 'string', required: true },
           { name: 'caption', label: '说明', required: false }
         ],
         pattern: /{{< audio src="(?<src>.*?)"(?: caption="(?<caption>.*?)")? >}}/,

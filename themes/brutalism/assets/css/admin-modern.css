@@ -698,6 +698,9 @@ body.admin-only a {
 .upload-progress-bar { height: 6px; overflow: hidden; flex: 1; border-radius: 999px; background: var(--admin-surface-3); }
 .upload-progress-fill { height: 100%; border-radius: inherit; background: var(--admin-accent); transition: width 180ms var(--admin-ease); }
 .upload-progress-text { color: var(--admin-text-muted); font: 10px var(--font-mono, monospace); }
+#adminMediaStatus,
+[data-admin-panel="media"] .hint { color: var(--admin-text-muted); }
+.site-main #adminMediaError { color: var(--admin-text-soft); }
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .media-item,
 .admin-media-item { overflow: hidden; border: 1px solid var(--admin-line); border-radius: var(--admin-radius); background: var(--admin-surface); }

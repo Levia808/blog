@@ -35,10 +35,9 @@
   </aside>
   <div class="admin-shell" id="adminPage">
     <div id="adminLoading" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;"><span class="galaxy-spinner" aria-hidden="true"></span><span class="state-tag">[ 加载中 ]</span><p>正在加载管理面板…</p></div>
-    <div id="adminUnauthorized" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;" hidden><span class="state-tag">[ 管理入口 ]</span><h2 style="font-size:18px;font-weight:500;color:var(--white);font-family:var(--font-display);">登录后管理内容</h2><p>完整后台需要博客管理员账号。仓库协作者可单独授权 GitHub 发布媒体。</p><a href="{{ "login/?redirect=%2Fadmin%2F" | relLangURL }}" class="btn btn-primary">登录博客后台</a><button type="button" id="repositoryMediaAuth" class="btn">GitHub 媒体发布</button><p id="repositoryAuthError" class="auth-error" role="alert" hidden></p><a href="{{ "" | relLangURL }}" class="btn">返回首页</a></div>
+    <div id="adminUnauthorized" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;" hidden><span class="state-tag">[ 管理入口 ]</span><h2 style="font-size:18px;font-weight:500;color:var(--white);font-family:var(--font-display);">登录后管理内容</h2><p>完整后台需要博客管理员账号。仓库协作者可单独授权 GitHub 查看已发布媒体。</p><a href="{{ "login/?redirect=%2Fadmin%2F" | relLangURL }}" class="btn btn-primary">登录博客后台</a><button type="button" id="repositoryMediaAuth" class="btn">GitHub 媒体管理</button><p id="repositoryAuthError" class="auth-error" role="alert" hidden></p><a href="{{ "" | relLangURL }}" class="btn">返回首页</a></div>
     <section id="repositoryMediaPanel" class="repository-media-panel" hidden>
-      <div class="an-head"><div><p class="an-head-sub" id="repositoryIdentity"></p><h2>媒体发布</h2></div><button type="button" class="btn" id="repositoryLogout">退出 GitHub 发布</button></div>
-      <p class="note">文件先保存到此设备，后台上传并等待 Pages 发布。单文件上限 25 MiB；关闭浏览器后，下次打开本站继续。</p>
+      <div class="an-head"><div><p class="an-head-sub" id="repositoryIdentity"></p><h2>已发布媒体</h2></div><button type="button" class="btn" id="repositoryLogout">退出 GitHub 授权</button></div>
       <div id="repositoryMediaContent"></div>
     </section>
     <div id="adminContent" hidden>
@@ -134,15 +133,15 @@
         <section class="admin-panel" data-admin-panel="media" hidden>
           <div class="an-head">
             <div><p class="an-head-sub">文件资产</p><h3>媒体库</h3></div>
-            <div class="an-actions"><button type="button" class="btn" data-admin-refresh="media">刷新</button></div>
+            <div class="an-actions">
+              <a class="btn btn-primary" href="{{ site.Params.mediaInbox }}" target="_blank" rel="noopener noreferrer">服务器媒体库</a>
+              <button type="button" id="adminMediaGithubAuth" class="btn">GitHub 授权</button>
+              <button type="button" class="btn" data-admin-refresh="media">刷新</button>
+            </div>
           </div>
-          <div class="upload-row"><input type="file" id="adminMediaInput" accept="image/*,video/*,audio/*,font/*,.ttf,.otf,.woff,.woff2,.eot"><button type="button" class="btn btn-primary" id="adminMediaUpload">上传媒体</button></div>
-          <p class="hint">新文件使用 GitHub + Pages 发布，单文件最多 25 MiB。仅上传公开素材，文件会保留在仓库历史中。图片压缩保留 HDR；视频请先压缩后上传。</p>
-          <div class="upload-progress" id="adminUploadProgress" hidden>
-            <div class="upload-progress-track"><div class="upload-progress-fill" id="adminUploadProgressFill"></div></div>
-            <span class="upload-progress-text" id="adminUploadProgressText">0%</span>
-          </div>
-          <p class="auth-error" id="adminMediaError" hidden></p>
+          <p class="hint">新增文件请在服务器媒体库上传，设备需连接私有网络。下方保留已发布素材和旧库记录；上传到服务器的文件暂不会自动公开。</p>
+          <p class="hint" id="adminMediaStatus" role="status"></p>
+          <p class="auth-error" id="adminMediaError" role="alert" hidden></p>
           <div class="media-grid" id="adminMediaGrid"></div>
         </section>
 
@@ -152,11 +151,13 @@
             <div class="music-tools">
               <button type="button" data-admin-refresh="music" class="btn music-icon-button" aria-label="刷新音乐库" title="刷新音乐库"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></svg></button>
               <button type="button" id="adminMusicGithubAuth" class="btn music-icon-button" aria-label="GitHub 授权" title="GitHub 授权"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1-4-2-6-2m12 5v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6-1.5 6-6.6a5 5 0 0 0-1.3-3.5A4.6 4.6 0 0 0 18.7 2s-1.1-.3-3.7 1.3a13.2 13.2 0 0 0-6 0C6.4 1.7 5.3 2 5.3 2a4.6 4.6 0 0 0-.1 3.4A5 5 0 0 0 4 8.9c0 5.1 3 6.3 6 6.6a3.4 3.4 0 0 0-1 2.6V22"/></svg></button>
+              {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<a href="{{ site.Params.mediaInbox }}" target="_blank" rel="noopener noreferrer" aria-describedby="adminMusicUploadHint" class="btn music-icon-button btn-primary" aria-label="在服务器上传音频" title="在服务器上传音频"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></a>{{ else }}
               <button type="button" id="adminMusicUploadBtn" aria-describedby="adminMusicUploadHint" class="btn music-icon-button btn-primary" aria-label="上传音频" title="上传音频"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></button>
+              {{ end }}
             </div>
           </div>
           <input type="file" id="adminMusicInput" accept=".mp3,.m4a,.ogg,.flac,.wav" multiple hidden>
-          <p class="hint music-note" id="adminMusicUploadHint">支持 MP3、M4A、OGG、FLAC、WAV。自动读取标签并跳过内容相同的文件。单文件上限 {{ if eq site.Params.mediaBackend "github-pages" }}25 MiB；音频会上传到公开仓库。新曲目默认不加入播放器{{ else }}50 MiB{{ end }}。</p>
+          <p class="hint music-note" id="adminMusicUploadHint">{{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}音频先保存到服务器。新曲目暂不自动加入播放列表。{{ else }}支持 MP3、M4A、OGG、FLAC、WAV。自动读取标签并跳过内容相同的文件。单文件上限 {{ if eq site.Params.mediaBackend "github-pages" }}25 MiB；音频会上传到公开仓库。新曲目默认不加入播放器{{ else }}50 MiB{{ end }}。{{ end }}</p>
           <p class="auth-error" id="adminMusicError" role="alert" hidden></p>
           <section class="music-preview" id="adminMusicNowPlaying" aria-label="曲目预听" hidden>
             <div class="music-art" id="adminMusicNowCover" aria-hidden="true"></div>

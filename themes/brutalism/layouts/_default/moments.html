@@ -32,7 +32,7 @@
             <div class="mlp-attr mono">地点数据 © OpenStreetMap</div>
           </div>
         </div>
-        <label class="btn" style="cursor:pointer;">+ 添加图片 / 视频<input type="file" id="mcFileInput" accept="image/*,video/*" multiple hidden></label>
+        {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<span class="hint">暂不新增公开附件</span><input type="file" id="mcFileInput" hidden disabled>{{ else }}<label class="btn" style="cursor:pointer;">+ 添加图片 / 视频<input type="file" id="mcFileInput" accept="image/*,video/*" multiple hidden></label>{{ end }}
         <button type="button" class="btn btn-primary" id="mcPublishBtn">发布</button>
       </div>
       <p class="auth-error" id="mcError" hidden></p>
