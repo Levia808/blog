@@ -937,6 +937,7 @@
   var editLocState = {};
   var editLocTimer = null;
 
+  /* 编辑面板地点栏 (复用发布器 mlp-* 结构; 不混用定位数据) */
   function editLocSetStatus(panel, text, tone) {
     var s = panel && panel.querySelector('[data-edit-loc-status]');
     if (!s) return;
@@ -1365,15 +1366,18 @@
   }
 
   function renderEditMedia(moment) {
+    var actions = '';
+    if (mcServerMedia && (!moment.visibility || moment.visibility === 'public')) {
+      var picker = ' data-server-media="' + escapeHtml(mcServerMedia.dataset.serverMedia) + '" data-server-media-purpose="moment"';
+      actions = '<div class="mem-add-actions"><button type="button" class="mem-add"' + picker +
+        ' data-server-media-action="photo">上传图片</button><button type="button" class="mem-add"' + picker + '>媒体库 / 视频</button></div>';
+    } else if (!mcServerMedia && !window.BLOG_PRIVATE_MEDIA_ONLY) {
+      actions = '<label class="mem-add">+ 添加图片 / 视频<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>';
+    }
     return '<div class="mem-hint mono">拖动缩略图调整顺序 · 右上角 × 删除</div>' +
-      '<div class="mem-list" data-edit-media-list></div>' +
-      (mcServerMedia ? ((!moment.visibility || moment.visibility === 'public')
-        ? '<button type="button" class="mem-add" data-server-media="' + escapeHtml(mcServerMedia.dataset.serverMedia) +
-          '" data-server-media-purpose="moment">添加图片 / 视频</button>' : '') : window.BLOG_PRIVATE_MEDIA_ONLY ? '' :
-        '<label class="mem-add">+ 添加图片 / 视频<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>');
+      '<div class="mem-list" data-edit-media-list></div>' + actions;
   }
 
-  /* 编辑面板地点栏 (复用发布器 mlp-* 结构; 自定义选择仅用条目字段, 不混 GPS 数据) */
   function renderEditLoc(moment) {
     var locationField = document.getElementById('momentEditLocationSearch');
     return '<div class="mem-loc" data-edit-loc>' +
@@ -2172,7 +2176,7 @@
 
   function attachmentEditor(trigger) {
     if (!currentUser || !trigger.isConnected || trigger.closest('[hidden]')) return null;
-    if (trigger === mcServerMedia) {
+    if (composer.contains(trigger) && trigger.dataset.serverMediaPurpose === 'moment') {
       return currentProfile && ['superadmin','author'].includes(currentProfile.role) ? composer : null;
     }
     var panel = trigger.closest('.moment-edit-panel');

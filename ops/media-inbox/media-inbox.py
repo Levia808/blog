@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Private upload inbox for the blog; reachable only via Tailscale Serve."""
 import hashlib
+import hmac
 import html
 import json
 import shutil
@@ -17,10 +18,14 @@ from subprocess import SubprocessError
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from prepare import prepare
+from prepare import PICTURES, prepare
 
 STORE = Path(os.environ['STATE_DIRECTORY'])
 SOCKET = Path(os.environ['RUNTIME_DIRECTORY']) / 'http.sock'
+PHOTO_ORIGINS = {'https://l3via.cc.cd', 'https://blog-go3.pages.dev'}
+PHOTO_UPLOAD = '/photo-upload'
+PHOTO_RESULT = re.compile(r'/photo-(status|copy)/([a-f0-9]{64})\.([a-f0-9]{64})')
+PHOTO_SECRET = os.urandom(32)
 OWNER = os.environ['LEVIA_MEDIA_OWNER']
 ORIGIN = os.environ['LEVIA_MEDIA_ORIGIN']
 MAX_SIZE = 250 * 1024 * 1024
@@ -80,6 +85,10 @@ def queue(item):
     return True
 
 
+def photo_signature(key):
+    return hmac.new(PHOTO_SECRET, key.encode('ascii'), hashlib.sha256).hexdigest()
+
+
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
@@ -88,8 +97,39 @@ class Handler(BaseHTTPRequestHandler):
     def address_string(self):
         return 'tailscale-serve'
 
+    def photo_origin(self):
+        origins = self.headers.get_all('Origin') or []
+        return origins[0] if len(origins) == 1 and origins[0] in PHOTO_ORIGINS else None
+
+    def photo_request(self):
+        if not self.owner():
+            return False
+        if self.photo_origin() and self.headers.get_all('X-Levia-Photo') == ['1']:
+            return True
+        self.reply(403, '只允许博客页面操作此上传入口。', head=self.command == 'HEAD')
+        return False
+
+    def do_OPTIONS(self):
+        path = urlsplit(self.path).path
+        method = 'POST' if path == PHOTO_UPLOAD else 'GET' if PHOTO_RESULT.fullmatch(path) else None
+        if not method or not self.photo_origin() or self.headers.get('Access-Control-Request-Method') != method:
+            return self.reply(403, '不允许此请求。')
+        if not self.owner():
+            return
+        self.headers_for(204, 'text/plain', 0)
+        self.send_header('Access-Control-Allow-Methods', method)
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Levia-Photo')
+        if self.headers.get('Access-Control-Request-Private-Network') == 'true':
+            self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.end_headers()
+
     def headers_for(self, status, mime, length):
         self.send_response(status)
+        path = urlsplit(self.path).path
+        if path == PHOTO_UPLOAD or PHOTO_RESULT.fullmatch(path):
+            self.send_header('Vary', 'Origin')
+            if origin := self.photo_origin():
+                self.send_header('Access-Control-Allow-Origin', origin)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(length))
         self.send_header('Cache-Control', 'private, no-store')
@@ -123,9 +163,21 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET(head=True)
 
     def do_GET(self, head=False):
+        path = urlsplit(self.path).path
+        if match := PHOTO_RESULT.fullmatch(path):
+            if not self.photo_request():
+                return
+            action, key, signature = match.groups()
+            if not hmac.compare_digest(signature, photo_signature(key)):
+                return self.reply(404, '上传凭据已失效，请重新上传。', head=head)
+            data = result(key)
+            if action == 'status':
+                return self.reply(200, json.dumps(data), 'application/json', head)
+            if data['status'] == 'ready' and data['mime'] == 'image/webp':
+                return self.serve_copy(PREPARED / (key + '.webp'), 'image/webp', head)
+            return self.reply(404, '没有可用的公开图片。', head=head)
         if not self.owner():
             return
-        path = urlsplit(self.path).path
         if path == '/':
             return self.reply(200, self.library(), 'text/html; charset=utf-8', head)
         if path == '/upload.js':
@@ -203,21 +255,28 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def do_POST(self):
-        if not self.owner():
-            return
-        if self.headers.get_all('Origin') != [ORIGIN] or self.headers.get('Sec-Fetch-Site', 'same-origin') != 'same-origin':
-            return self.reply(403, '请在媒体库页面上传。')
         url = urlsplit(self.path)
+        photo = url.path == PHOTO_UPLOAD
+        if photo:
+            if not self.photo_request():
+                return
+        else:
+            if not self.owner():
+                return
+            if self.headers.get_all('Origin') != [ORIGIN] or self.headers.get('Sec-Fetch-Site', 'same-origin') != 'same-origin':
+                return self.reply(403, '请在媒体库页面上传。')
         if url.path == '/prepare':
             if not (item := self.entry(url)):
                 return self.reply(404, '找不到原件。')
             return self.reply(202, '已加入处理队列。') if queue(item) else self.reply(429, '处理队列已满，请稍后重试。')
-        if url.path != '/upload':
+        if not photo and url.path != '/upload':
             return self.reply(404, '入口不存在。')
         names = parse_qs(url.query).get('name', [])
         name = names[0] if len(names) == 1 else ''
         if not re.fullmatch(r'[^/\\\x00-\x1f\x7f]{1,160}', name) or len(name.encode()) > 180 or not TYPES.search(name):
             return self.reply(415, '不支持此文件名或格式。')
+        if photo and Path(name).suffix.lower() not in PICTURES | {'.heic', '.heif', '.avif'}:
+            return self.reply(415, '这里只接受图片，请从服务器媒体库添加视频。')
         sizes = self.headers.get_all('Content-Length') or []
         if self.headers.get('Transfer-Encoding') or len(sizes) != 1 or not re.fullmatch(r'[0-9]{1,12}', sizes[0]):
             return self.reply(411, '需要文件长度。')
@@ -257,7 +316,12 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             UPLOAD_SLOTS.release()
         queued = queue(item)
-        self.reply(200 if existing else 201, json.dumps({'entry': item.name, 'duplicate': bool(existing), 'queued': queued}), 'application/json')
+        result_data = {'queued': queued}
+        if photo:
+            result_data['receipt'] = key + '.' + photo_signature(key)
+        else:
+            result_data.update(entry=item.name, duplicate=bool(existing))
+        self.reply(200 if existing else 201, json.dumps(result_data), 'application/json')
 
 
 CODE = Path(__file__).resolve().parent

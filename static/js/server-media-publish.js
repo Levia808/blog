@@ -7,19 +7,25 @@
   dialog.className = 'server-media-dialog';
   dialog.setAttribute('aria-labelledby', 'server-media-title');
   dialog.innerHTML = '<div class="server-media-heading"><h2 id="server-media-title">公开媒体</h2><button type="button" data-close aria-label="关闭">×</button></div>' +
-    '<p role="status" data-status></p><div data-preview></div><progress data-progress aria-label="公开发布进度" hidden></progress>' +
+    '<p role="status" data-status></p><div data-preview></div><progress data-progress aria-label="媒体处理进度" hidden></progress><input type="file" data-photo accept="image/*,.heic,.heif" hidden>' +
     '<div class="server-media-result" data-result hidden><label for="server-media-reference">文章引用</label><textarea id="server-media-reference" rows="3" readonly></textarea></div>' +
-    '<div class="server-media-actions"><button type="button" data-choose hidden>打开服务器媒体库</button><button type="button" data-auth hidden>授权 GitHub</button>' +
+    '<div class="server-media-actions"><button type="button" data-local hidden>选择本机图片</button><button type="button" data-choose hidden>服务器媒体库 / 视频</button><button type="button" data-auth hidden>授权 GitHub</button>' +
     '<button type="button" data-publish hidden>确认公开发布</button><button type="button" data-copy hidden>复制文章引用</button></div>';
   document.body.append(dialog);
   const el = (name) => dialog.querySelector('[data-' + name + ']');
   const reference = dialog.querySelector('textarea');
-  let popup, nonce, trigger, target, selected, objectUrl, context, busy = false;
+  let popup, nonce, trigger, target, selected, objectUrl, context, transfer, busy = false;
   const forMoment = () => trigger && trigger.dataset.serverMediaPurpose === 'moment';
   const contextReady = () => trigger.isConnected && !trigger.closest('[hidden]') &&
     trigger.dispatchEvent(new CustomEvent('server-media:before-publish', {bubbles:true, cancelable:true, detail:context}));
   const say = (message) => { el('status').textContent = message; };
   function reset() {
+    if (transfer) transfer.abort();
+    transfer = null;
+    el('photo').value = '';
+    el('local').disabled = el('choose').disabled = false;
+    el('local').hidden = !forMoment();
+    el('choose').textContent = forMoment() ? '服务器媒体库 / 视频' : '打开服务器媒体库';
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     if (popup && !popup.closed) popup.close();
     selected = objectUrl = popup = nonce = null;
@@ -42,10 +48,82 @@
     target = button.dataset.serverMedia;
     context = {};
     if (forMoment() && !contextReady()) return;
+    reset();
     dialog.showModal();
-    openPicker();
+    if (forMoment() && button.dataset.serverMediaAction === 'photo') {
+      say('从本机选择图片，先保存原件，再预览公开版。');
+      el('photo').click();
+    } else openPicker();
   });
   el('choose').onclick = openPicker;
+  el('local').onclick = () => el('photo').click();
+  el('photo').onchange = async () => {
+    const file = el('photo').files[0];
+    if (!file || !forMoment() || transfer || busy || !contextReady()) return;
+    reset();
+    if (!file.size || file.size > 250 * 1024 * 1024) { say('请选择非空且不超过 250 MiB 的图片。'); return; }
+    const job = transfer = new AbortController();
+    const headers = {'X-Levia-Photo':'1'};
+    const progress = el('progress');
+    const timeout = setTimeout(() => job.abort(), 18 * 60 * 1000);
+    el('local').disabled = el('choose').disabled = true;
+    progress.hidden = false; progress.max = 1; progress.value = 0;
+    say('正在把图片原件上传到私有服务器…');
+    try {
+      const url = new URL('/photo-upload', target);
+      url.searchParams.set('name', file.name);
+      const receipt = await new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        request.open('POST', url.href);
+        request.timeout = 15 * 60 * 1000;
+        request.setRequestHeader('X-Levia-Photo', '1');
+        request.upload.onprogress = e => { if (e.lengthComputable) progress.value = e.loaded / e.total; };
+        request.onload = () => {
+          if (request.status === 403) return reject(new Error('当前设备没有媒体库上传权限。'));
+          if (![200,201].includes(request.status)) return reject(new Error(request.responseText || '上传失败，请重试。'));
+          try { resolve(JSON.parse(request.responseText)); } catch (error) { reject(error); }
+        };
+        request.onerror = request.ontimeout = () => reject(new Error('无法连接私有媒体库。请确认 Tailscale 已连接，并允许浏览器访问本地网络；也可使用服务器媒体库入口。'));
+        request.onabort = () => reject(new Error('上传已取消。'));
+        job.signal.addEventListener('abort', () => request.abort(), {once:true});
+        request.send(file);
+      });
+      if (!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(receipt.receipt)) throw new Error('服务器未返回有效的上传凭据。');
+      if (!receipt.queued) throw new Error('原件已保存，处理队列已满。稍后重选同一张图片即可重试，不会重复保存原件。');
+      const read = path => fetch(new URL('/photo-' + path + '/' + receipt.receipt, target), {
+        headers, signal:job.signal, cache:'no-store', credentials:'omit', redirect:'error'
+      }).then(response => {
+        if (!response.ok) throw new Error('原件已保存，暂时无法读取公开版。请重试或打开服务器媒体库。');
+        return response;
+      });
+      say('原件已保存，正在生成公开预览…'); progress.removeAttribute('value');
+      for (let attempt = 0; attempt < 120; attempt++) {
+        const data = await (await read('status')).json();
+        if (data.status === 'failed') throw new Error(data.reason || '原件已保存，无法生成公开版。');
+        if (data.status === 'ready') {
+          const blob = await (await read('copy')).blob();
+          if (blob.type !== 'image/webp' || !blob.size || blob.size > 25 * 1024 * 1024) throw new Error('服务器未返回有效的公开图片。');
+          if (transfer === job) {
+            if (!contextReady()) throw new Error('原件已保存，但动态编辑已关闭或登录状态已变更。');
+            previewCopy({blob, name:file.name});
+          }
+          return;
+        }
+        if (data.status !== 'pending') break;
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (job.signal.aborted) break;
+      }
+      throw new Error('原件已保存，预览仍在处理。可稍后重选图片或从服务器媒体库继续。');
+    } catch (error) {
+      if (transfer === job) say(job.signal.aborted ? '上传或处理超时，请重试。' : error.message);
+    } finally {
+      clearTimeout(timeout);
+      if (transfer === job) {
+        transfer = null; progress.hidden = true;
+        el('local').disabled = el('choose').disabled = false;
+      }
+    }
+  };
   el('close').onclick = () => { if (!busy) dialog.close(); };
   dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
   dialog.addEventListener('close', reset);
@@ -60,6 +138,9 @@
       return;
     }
     popup.close(); popup = null;
+    previewCopy(data);
+  });
+  function previewCopy(data) {
     selected = data;
     objectUrl = URL.createObjectURL(data.blob);
     const preview = document.createElement(formats[data.blob.type]);
@@ -68,7 +149,7 @@
     el('preview').replaceChildren(preview);
     el('publish').hidden = false;
     say(`已选中 ${preview.alt} · ${(data.blob.size / 1024 / 1024).toFixed(2)} MiB${data.hdr ? ' · HDR' : ''}。确认后，此副本会进入公开 GitHub 仓库及 Pages；原件继续留在私有服务器。${forMoment() ? '以后从动态移除或设为私密，不会撤回已公开的副本。' : ''}`);
-  });
+  }
   el('auth').onclick = async () => {
     el('auth').disabled = true;
     try { await window.GitHubMedia.authorize(); el('auth').hidden = true; say('授权成功，请确认公开发布。'); }
@@ -79,7 +160,7 @@
     if (!selected || busy) return;
     if (forMoment() && !contextReady()) { say('动态编辑已关闭或登录状态已变更。请回到动态重新添加。'); return; }
     busy = true;
-    ['close','choose','publish','auth'].forEach((name) => { el(name).disabled = true; });
+    ['close','local','choose','publish','auth'].forEach((name) => { el(name).disabled = true; });
     const progress = el('progress');
     try {
       if (!await window.GitHubMedia.session()) { el('auth').hidden = false; say('请先授权 GitHub，再确认发布。'); return; }
@@ -105,7 +186,7 @@
       say(error.message + ' 原件仍保存在服务器。');
     } finally {
       busy = false; progress.hidden = true;
-      ['close','choose','publish','auth'].forEach((name) => { el(name).disabled = false; });
+      ['close','local','choose','publish','auth'].forEach((name) => { el(name).disabled = false; });
     }
   };
   el('copy').onclick = async () => {
