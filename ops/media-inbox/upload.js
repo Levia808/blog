@@ -4,7 +4,13 @@ const bridge = new URLSearchParams(location.hash.slice(1));
 const origin = bridge.get('parent');
 const nonce = bridge.get('pick');
 const linked = Boolean(opener && ['https://l3via.cc.cd', 'https://blog-go3.pages.dev'].includes(origin) && /^[0-9a-f-]{36}$/.test(nonce || ''));
+const bridgePhoto = linked && bridge.get('upload') === 'photo';
 let selection, timer;
+const send = (type, data = {}) => opener.postMessage({type, nonce, ...data}, origin);
+const reportPhotoError = (message) => {
+  $('upload-status').textContent = message;
+  if (opener && !opener.closed) send('levia:photo-error', {message});
+};
 const label = (entry) => entry.slice(66);
 const endpoint = (url, entry) => url + '?entry=' + encodeURIComponent(entry);
 
@@ -39,9 +45,11 @@ function upload(file, progress) {
   });
 }
 
-$('upload').addEventListener('submit', async (event) => {
+$('upload').addEventListener('submit', (event) => {
   event.preventDefault();
-  const files = Array.from($('asset').files);
+  uploadFiles(Array.from($('asset').files));
+});
+async function uploadFiles(files, returnPhoto = false) {
   $('transfers').replaceChildren(); $('transfers').hidden = false;
   $('submit').disabled = $('asset').disabled = true;
   let entry, ok = 0;
@@ -55,17 +63,20 @@ $('upload').addEventListener('submit', async (event) => {
       const saved = await upload(file, progress);
       entry = saved.entry; ok++; progress.value = 1;
       rowFor(entry); state.textContent = saved.duplicate ? '内容相同，已使用先前原件。' : saved.queued ? '原件已保存，正在准备公开版。' : '原件已保存，稍后可手动生成。';
-    } catch (error) { state.textContent = error.message; }
+    } catch (error) {
+      state.textContent = error.message;
+      if (returnPhoto) reportPhotoError(error.message);
+    }
   }
   $('asset').value = ''; $('submit').disabled = $('asset').disabled = false;
-  $('upload-status').textContent = '已保存 ' + ok + ' / ' + files.length + ' 项。';
-  if (entry) select(entry);
-});
+  if (ok || !returnPhoto) $('upload-status').textContent = '已保存 ' + ok + ' / ' + files.length + ' 项。';
+  if (entry) select(entry, returnPhoto);
+}
 
 $('recent').addEventListener('click', (e) => { if (e.target.dataset.entry) select(e.target.dataset.entry); });
-function select(entry) {
+function select(entry, returnPhoto) {
   clearTimeout(timer);
-  selection = {entry};
+  selection = {entry, returnPhoto};
   $('preview').hidden = false; $('preview-title').textContent = '公开版预览 · ' + label(entry);
   $('preview-title').focus(); $('preview-media').replaceChildren();
   $('preview-status').textContent = '正在读取…'; $('prepare').hidden = $('select').hidden = true;
@@ -83,6 +94,7 @@ async function refresh(pick) {
     }
     if (info.status !== 'ready') {
       $('preview-status').textContent = info.reason || '还没有公开副本。';
+      if (pick.returnPhoto) reportPhotoError(info.reason || '原件已保存。请在私有媒体库点击「生成公开版」。');
       $('prepare').textContent = info.status === 'idle' ? '生成公开版' : '重新生成'; $('prepare').hidden = false; return;
     }
     pick.info = info;
@@ -96,7 +108,11 @@ async function refresh(pick) {
     $('preview-media').replaceChildren(element);
     $('preview-status').textContent = `${(info.size / 1024 / 1024).toFixed(2)} MiB · ${info.hdr ? 'HDR · ' : ''}${linked ? '选用后返回博客后台确认发布。' : '要发布，请从博客后台的媒体库打开此页。'}`;
     $('select').hidden = !linked;
-  } catch (error) { if (selection === pick) $('preview-status').textContent = error.message; }
+    if (pick.returnPhoto && info.mime === 'image/webp') returnCopy(pick);
+  } catch (error) { if (selection === pick) {
+    $('preview-status').textContent = error.message;
+    if (pick.returnPhoto) reportPhotoError(error.message);
+  } }
 }
 
 $('prepare').onclick = async () => {
@@ -109,8 +125,8 @@ $('prepare').onclick = async () => {
   } catch (error) { if (pick === selection) $('preview-status').textContent = error.message; }
   finally { $('prepare').disabled = false; }
 };
-$('select').onclick = async () => {
-  const pick = selection;
+$('select').onclick = () => returnCopy(selection);
+async function returnCopy(pick) {
   $('select').disabled = true;
   try {
     const response = await fetch(pick.url);
@@ -123,9 +139,33 @@ $('select').onclick = async () => {
       if (!thumb.ok || thumb.headers.get('Content-Type') !== 'image/webp') throw new Error('视频封面无法读取。');
       poster = await thumb.blob();
     }
-    opener.postMessage({type:'levia:media-picked', nonce, blob, poster, name:label(pick.entry), hdr:pick.info.hdr}, origin);
+    if (selection !== pick) return;
+    send('levia:media-picked', {blob, poster, name:label(pick.entry), hdr:pick.info.hdr});
     $('preview-status').textContent = '已发送选中的副本；请返回博客后台确认发布。';
     opener.focus();
-  } catch (error) { if (pick === selection) $('preview-status').textContent = error.message; }
-  finally { $('select').disabled = false; }
-};
+  } catch (error) {
+    if (pick === selection) {
+      $('preview-status').textContent = error.message;
+      if (pick.returnPhoto) reportPhotoError(error.message);
+    }
+  } finally { $('select').disabled = false; }
+}
+
+if (bridgePhoto) {
+  let received = false;
+  window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (received || event.source !== opener || event.origin !== origin || !data || data.nonce !== nonce || data.type !== 'levia:photo-upload') return;
+    const {name, bytes} = data;
+    if (!(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > 250 * 1024 * 1024 ||
+        typeof name !== 'string' || !/^[^/\\\x00-\x1f\x7f]{1,160}\.(?:jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(name)) {
+      reportPhotoError('请选择不超过 250 MiB 的兼容图片。');
+      return;
+    }
+    received = true;
+    history.replaceState(null, '', location.pathname + location.search);
+    uploadFiles([new File([bytes], name)], true);
+  });
+  $('upload-status').textContent = '正在接收在博客选中的照片…';
+  send('levia:photo-ready');
+}

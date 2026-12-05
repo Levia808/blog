@@ -9,19 +9,21 @@
   dialog.innerHTML = '<div class="server-media-heading"><h2 id="server-media-title">公开媒体</h2><button type="button" data-close aria-label="关闭">×</button></div>' +
     '<p role="status" data-status></p><div data-preview></div><progress data-progress aria-label="媒体处理进度" hidden></progress><input type="file" data-photo accept="image/*,.heic,.heif" hidden>' +
     '<div class="server-media-result" data-result hidden><label for="server-media-reference">文章引用</label><textarea id="server-media-reference" rows="3" readonly></textarea></div>' +
-    '<div class="server-media-actions"><button type="button" data-local hidden>选择本机图片</button><button type="button" data-choose hidden>服务器媒体库 / 视频</button><button type="button" data-auth hidden>授权 GitHub</button>' +
+    '<div class="server-media-actions"><button type="button" data-retry-photo hidden>通过私有媒体库重试</button><button type="button" data-local hidden>选择本机图片</button><button type="button" data-choose hidden>服务器媒体库 / 视频</button><button type="button" data-auth hidden>授权 GitHub</button>' +
     '<button type="button" data-publish hidden>确认公开发布</button><button type="button" data-copy hidden>复制文章引用</button></div>';
   document.body.append(dialog);
   const el = (name) => dialog.querySelector('[data-' + name + ']');
   const reference = dialog.querySelector('textarea');
-  let popup, nonce, trigger, target, selected, objectUrl, context, transfer, busy = false;
+  let popup, nonce, trigger, target, selected, objectUrl, context, transfer, retryPhoto, bridgeTimer, busy = false;
   const forMoment = () => trigger && trigger.dataset.serverMediaPurpose === 'moment';
   const contextReady = () => trigger.isConnected && !trigger.closest('[hidden]') &&
     trigger.dispatchEvent(new CustomEvent('server-media:before-publish', {bubbles:true, cancelable:true, detail:context}));
   const say = (message) => { el('status').textContent = message; };
   function reset() {
     if (transfer) transfer.abort();
-    transfer = null;
+    transfer = retryPhoto = null;
+    clearTimeout(bridgeTimer);
+    el('retry-photo').hidden = true;
     el('photo').value = '';
     el('local').disabled = el('choose').disabled = false;
     el('local').hidden = !forMoment();
@@ -33,12 +35,21 @@
     ['auth','publish','copy','result','progress'].forEach((name) => { el(name).hidden = true; });
     el('choose').hidden = false;
   }
-  function openPicker() {
+  function openPicker(file) {
     reset();
+    retryPhoto = file || null;
     nonce = crypto.randomUUID();
     const url = new URL(target);
-    url.hash = new URLSearchParams({ parent:location.origin, pick:nonce }).toString();
+    url.hash = new URLSearchParams({parent:location.origin, pick:nonce, ...(file ? {upload:'photo'} : {})}).toString();
     popup = window.open(url.href, '_blank');
+    if (file) {
+      el('retry-photo').hidden = false;
+      if (popup) {
+        say('正在连接私有媒体库，准备上传刚才选中的照片…');
+        bridgeTimer = setTimeout(() => say('还未连上私有媒体库。请在 iPhone 上用有媒体库权限的账号连接 Tailscale，再点「通过私有媒体库重试」，不用重新选图。'), 8000);
+        return;
+      }
+    }
     say(popup ? '请在新标签页上传或选择副本。选定后回到这里确认发布。' : '浏览器拦截了新标签页。允许弹窗后重试。');
   }
   document.addEventListener('click', (event) => {
@@ -55,7 +66,10 @@
       el('photo').click();
     } else openPicker();
   });
-  el('choose').onclick = openPicker;
+  el('choose').onclick = () => openPicker();
+  el('retry-photo').onclick = () => {
+    if (retryPhoto && contextReady()) openPicker(retryPhoto);
+  };
   el('local').onclick = () => el('photo').click();
   el('photo').onchange = async () => {
     const file = el('photo').files[0];
@@ -72,19 +86,27 @@
     try {
       const url = new URL('/photo-upload', target);
       url.searchParams.set('name', file.name);
+      const connectionError = () => Object.assign(new Error('当前页面没能连上私有媒体库。已保留选中的照片，可点「通过私有媒体库重试」。'), {retryInPicker:true});
       const receipt = await new Promise((resolve, reject) => {
         const request = new XMLHttpRequest();
         request.open('POST', url.href);
         request.timeout = 15 * 60 * 1000;
         request.setRequestHeader('X-Levia-Photo', '1');
-        request.upload.onprogress = e => { if (e.lengthComputable) progress.value = e.loaded / e.total; };
+        let connecting = true;
+        const connectTimeout = setTimeout(() => request.abort(), 12000);
+        request.onloadend = () => clearTimeout(connectTimeout);
+        request.upload.onprogress = e => {
+          if (!e.loaded) return;
+          connecting = false; clearTimeout(connectTimeout);
+          if (e.lengthComputable) progress.value = e.loaded / e.total;
+        };
         request.onload = () => {
-          if (request.status === 403) return reject(new Error('当前设备没有媒体库上传权限。'));
+          if (request.status === 403) return reject(connectionError());
           if (![200,201].includes(request.status)) return reject(new Error(request.responseText || '上传失败，请重试。'));
           try { resolve(JSON.parse(request.responseText)); } catch (error) { reject(error); }
         };
-        request.onerror = request.ontimeout = () => reject(new Error('无法连接私有媒体库。请确认 Tailscale 已连接，并允许浏览器访问本地网络；也可使用服务器媒体库入口。'));
-        request.onabort = () => reject(new Error('上传已取消。'));
+        request.onerror = request.ontimeout = () => reject(connectionError());
+        request.onabort = () => reject(connecting && !job.signal.aborted ? connectionError() : new Error('上传已取消。'));
         job.signal.addEventListener('abort', () => request.abort(), {once:true});
         request.send(file);
       });
@@ -92,7 +114,7 @@
       if (!receipt.queued) throw new Error('原件已保存，处理队列已满。稍后重选同一张图片即可重试，不会重复保存原件。');
       const read = path => fetch(new URL('/photo-' + path + '/' + receipt.receipt, target), {
         headers, signal:job.signal, cache:'no-store', credentials:'omit', redirect:'error'
-      }).then(response => {
+      }).catch(() => { throw connectionError(); }).then(response => {
         if (!response.ok) throw new Error('原件已保存，暂时无法读取公开版。请重试或打开服务器媒体库。');
         return response;
       });
@@ -115,7 +137,13 @@
       }
       throw new Error('原件已保存，预览仍在处理。可稍后重选图片或从服务器媒体库继续。');
     } catch (error) {
-      if (transfer === job) say(job.signal.aborted ? '上传或处理超时，请重试。' : error.message);
+      if (transfer === job) {
+        if (error.retryInPicker && !job.signal.aborted) {
+          retryPhoto = file;
+          el('retry-photo').hidden = false;
+        }
+        say(job.signal.aborted ? '上传或处理超时，请重试。' : error.message);
+      }
     } finally {
       clearTimeout(timeout);
       if (transfer === job) {
@@ -127,17 +155,40 @@
   el('close').onclick = () => { if (!busy) dialog.close(); };
   dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
   dialog.addEventListener('close', reset);
-  window.addEventListener('message', (event) => {
+  window.addEventListener('message', async (event) => {
     const data = event.data;
     if (!dialog.open || busy || !popup || event.source !== popup || event.origin !== new URL(target).origin ||
-        !data || data.type !== 'levia:media-picked' || data.nonce !== nonce || !(data.blob instanceof Blob) ||
+        !data || data.nonce !== nonce) return;
+    if (data.type === 'levia:photo-ready' && retryPhoto && contextReady()) {
+      clearTimeout(bridgeTimer);
+      const child = popup, pick = nonce, file = retryPhoto;
+      say('正在把选中的照片交给私有媒体库…');
+      try {
+        // A different origin cannot upload the original file handle granted by the system picker.
+        const bytes = await file.arrayBuffer();
+        if (popup !== child || nonce !== pick || child.closed || !contextReady()) return;
+        child.postMessage({type:'levia:photo-upload', nonce:pick, name:file.name, bytes}, event.origin, [bytes]);
+        say('照片正在私有媒体库上传和处理，完成后会回到这里预览。');
+      } catch (_) {
+        if (popup === child && nonce === pick) say('无法读取这张照片。请重新选图或在私有媒体库上传。');
+      }
+      return;
+    }
+    if (data.type === 'levia:photo-error' && retryPhoto) {
+      if (typeof data.message === 'string') say(data.message.slice(0,240));
+      return;
+    }
+    if (data.type !== 'levia:media-picked' || !(data.blob instanceof Blob) ||
         !formats[data.blob.type] || !data.blob.size || data.blob.size > 25 * 1024 * 1024 ||
         (data.poster && (!(data.poster instanceof Blob) || data.poster.type !== 'image/webp' || data.poster.size > 1024 * 1024))) return;
     if (forMoment() && data.blob.type === 'audio/mpeg') {
       say('动态附件支持图片和视频。请在服务器媒体库重新选择。');
       return;
     }
-    popup.close(); popup = null;
+    if (forMoment() && !contextReady()) return;
+    clearTimeout(bridgeTimer);
+    popup.close(); popup = retryPhoto = null;
+    el('retry-photo').hidden = true;
     previewCopy(data);
   });
   function previewCopy(data) {
@@ -160,7 +211,7 @@
     if (!selected || busy) return;
     if (forMoment() && !contextReady()) { say('动态编辑已关闭或登录状态已变更。请回到动态重新添加。'); return; }
     busy = true;
-    ['close','local','choose','publish','auth'].forEach((name) => { el(name).disabled = true; });
+    ['close','local','choose','retry-photo','publish','auth'].forEach((name) => { el(name).disabled = true; });
     const progress = el('progress');
     try {
       if (!await window.GitHubMedia.session()) { el('auth').hidden = false; say('请先授权 GitHub，再确认发布。'); return; }
@@ -186,7 +237,7 @@
       say(error.message + ' 原件仍保存在服务器。');
     } finally {
       busy = false; progress.hidden = true;
-      ['close','local','choose','publish','auth'].forEach((name) => { el(name).disabled = false; });
+      ['close','local','choose','retry-photo','publish','auth'].forEach((name) => { el(name).disabled = false; });
     }
   };
   el('copy').onclick = async () => {
