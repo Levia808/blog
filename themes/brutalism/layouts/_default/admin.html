@@ -35,7 +35,7 @@
   </aside>
   <div class="admin-shell" id="adminPage">
     <div id="adminLoading" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;"><span class="galaxy-spinner" aria-hidden="true"></span><span class="state-tag">[ 加载中 ]</span><p>正在加载管理面板…</p></div>
-    <div id="adminUnauthorized" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;" hidden><span class="state-tag">[ 管理入口 ]</span><h2 style="font-size:18px;font-weight:500;color:var(--white);font-family:var(--font-display);">登录后管理内容</h2><p>完整后台需要博客管理员账号。仓库协作者可单独授权 GitHub 查看已发布媒体。</p><a href="{{ "login/?redirect=%2Fadmin%2F" | relLangURL }}" class="btn btn-primary">登录博客后台</a><button type="button" id="repositoryMediaAuth" class="btn">GitHub 媒体管理</button><p id="repositoryAuthError" class="auth-error" role="alert" hidden></p><a href="{{ "" | relLangURL }}" class="btn">返回首页</a></div>
+    <div id="adminUnauthorized" class="state-card" style="grid-column:1/-1;border:none;height:100%;justify-content:center;min-height:320px;" hidden><span class="state-tag">[ 管理入口 ]</span><h2 style="font-size:18px;font-weight:500;color:var(--white);font-family:var(--font-display);">登录后管理内容</h2><p>完整后台需要博客管理员账号。仓库协作者可单独授权 GitHub 管理已发布媒体。</p><a href="{{ "login/?redirect=%2Fadmin%2F" | relLangURL }}" class="btn btn-primary">登录博客后台</a><button type="button" id="repositoryMediaAuth" class="btn">GitHub 媒体管理</button><p id="repositoryAuthError" class="auth-error" role="alert" hidden></p><a href="{{ "" | relLangURL }}" class="btn">返回首页</a></div>
     <section id="repositoryMediaPanel" class="repository-media-panel" hidden>
       <div class="an-head"><div><p class="an-head-sub" id="repositoryIdentity"></p><h2>已发布媒体</h2></div><button type="button" class="btn" id="repositoryLogout">退出 GitHub 授权</button></div>
       <div id="repositoryMediaContent"></div>
@@ -134,12 +134,13 @@
           <div class="an-head">
             <div><p class="an-head-sub">文件资产</p><h3>媒体库</h3></div>
             <div class="an-actions">
-              <a class="btn btn-primary" href="{{ site.Params.mediaInbox }}" target="_blank" rel="noopener noreferrer">服务器媒体库</a>
+              <a class="btn" href="{{ site.Params.mediaInbox }}" target="_blank" rel="noopener noreferrer">服务器媒体库</a>
+              {{ with site.Params.mediaInbox }}<button type="button" class="btn btn-primary" data-server-media="{{ . }}">选用服务器媒体</button>{{ end }}
               <button type="button" id="adminMediaGithubAuth" class="btn">GitHub 授权</button>
               <button type="button" class="btn" data-admin-refresh="media">刷新</button>
             </div>
           </div>
-          <p class="hint">新增文件请在服务器媒体库上传，设备需连接私有网络。下方保留已发布素材和旧库记录；上传到服务器的文件暂不会自动公开。</p>
+          <p class="hint">连接私有网络后，可上传原件、预览处理结果并选用公开副本。只有确认发布的副本才会随站点部署。</p>
           <p class="hint" id="adminMediaStatus" role="status"></p>
           <p class="auth-error" id="adminMediaError" role="alert" hidden></p>
           <div class="media-grid" id="adminMediaGrid"></div>
@@ -451,4 +452,8 @@
   </div>
   <div class="bencho-toast-stack" id="toastWrap" aria-live="polite"></div>
 </div>
+{{ with site.Params.mediaInbox }}
+<link rel="stylesheet" href="{{ "css/server-media-publish.css" | relURL }}">
+<script defer src="{{ "js/server-media-publish.js" | relURL }}"></script>
+{{ end }}
 {{- end }}

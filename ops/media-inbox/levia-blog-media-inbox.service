@@ -1,0 +1,26 @@
+[Unit]
+Description=Levia blog private media inbox
+After=tailscaled.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /opt/levia-blog-media-inbox/media-inbox.py
+EnvironmentFile=/etc/levia-blog-media-inbox.conf
+DynamicUser=yes
+RuntimeDirectory=levia-blog-media-inbox
+RuntimeDirectoryMode=0700
+StateDirectory=levia-blog-media-inbox
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+TasksMax=24
+MemoryMax=512M
+CPUQuota=100%
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

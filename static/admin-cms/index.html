@@ -9,6 +9,7 @@
   <link href="../fonts/Space_Grotesk.css" rel="stylesheet">
   <link href="../fonts/JetBrains_Mono.css" rel="stylesheet">
   <link href="../fonts/emoji/emoji.css?v=system" rel="stylesheet">
+  <link href="../css/server-media-publish.css" rel="stylesheet">
   <link href="font-preview.css" rel="stylesheet">
   <style>
     html, body { margin: 0; min-height: 100%; font-family: system-ui, var(--font-emoji), sans-serif; }
@@ -33,9 +34,12 @@
       <a id="cmsGateBack" href="../admin/" hidden>返回管理后台</a>
     </div>
   </main>
+  <button id="cmsServerMedia" class="server-media-editor-entry" type="button" data-server-media="https://learning-studio.tailedd842.ts.net:10000/" hidden>服务器媒体</button>
   <script src="../vendor/pinned/supabase-2.120.0.min.js"></script>
   <script src="../js/supabase.js"></script>
   <script src="font-preview.js"></script>
+  <script defer src="../js/github-media.js"></script>
+  <script defer src="../js/server-media-publish.js"></script>
   <script>
     (async function () {
       var message = document.getElementById('cmsGateMessage');
@@ -48,6 +52,7 @@
           return;
         }
         document.getElementById('cmsGate').hidden = true;
+        document.getElementById('cmsServerMedia').hidden = false;
         var cms = document.createElement('script');
         cms.src = 'https://unpkg.com/@sveltia/cms/dist/sveltia-cms.js';
         cms.onload = function () {

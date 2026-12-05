@@ -83,12 +83,22 @@
     for (var i = 0; i < bytes.length; i += 32768) chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 32768)));
     return btoa(chunks.join(''));
   }
-  async function commit(entries, expectedUserId, onProgress, assertActive) {
+  async function commit(entries, expectedUserId, onProgress, assertActive, checkCapacity) {
     await owner(expectedUserId);
     var credential = token();
     var uploadedBytes = 0;
     var totalBytes = entries.reduce(function (sum, item) { return sum + (item.file ? item.file.size : 0); }, 0);
     entries.forEach(function (item) { if (item.file) validateFile(item.file); });
+    function capacity(tree) {
+      if (tree.truncated) throw error('仓库文件清单不完整，发布已停止。', 422);
+      var sizes = new Map(tree.tree.filter(function (node) {
+        return node.type === 'blob' && /^(static|assets|content)\//.test(node.path);
+      }).map(function (node) { return [node.path, node.size || 0]; }));
+      entries.forEach(function (item) { if (item.file) sizes.set(item.path, item.file.size); });
+      var total = Array.from(sizes.values()).reduce(function (sum, size) { return sum + size; }, 0);
+      if (total >= 800 * 1024 * 1024 || sizes.size >= 18000) throw error('公开站点接近容量上限，未发布；原件仍在服务器。', 413);
+    }
+    if (checkCapacity) capacity(await api('/repos/' + REPO + '/git/trees/main?recursive=1', 'GET', null, null, credential));
     var blobs = [];
     for (var item of entries) {
       var sha = null;
@@ -107,6 +117,7 @@
       var parent = await api('/repos/' + REPO + '/git/commits/' + head.object.sha, 'GET', null, null, credential);
       var tree = await api('/repos/' + REPO + '/git/trees/' + parent.tree.sha + '?recursive=1', 'GET', null, null, credential);
       if (tree.truncated) throw error('仓库文件清单不完整，上传已停止。', 422);
+      if (checkCapacity) capacity(tree);
       var changed = blobs.filter(function (item) {
         var existing = tree.tree.find(function (node) { return node.path === item.path; });
         if (existing && item.sha && existing.sha !== item.sha && !item.upsert) throw error('同名文件已存在，未覆盖原文件。', 409);
@@ -170,6 +181,20 @@
     if (result.error) throw result.error;
     return { public_url: publicUrl('media', path), commit: result.data.commit, file_name: original.name };
   }
+  async function publishServerCopy(blob, onProgress, poster) {
+    async function entry(copy, ext) {
+      if (!(copy instanceof Blob) || !ext || !copy.size || copy.size > MAX_BYTES) throw error('公开副本无效或超过 25 MiB。', 413);
+      var hash = new Uint8Array(await window.crypto.subtle.digest('SHA-256', await copy.arrayBuffer()));
+      var name = Array.from(hash, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('') + '.' + ext;
+      return { path: pathFor('media', 'ecs/' + name), file: new File([copy], name, { type: copy.type }) };
+    }
+    var ext = { 'image/webp': 'webp', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3' }[blob && blob.type];
+    var copies = [await entry(blob, ext)];
+    if (poster) copies.push(await entry(poster, ext === 'mp4' && poster.type === 'image/webp' && 'webp'));
+    var user = await owner();
+    await commit(copies, user.id, onProgress, null, true);
+    return { url: copies[0].path.slice(6), poster: copies[1] && copies[1].path.slice(6) };
+  }
   async function published(url) {
     var origin = new URL(window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev').origin;
     var parsed = new URL(url);
@@ -210,5 +235,5 @@
       } catch (_) { finishAuth(error('GitHub 授权回包无效。')); }
     }
   });
-  window.GitHubMedia = { from: from, list: list, upload: upload, session: session, authorize: authorize, validateFile: validateFile, published: published };
+  window.GitHubMedia = { from: from, list: list, upload: upload, session: session, authorize: authorize, validateFile: validateFile, published: published, publishServerCopy: publishServerCopy };
 })();

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>博客服务器媒体库</title><link rel="stylesheet" href="/inbox.css"><script defer src="/upload.js"></script>
+</head>
+<body><main>
+<header><h1>服务器媒体库</h1><p>照片、视频和音频原件只存于北京服务器。公开副本需要在博客后台确认发布。</p></header>
+<section aria-labelledby="upload-title"><h2 id="upload-title">上传原件</h2>
+<form id="upload"><label for="asset">选择文件 <small>每份最多 250 MiB</small></label><div class="actions"><input id="asset" type="file" multiple accept="image/*,video/*,audio/*,.flac,.heic,.heif" required><button id="submit" class="primary" type="submit">上传</button></div></form>
+<ul id="transfers" class="transfers" aria-label="上传进度" hidden></ul><p id="upload-status" role="status"></p>
+</section>
+<section aria-labelledby="preview-title" id="preview" hidden><h2 id="preview-title" tabindex="-1">公开版预览</h2><p id="preview-status" role="status"></p><div id="preview-media"></div><div class="actions"><button id="prepare" type="button" hidden>重新生成</button><button id="select" class="primary" type="button" hidden>选用这个公开版</button></div></section>
+<section aria-labelledby="recent-title"><div class="heading"><h2 id="recent-title">最近上传</h2><a href="https://learning-studio.tailedd842.ts.net:8443/__history/media.html">历史媒体预览</a></div><ul id="recent" class="recent"><!--rows--></ul></section>
+</main></body></html>
