@@ -27,10 +27,10 @@ const old = project + '/storage/v1/object/public/media/owner/a%20b.jpg';
 const full = root + 'media/media/owner/a%20b.jpg.webp';
 const preview = root + 'media/feed-v1/hash.webp';
 const viewer = vm.createContext({
-  URL, siteRoot: new URL(root), pendingMediaMimeByUrl: {}, escapeHtml: String,
+  URL, window: {}, siteRoot: new URL(root), pendingMediaMimeByUrl: {}, escapeHtml: String,
   reviewedMedia: { [publishedKey]: [full.slice(root.length), preview.slice(root.length), 760, 520] }
 });
-vm.runInContext(source.slice(helpersStart, helpersEnd), viewer);
+vm.runInContext(source.slice(helpersStart, helpersEnd) + source.slice(source.indexOf('  function serverAttachment('), source.indexOf('  function attachmentEditor(')), viewer);
 const reviewed = viewer.mediaForDisplay(old, true);
 assert.equal(reviewed.full, full);
 assert.equal(reviewed.preview, preview);
@@ -43,3 +43,20 @@ for (const [url, visible] of [
 assert.match(viewer.momentAttachmentHtml(reviewed, 'test', false), /src="https:\/\/site.test\/blog\/media\/feed-v1\/hash.webp".*data-orig=.*width="760".*loading="lazy"/);
 assert.match(viewer.momentAttachmentHtml({ full: root + 'clip.mp4' }, 'test', false), /controls playsinline preload="none"/);
 console.log('Moment media: reviewed paths, private and signed URL isolation, lazy images and deferred video passed.');
+
+const copy = 'https://blog-go3.pages.dev/media/media/ecs/' + 'a'.repeat(64) + '.mp4';
+const cover = 'b'.repeat(64) + '.webp';
+const video = viewer.mediaForDisplay(copy + '#poster=' + cover, true);
+assert.equal(video.full, copy);
+assert.equal(video.poster, 'https://blog-go3.pages.dev/media/media/ecs/' + cover);
+assert.ok(viewer.momentAttachmentHtml(video, 'test', false).includes('poster="' + video.poster + '"'));
+assert.equal(viewer.mediaForDisplay(copy + '#poster=https://other.test/a.jpg', true).poster, '');
+assert.equal(viewer.serverAttachment(copy.replace('blog-go3.pages.dev', 'other.test')), null);
+assert.equal(viewer.serverAttachment(copy + '?private=1'), null);
+const checked = [];
+viewer.window.GitHubMedia = {published: async url => { checked.push(url); throw Object.assign(new Error('not ready'), {status:425}); }};
+(async () => {
+  await assert.rejects(viewer.waitForServerMedia([old, copy]), e => e.status === 425);
+  assert.deepEqual(checked, [copy]);
+  console.log('Server attachments: trusted path and poster, with deployment readiness required.');
+})().catch(e => {console.error(e); process.exitCode = 1;});

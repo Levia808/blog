@@ -1436,6 +1436,7 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
   margin-top: 8px;
 }
 .mem-add:hover { border-color: var(--accent); color: var(--accent); }
+button.mem-add { min-height: 44px; width: 100%; background: transparent; }
 
 /* ── 点赞粒子 (Anime.js 迸发) ── */
 .like-particle {

@@ -16,6 +16,7 @@
   var mcInput = document.getElementById('mcInput');
   var mcMediaList = document.getElementById('mcMediaList');
   var mcFileInput = document.getElementById('mcFileInput');
+  var mcServerMedia = document.getElementById('mcServerMedia');
   var mcPublishBtn = document.getElementById('mcPublishBtn');
   var mcCancelBtn = document.getElementById('mcCancelBtn');
   var mcError = document.getElementById('mcError');
@@ -1355,7 +1356,7 @@
   function editMediaItemHtml(url, isPublic) {
     var media = mediaForDisplay(url, isPublic);
     var preview = isVideoUrl(media.full)
-      ? '<video src="' + escapeHtml(media.full) + '" muted playsinline preload="none"></video>'
+      ? '<video src="' + escapeHtml(media.full) + '"' + (media.poster ? ' poster="' + escapeHtml(media.poster) + '"' : '') + ' muted playsinline preload="none"></video>'
       : '<img src="' + escapeHtml(media.preview || (media.reviewed ? media.full : mediaPreviewUrl(media.full))) + '" data-orig="' + escapeHtml(media.full) + '" alt="" loading="lazy" decoding="async">';
     return '<div class="mem-item" data-url="' + escapeHtml(url) + '">' +
       '<div class="mem-preview">' + preview +
@@ -1363,10 +1364,12 @@
       '</div></div>';
   }
 
-  function renderEditMedia() {
+  function renderEditMedia(moment) {
     return '<div class="mem-hint mono">拖动缩略图调整顺序 · 右上角 × 删除</div>' +
       '<div class="mem-list" data-edit-media-list></div>' +
-      (window.BLOG_PRIVATE_MEDIA_ONLY ? '<span class="hint">暂不新增公开附件</span><input type="file" data-edit-media-add hidden disabled>' :
+      (mcServerMedia ? ((!moment.visibility || moment.visibility === 'public')
+        ? '<button type="button" class="mem-add" data-server-media="' + escapeHtml(mcServerMedia.dataset.serverMedia) +
+          '" data-server-media-purpose="moment">添加图片 / 视频</button>' : '') : window.BLOG_PRIVATE_MEDIA_ONLY ? '' :
         '<label class="mem-add">+ 添加图片 / 视频<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>');
   }
 
@@ -1503,7 +1506,7 @@
       renderMedia(moment) +
       (canManage ? '<div class="moment-edit-panel" data-moment-edit-panel="' + moment.id + '" hidden>' +
       '<textarea class="moment-edit-input" rows="4" maxlength="2000" data-moment-edit-input="' + moment.id + '">' + escapeHtml(moment.content || '') + '</textarea>' +
-      renderEditMedia() +
+      renderEditMedia(moment) +
       renderEditLoc(moment) +
       '<div class="moment-edit-actions">' +
       '<button type="button" class="moment-action-btn is-primary" data-moment-save="' + moment.id + '" aria-label="保存编辑">' + textIconMarkup('✓') + '</button>' +
@@ -1879,7 +1882,7 @@
 
   function releaseSelectedMedia() {
     selectedMedia.forEach(function (item) {
-      if (item.file && item.url) URL.revokeObjectURL(item.url);
+      if (item.preview || item.file && item.url) URL.revokeObjectURL(item.preview || item.url);
     });
     selectedMedia = [];
   }
@@ -2008,8 +2011,8 @@
   function renderSelectedMedia() {
     mcMediaList.innerHTML = selectedMedia.map(function (item, index) {
       var preview = item.type.startsWith('video')
-        ? '<video src="' + escapeHtml(item.url) + '" muted></video>'
-        : '<img src="' + escapeHtml(item.url) + '" alt="">';
+        ? '<video src="' + escapeHtml(item.preview || item.url) + '" muted playsinline preload="metadata"></video>'
+        : '<img src="' + escapeHtml(item.preview || item.url) + '" alt="">';
       return '<div class="mc-media-item">' + preview +
         '<button type="button" class="mm-remove" data-remove-media="' + index + '">×</button></div>';
     }).join('');
@@ -2069,6 +2072,8 @@
       mcError.hidden = false;
       return;
     }
+    var authorId = currentUser && currentUser.id;
+    if (!authorId) return;
     mcPublishBtn.disabled = true;
     mcError.hidden = true;
     if (window.PwaSync && window.PwaSync.enabled) {
@@ -2077,7 +2082,7 @@
         var draftMedia = selectedMedia.map(function (item, index) {
           return item.file
             ? { file: item.file, fileName: item.file.name, fileType: item.file.type, lastModified: item.file.lastModified || Date.now(), operationId: draftId + '-' + index }
-            : item.url;
+            : (item.prepared ? {url:item.url, file:item.prepared, fileType:item.type} : item.url);
         });
         var draft = {
           id: draftId,
@@ -2110,15 +2115,17 @@
           media.push(item.url);
         }
       }
+      await waitForServerMedia(media);
+      if (!currentUser || currentUser.id !== authorId) throw new Error('登录状态已变更，请重新发布。');
       var result = await window.blogSupabase
         .from('moments')
-        .insert({ user_id: currentUser.id, content: content, media: media, location: selectedLocation })
+        .insert({ user_id: authorId, content: content, media: media, location: selectedLocation })
         .select();
       if (result.error) throw result.error;
       showComposer(false);
       await loadMoments();
     } catch (error) {
-      mcError.textContent = error.message || '发布失败，请重试。';
+      mcError.textContent = error.status === 425 ? '附件正在部署，内容已保留。请稍后再次发布。' : (error.message || '发布失败，请重试。');
       mcError.hidden = false;
     } finally {
       mcPublishBtn.disabled = false;
@@ -2128,7 +2135,7 @@
 
   mcCancelBtn.addEventListener('click', function () { showComposer(false); });
 
-  mcFileInput.addEventListener('change', function () {
+  if (mcFileInput) mcFileInput.addEventListener('change', function () {
     var files = Array.prototype.slice.call(this.files || []);
     files.forEach(function (file) {
       var url = URL.createObjectURL(file);
@@ -2142,9 +2149,67 @@
     var btn = e.target.closest('[data-remove-media]');
     if (btn) {
       var removed = selectedMedia.splice(Number(btn.dataset.removeMedia), 1)[0];
-      if (removed && removed.file && removed.url) URL.revokeObjectURL(removed.url);
+      if (removed && (removed.preview || removed.file && removed.url)) URL.revokeObjectURL(removed.preview || removed.url);
       renderSelectedMedia();
     }
+  });
+
+  function serverAttachment(url) {
+    try {
+      var parsed = new URL(url);
+      var origin = new URL(window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev').origin;
+      if (parsed.origin !== origin || parsed.username || parsed.password || parsed.search ||
+          !/^\/media\/media\/ecs\/[0-9a-f]{64}\.(?:webp|mp4)$/.test(parsed.pathname)) return null;
+      var poster = parsed.pathname.endsWith('.mp4') && /^#poster=([0-9a-f]{64}\.webp)$/.exec(parsed.hash);
+      parsed.hash = '';
+      return {full: parsed.href, reviewed:true, poster: poster ? new URL(poster[1], parsed).href : ''};
+    } catch (_) { return null; }
+  }
+
+  async function waitForServerMedia(urls) {
+    await Promise.all(urls.filter(serverAttachment).map(function (url) { return window.GitHubMedia.published(url); }));
+  }
+
+  function attachmentEditor(trigger) {
+    if (!currentUser || !trigger.isConnected || trigger.closest('[hidden]')) return null;
+    if (trigger === mcServerMedia) {
+      return currentProfile && ['superadmin','author'].includes(currentProfile.role) ? composer : null;
+    }
+    var panel = trigger.closest('.moment-edit-panel');
+    var card = panel && panel.closest('.moment-card');
+    var moment = card && momentDataCache[card.dataset.momentId];
+    return moment && (!moment.visibility || moment.visibility === 'public') && canManageMoment(moment) ? panel : null;
+  }
+
+  root.addEventListener('server-media:before-publish', function (e) {
+    if (!attachmentEditor(e.target) || (e.detail.owner && currentUser.id !== e.detail.owner)) e.preventDefault();
+    else e.detail.owner = currentUser.id;
+  });
+  root.addEventListener('server-media:published', function (e) {
+    var editor = attachmentEditor(e.target);
+    var url = e.detail.url;
+    var attachment = serverAttachment(url);
+    if (!editor || !attachment) return;
+    if (editor === composer) {
+      if (!selectedMedia.some(function (item) { return item.url === url; })) {
+        selectedMedia.push({ url:url, prepared:e.detail.blob, preview:URL.createObjectURL(e.detail.blob), type:e.detail.blob.type });
+        renderSelectedMedia();
+      }
+    } else {
+      var list = editor.querySelector('[data-edit-media-list]');
+      if (!Array.from(list.children).some(function (item) { return item.dataset.url === url; })) {
+        list.insertAdjacentHTML('beforeend', editMediaItemHtml(url, true));
+        var item = list.lastElementChild;
+        item.classList.add('is-new');
+        item.dataset.fileUid = 'e' + (++editMediaSeq);
+        editMediaFiles[item.dataset.fileUid] = e.detail.blob;
+        var preview = item.querySelector('img,video');
+        preview.src = URL.createObjectURL(e.detail.blob);
+        if (preview.tagName === 'VIDEO') { preview.removeAttribute('poster'); preview.preload = 'metadata'; }
+        refreshEditSortable(editor);
+      }
+    }
+    flashNotice('附件已添加，可以继续编辑动态。', 'success');
   });
 
   var momentDataCache = {};
@@ -2532,6 +2597,8 @@
   }
 
   function mediaForDisplay(url, isPublic) {
+    var attachment = serverAttachment(url);
+    if (attachment) return attachment;
     // Match a reviewed object key only on the original project's public route.
     // Signed URLs, transformed URLs, restricted entries and other hosts keep their original route.
     try {
@@ -2552,7 +2619,7 @@
   function momentAttachmentHtml(media, momentId, useLegacyPreview) {
     var dimensions = media.w && media.h ? ' width="' + media.w + '" height="' + media.h + '"' : '';
     if (isVideoUrl(media.full)) {
-      return '<video src="' + escapeHtml(media.full) + '" controls playsinline preload="none"' + dimensions + '></video>';
+      return '<video src="' + escapeHtml(media.full) + '" controls playsinline preload="none"' + dimensions + (media.poster ? ' poster="' + escapeHtml(media.poster) + '"' : '') + '></video>';
     }
     var src = media.preview || (useLegacyPreview && !media.reviewed ? mediaPreviewUrl(media.full) : media.full);
     return '<img data-gallery="moment-' + momentId + '" src="' + escapeHtml(src) + '" data-orig="' + escapeHtml(media.full) + '"' +
@@ -3037,7 +3104,7 @@
       var pendingMedia = [];
       saveCard.querySelectorAll('.mem-item').forEach(function (item) {
         var uid = item.dataset.fileUid;
-        if (uid && editMediaFiles[uid]) pendingMedia.push({ file: editMediaFiles[uid] });
+        if (uid && editMediaFiles[uid]) pendingMedia.push({ file: editMediaFiles[uid], url: item.dataset.url || undefined });
         else pendingMedia.push(item.dataset.url || '');
       });
       if (!nextContent && !pendingMedia.length) {
@@ -3055,7 +3122,7 @@
           content: nextContent,
           media: pendingMedia.map(function (item, index) {
             return item && item.file
-              ? { file: item.file, fileName: item.file.name, fileType: item.file.type, lastModified: item.file.lastModified || Date.now(), operationId: 'edit-' + saveId + '-' + window.PwaSync.uuid() + '-' + index }
+              ? { url:item.url, file: item.file, fileName: item.file.name, fileType: item.file.type, lastModified: item.file.lastModified || Date.now(), operationId: 'edit-' + saveId + '-' + window.PwaSync.uuid() + '-' + index }
               : item;
           }).filter(function (item) { return typeof item !== 'string' || item; }),
           updated_at: new Date().toISOString()
@@ -3081,16 +3148,19 @@
           });
         return;
       }
+      var editorId = currentUser.id;
       var uploads = pendingMedia.map(function (m) {
-        if (m && m.file) return window.Admin.uploadMedia(m.file).then(function (r) { return r.public_url || r; });
+        if (m && m.file && !m.url) return window.Admin.uploadMedia(m.file).then(function (r) { return r.public_url || r; });
         return null;
       });
       Promise.all(uploads.map(function (p) { return p || Promise.resolve(null); }))
-        .then(function (uploaded) {
+        .then(async function (uploaded) {
           var media = pendingMedia.map(function (m, i) {
-            if (m && m.file) return uploaded[i];
+            if (m && m.file) return m.url || uploaded[i];
             return m;
           }).filter(function (m) { return typeof m === 'string' ? m !== '' : true; });
+          await waitForServerMedia(media);
+          if (!currentUser || currentUser.id !== editorId) throw new Error('登录状态已变更，请重新打开编辑。');
           var updatePayload = { content: nextContent, media: media, updated_at: new Date().toISOString() };
           /* 地点: 仅当用户操作过 (dirty) 才写入; 移除 → location 置 null */
           var locSt = editLocState[saveId];
@@ -3111,7 +3181,7 @@
           return loadMoments();
         }).catch(function (error) {
           if (saveError) {
-            saveError.textContent = '保存失败：' + (error.message || error);
+            saveError.textContent = error.status === 425 ? '附件正在部署，修改已保留。请稍后再次保存。' : '保存失败：' + (error.message || error);
             saveError.hidden = false;
           } else {
             flashNotice('保存失败：' + (error.message || error));

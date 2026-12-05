@@ -195,13 +195,25 @@
     await commit(copies, user.id, onProgress, null, true);
     return { url: copies[0].path.slice(6), poster: copies[1] && copies[1].path.slice(6) };
   }
+  function serverCopyPath(path) {
+    return /^\/media\/media\/ecs\/[0-9a-f]{64}\.(?:webp|mp4|mp3)$/.test(path);
+  }
   async function published(url) {
     var origin = new URL(window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev').origin;
     var parsed = new URL(url);
     if (parsed.origin !== origin || !parsed.pathname.startsWith('/media/')) return;
-    var response;
-    try { response = await fetch(url, { method: 'HEAD', cache: 'no-store', redirect: 'error' }); } catch (_) {}
-    if (!response || response.status !== 200 || /text\/html/i.test(response.headers.get('Content-Type') || '')) throw error('媒体已提交，正在等待 Pages 部署；稍后自动检查。', 425);
+    var assets = [parsed];
+    var poster = serverCopyPath(parsed.pathname) && parsed.pathname.endsWith('.mp4') && /^#poster=([0-9a-f]{64}\.webp)$/.exec(parsed.hash);
+    if (poster) assets.push(new URL(poster[1], parsed));
+    parsed.hash = '';
+    await Promise.all(assets.map(async function (asset) {
+      var response;
+      try { response = await fetch(asset.href, { method: 'HEAD', cache: 'no-store', redirect: 'error' }); } catch (_) {}
+      var mime = response && response.headers.get('Content-Type') || '';
+      var expected = { webp:'image/webp', mp4:'video/mp4', mp3:'audio/mpeg' }[asset.pathname.split('.').pop()];
+      var served = serverCopyPath(asset.pathname) ? mime.split(';')[0].trim().toLowerCase() === expected : !/text\/html/i.test(mime);
+      if (!response || response.status !== 200 || !served) throw error('媒体已提交，正在等待 Pages 部署；稍后自动检查。', 425);
+    }));
   }
   function finishAuth(e, credential) {
     clearInterval(authTimer);

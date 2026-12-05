@@ -44,6 +44,7 @@ class XHR {
     this.status = status; this.responseText = JSON.stringify(value); queueMicrotask(() => this.onload());
   }
 }
+const publishedAssets = new Map();
 const popup = { closed: false, postMessage() {}, close() { this.closed = true; } };
 const window = {
   localStorage: { getItem: () => credential, setItem: (_key, value) => { credential = value; } },
@@ -54,7 +55,7 @@ vm.runInNewContext(source, {
   window, XMLHttpRequest: XHR, URL, Blob, File, Uint8Array, btoa,
   location: { hostname: 'blog.test' }, CustomEvent: class {},
   setInterval: () => 1, clearInterval() {},
-  fetch: async () => ({ status: publishedStatus, headers: { get: () => publishedType } })
+  fetch: async (url) => ({ status: publishedStatus, headers: { get: () => publishedAssets.get(url) || publishedType } })
 });
 const media = window.GitHubMedia;
 (async () => {
@@ -93,6 +94,14 @@ const media = window.GitHubMedia;
   await assert.rejects(media.published('https://pages.test/media/media/new.webp'), (e) => e.status === 425, 'SPA HTML is not a published asset');
   publishedType = 'image/webp';
   await media.published('https://pages.test/media/media/new.webp');
+  const mp4 = 'https://pages.test/media/media/ecs/' + 'a'.repeat(64) + '.mp4';
+  const poster = 'b'.repeat(64) + '.webp';
+  const coverUrl = new URL(poster, mp4).href;
+  publishedType = 'text/html';
+  publishedAssets.set(mp4, 'video/mp4');
+  await assert.rejects(media.published(mp4 + '#poster=' + poster), (e) => e.status === 425, 'video waits for its cover');
+  publishedAssets.set(coverUrl, 'image/webp');
+  await media.published(mp4 + '#poster=' + poster);
   const pendingAuth = media.authorize();
   const beforeSpoof = credential;
   listeners.message({ origin: 'https://evil.test', source: popup, data: 'authorization:github:success:{"token":"spoofed"}' });

@@ -14,7 +14,10 @@
   document.body.append(dialog);
   const el = (name) => dialog.querySelector('[data-' + name + ']');
   const reference = dialog.querySelector('textarea');
-  let popup, nonce, target, selected, objectUrl, busy = false;
+  let popup, nonce, trigger, target, selected, objectUrl, context, busy = false;
+  const forMoment = () => trigger && trigger.dataset.serverMediaPurpose === 'moment';
+  const contextReady = () => trigger.isConnected && !trigger.closest('[hidden]') &&
+    trigger.dispatchEvent(new CustomEvent('server-media:before-publish', {bubbles:true, cancelable:true, detail:context}));
   const say = (message) => { el('status').textContent = message; };
   function reset() {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -35,7 +38,10 @@
   document.addEventListener('click', (event) => {
     const button = event.target.closest(selectors);
     if (!button) return;
+    trigger = button;
     target = button.dataset.serverMedia;
+    context = {};
+    if (forMoment() && !contextReady()) return;
     dialog.showModal();
     openPicker();
   });
@@ -49,6 +55,10 @@
         !data || data.type !== 'levia:media-picked' || data.nonce !== nonce || !(data.blob instanceof Blob) ||
         !formats[data.blob.type] || !data.blob.size || data.blob.size > 25 * 1024 * 1024 ||
         (data.poster && (!(data.poster instanceof Blob) || data.poster.type !== 'image/webp' || data.poster.size > 1024 * 1024))) return;
+    if (forMoment() && data.blob.type === 'audio/mpeg') {
+      say('动态附件支持图片和视频。请在服务器媒体库重新选择。');
+      return;
+    }
     popup.close(); popup = null;
     selected = data;
     objectUrl = URL.createObjectURL(data.blob);
@@ -57,7 +67,7 @@
     preview.alt = typeof data.name === 'string' ? data.name.slice(0,160) : '公开图片预览';
     el('preview').replaceChildren(preview);
     el('publish').hidden = false;
-    say(`已选中 ${preview.alt} · ${(data.blob.size / 1024 / 1024).toFixed(2)} MiB${data.hdr ? ' · HDR' : ''}。确认后，此副本会进入公开 GitHub 仓库及 Pages；原件继续留在私有服务器。`);
+    say(`已选中 ${preview.alt} · ${(data.blob.size / 1024 / 1024).toFixed(2)} MiB${data.hdr ? ' · HDR' : ''}。确认后，此副本会进入公开 GitHub 仓库及 Pages；原件继续留在私有服务器。${forMoment() ? '以后从动态移除或设为私密，不会撤回已公开的副本。' : ''}`);
   });
   el('auth').onclick = async () => {
     el('auth').disabled = true;
@@ -67,14 +77,25 @@
   };
   el('publish').onclick = async () => {
     if (!selected || busy) return;
+    if (forMoment() && !contextReady()) { say('动态编辑已关闭或登录状态已变更。请回到动态重新添加。'); return; }
     busy = true;
     ['close','choose','publish','auth'].forEach((name) => { el(name).disabled = true; });
     const progress = el('progress');
     try {
       if (!await window.GitHubMedia.session()) { el('auth').hidden = false; say('请先授权 GitHub，再确认发布。'); return; }
+      if (forMoment() && !contextReady()) { say('登录状态或动态编辑已变更，请重新打开。'); return; }
       say('正在校验容量并提交公开副本…'); progress.removeAttribute('value'); progress.hidden = false;
       const {url,poster} = await window.GitHubMedia.publishServerCopy(selected.blob, ({loaded,total}) => { progress.max = total; progress.value = loaded; }, selected.poster);
       const type = formats[selected.blob.type];
+      if (forMoment()) {
+        const origin = window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev';
+        const asset = new URL(url, origin);
+        if (poster) asset.hash = 'poster=' + new URL(poster, origin).pathname.split('/').pop();
+        if (!contextReady()) { say('副本已提交，但动态编辑已关闭。重新打开动态后可再次选用同一副本。'); return; }
+        trigger.dispatchEvent(new CustomEvent('server-media:published', {bubbles:true, detail:{url:asset.href, blob:selected.blob}}));
+        dialog.close();
+        return;
+      }
       reference.value = type === 'img' ? '![图片说明](' + url + ')' : '{{< ' + type + ' src="' + url + '"' + (poster ? ' poster="' + poster + '"' : '') + ' >}}';
       el('result').hidden = el('copy').hidden = false; el('publish').hidden = true;
       say('已提交，等待 Pages 部署。复制引用并粘贴到文章的 Markdown 正文即可。');

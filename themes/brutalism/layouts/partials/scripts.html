@@ -30,6 +30,10 @@
 <script>window.BLOG_REVIEWED_MEDIA = {{ . | transform.Unmarshal | jsonify | safeJS }};</script>
 {{- end }}
 <script defer src="{{ "js/moments.js" | relURL }}?v={{ now.Unix }}"></script>
+{{- if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}
+<link rel="stylesheet" href="{{ "css/server-media-publish.css" | relURL }}?v={{ now.Unix }}">
+<script defer src="{{ "js/server-media-publish.js" | relURL }}?v={{ now.Unix }}"></script>
+{{- end }}
 {{- end }}
 {{- if and $P.auth (eq .Layout "profile") (fileExists "static/js/profile.js") }}
 <script defer src="{{ "js/profile.js" | relURL }}?v={{ now.Unix }}"></script>

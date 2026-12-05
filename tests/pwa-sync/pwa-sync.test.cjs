@@ -173,6 +173,19 @@ function boot({ withIndexedDB = true, normalBrowser = false, githubMedia = null 
   vm.runInContext(source, context, { filename: 'pwa-sync.js' });
   return { window, context };
 }
+async function readyToRetry(taskId) {
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open('levia-blog-pwa-outbox');
+    request.onsuccess = () => {
+      const tx = request.result.transaction('tasks', 'readwrite');
+      const store = tx.objectStore('tasks');
+      const get = store.get(taskId);
+      get.onsuccess = () => { get.result.nextAttemptAt = 0; store.put(get.result); };
+      tx.oncomplete = () => { request.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
 async function flush(app) { await app.window.PwaSync.flush(); }
 
 (async () => {
@@ -320,17 +333,7 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   assert.equal(mediaWrites, 1);
   assert.ok(progressEvents >= 2);
   pagesReady = true;
-  await new Promise((resolve, reject) => {
-    const request = indexedDB.open('levia-blog-pwa-outbox');
-    request.onsuccess = () => {
-      const tx = request.result.transaction('tasks', 'readwrite');
-      const store = tx.objectStore('tasks');
-      const get = store.get(mediaTask.id);
-      get.onsuccess = () => { get.result.nextAttemptAt = 0; store.put(get.result); };
-      tx.oncomplete = () => { request.result.close(); resolve(); };
-      tx.onerror = () => reject(tx.error);
-    };
-  });
+  await readyToRetry(mediaTask.id);
   let releasePublish;
   publishBarrier = new Promise((resolve) => { releasePublish = resolve; });
   const leavingFlush = app.window.PwaSync.flush();
@@ -353,6 +356,24 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   githubUser = { id: 'github:2' };
   assert.equal((await reopened.window.PwaSync.pending('github:1')).length, 0, 'a different GitHub account cannot read another account\'s files');
   activeUser = { id: 'user-b' };
+  const preparedUrl = 'https://pages.test/media/media/ecs/' + 'a'.repeat(64) + '.webp';
+  const preparedDraft = { id: 'prepared-draft', user_id: 'user-b', media: [{url:preparedUrl, file:mediaFile, fileType:mediaFile.type}] };
+  const preparedApp = boot({ normalBrowser: true, githubMedia });
+  preparedApp.window.BLOG_MEDIA_BACKEND = 'github-pages';
+  preparedApp.window.PwaSync.resume('user-b');
+  navigatorState.onLine = true;
+  pagesReady = false;
+  const uploadsBefore = uploadOperations.length;
+  const preparedTask = await preparedApp.window.PwaSync.enqueue('user-b', 'moment.create', {moment:preparedDraft});
+  await flush(preparedApp);
+  assert.ok(!rowsFor('moments').has(preparedDraft.id), 'a dynamic with a prepared copy waits for Pages');
+  assert.equal((await preparedApp.window.PwaSync.pending('user-b')).find(task => task.id === preparedTask.id).payload.moment.media[0].file.size, mediaFile.size);
+  pagesReady = true;
+  await readyToRetry(preparedTask.id);
+  await flush(preparedApp);
+  assert.equal(rowsFor('moments').get(preparedDraft.id).media[0], preparedUrl);
+  assert.equal(uploadOperations.length, uploadsBefore, 'the already submitted derivative is never uploaded through Supabase');
+
   forcedError = { status: 402, message: 'exceed_storage_size_quota' };
   navigatorState.onLine = true;
   const quotaApp = boot({ normalBrowser: true });
