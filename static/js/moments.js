@@ -1370,7 +1370,7 @@
     if (mcServerMedia && (!moment.visibility || moment.visibility === 'public')) {
       var picker = ' data-server-media="' + escapeHtml(mcServerMedia.dataset.serverMedia) + '" data-server-media-purpose="moment"';
       actions = '<div class="mem-add-actions"><button type="button" class="mem-add"' + picker +
-        ' data-server-media-action="photo">上传图片</button><button type="button" class="mem-add"' + picker + '>媒体库 / 视频</button></div>';
+        ' data-server-media-action="photo">上传图片</button><button type="button" class="mem-add"' + picker + '>私有媒体库 / 视频</button></div><div data-server-media-slot></div>';
     } else if (!mcServerMedia && !window.BLOG_PRIVATE_MEDIA_ONLY) {
       actions = '<label class="mem-add">+ 添加图片 / 视频<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>';
     }
@@ -2004,6 +2004,7 @@
     composer.hidden = !show;
     if (show) loginWall.hidden = true;
     if (!show) {
+      composer.dispatchEvent(new CustomEvent('server-media:editor-closed', {bubbles:true}));
       mcInput.value = '';
       releaseSelectedMedia();
       mcMediaList.innerHTML = '';
@@ -2043,6 +2044,7 @@
       if (session && session.user) localUser = session.user;
     } catch (e) {}
     if (localUser) {
+      if (currentUser && currentUser.id !== localUser.id) showComposer(false);
       currentUser = localUser;
       if (window.PwaSync && window.PwaSync.enabled) window.PwaSync.resume(currentUser.id);
       loginWall.hidden = true;
@@ -2058,18 +2060,19 @@
       }
       var canPublish = currentProfile && (currentProfile.role === 'superadmin' || currentProfile.role === 'author');
       if (canPublish) showComposer(true);
-      else if (currentProfile !== null) composer.hidden = true;
+      else if (currentProfile !== null) showComposer(false);
     } else {
       currentUser = null;
       currentProfile = null;
       if (window.PwaSync && window.PwaSync.enabled) window.PwaSync.resume(null);
       loginWall.hidden = false;
-      composer.hidden = true;
+      showComposer(false);
     }
     await loadMoments();
   }
 
   mcPublishBtn.addEventListener('click', async function () {
+    if (hasPendingAttachment(composer)) return;
     var content = mcInput.value.trim();
     if (!content && !selectedMedia.length) {
       mcError.textContent = '写点什么或添加媒体后再发布。';
@@ -2163,7 +2166,7 @@
       var parsed = new URL(url);
       var origin = new URL(window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev').origin;
       if (parsed.origin !== origin || parsed.username || parsed.password || parsed.search ||
-          !/^\/media\/media\/ecs\/[0-9a-f]{64}\.(?:webp|mp4)$/.test(parsed.pathname)) return null;
+          !/^\/media\/media\/ecs\/[0-9a-f]{64}\.(?:png|webp|mp4)$/.test(parsed.pathname)) return null;
       var poster = parsed.pathname.endsWith('.mp4') && /^#poster=([0-9a-f]{64}\.webp)$/.exec(parsed.hash);
       parsed.hash = '';
       return {full: parsed.href, reviewed:true, poster: poster ? new URL(poster[1], parsed).href : ''};
@@ -2172,6 +2175,12 @@
 
   async function waitForServerMedia(urls) {
     await Promise.all(urls.filter(serverAttachment).map(function (url) { return window.GitHubMedia.published(url); }));
+  }
+
+  function hasPendingAttachment(editor) {
+    if (!editor || !editor.querySelector('[data-media-pending]')) return false;
+    flashNotice('请先添加或移除正在预览的附件。');
+    return true;
   }
 
   function attachmentEditor(trigger) {
@@ -2213,7 +2222,7 @@
         refreshEditSortable(editor);
       }
     }
-    flashNotice('附件已添加，可以继续编辑动态。', 'success');
+    flashNotice(e.detail.originalQueued ? '附件已添加，原图已暂存在本机。' : '附件已添加。', 'success');
   });
 
   var momentDataCache = {};
@@ -3089,7 +3098,10 @@
       revokeEditMediaBlobs(cancelCard);
       resetEditMediaState();
       editLocDiscard(cancelId);
-      if (cancelPanel) cancelPanel.hidden = true;
+      if (cancelPanel) {
+        cancelPanel.hidden = true;
+        cancelPanel.dispatchEvent(new CustomEvent('server-media:editor-closed', {bubbles:true}));
+      }
       if (cancelError) cancelError.hidden = true;
       return;
     }
@@ -3102,7 +3114,7 @@
       var saveInput = saveCard && saveCard.querySelector('[data-moment-edit-input="' + saveId + '"]');
       var savePanel = saveCard && saveCard.querySelector('[data-moment-edit-panel="' + saveId + '"]');
       var saveError = saveCard && saveCard.querySelector('[data-moment-edit-error="' + saveId + '"]');
-      if (!saveInput || !saveCard) return;
+      if (!saveInput || !saveCard || hasPendingAttachment(savePanel)) return;
       var nextContent = saveInput.value.trim();
       /* 按 DOM 顺序收集媒体 (排序/替换/删除/新增均已反映) */
       var pendingMedia = [];

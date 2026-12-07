@@ -4,7 +4,8 @@ const bridge = new URLSearchParams(location.hash.slice(1));
 const origin = bridge.get('parent');
 const nonce = bridge.get('pick');
 const linked = Boolean(opener && ['https://l3via.cc.cd', 'https://blog-go3.pages.dev'].includes(origin) && /^[0-9a-f-]{36}$/.test(nonce || ''));
-const bridgePhoto = linked && bridge.get('upload') === 'photo';
+const backupOnly = linked && bridge.get('upload') === 'backup';
+const bridgePhoto = linked && (bridge.get('upload') === 'photo' || backupOnly);
 let selection, timer;
 const send = (type, data = {}) => opener.postMessage({type, nonce, ...data}, origin);
 const reportPhotoError = (message) => {
@@ -61,7 +62,9 @@ async function uploadFiles(files, returnPhoto = false) {
     try {
       if (file.size > 250 * 1024 * 1024) throw new Error('超过 250 MiB。');
       const saved = await upload(file, progress);
+      if (typeof saved?.entry !== 'string' || !/^[a-f0-9]{64}--[^/]+$/.test(saved.entry)) throw new Error('未收到有效的服务器保存回执，请重试。');
       entry = saved.entry; ok++; progress.value = 1;
+      if (returnPhoto && backupOnly) send('levia:photo-saved');
       rowFor(entry); state.textContent = saved.duplicate ? '内容相同，已使用先前原件。' : saved.queued ? '原件已保存，正在准备公开版。' : '原件已保存，稍后可手动生成。';
     } catch (error) {
       state.textContent = error.message;
@@ -70,7 +73,7 @@ async function uploadFiles(files, returnPhoto = false) {
   }
   $('asset').value = ''; $('submit').disabled = $('asset').disabled = false;
   if (ok || !returnPhoto) $('upload-status').textContent = '已保存 ' + ok + ' / ' + files.length + ' 项。';
-  if (entry) select(entry, returnPhoto);
+  if (entry && !(returnPhoto && backupOnly)) select(entry, returnPhoto);
 }
 
 $('recent').addEventListener('click', (e) => { if (e.target.dataset.entry) select(e.target.dataset.entry); });
