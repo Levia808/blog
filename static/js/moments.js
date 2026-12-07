@@ -2631,21 +2631,29 @@
     return u.slice(0, i + 1) + 'preview-' + u.slice(i + 1);
   }
 
+  var reviewedPagesPaths;
   function mediaForDisplay(url, isPublic) {
     var attachment = serverAttachment(url);
     if (attachment) return attachment;
-    // Match a reviewed object key only on the original project's public route.
-    // Signed URLs, transformed URLs, restricted entries and other hosts keep their original route.
     try {
       var parsed = new URL(url);
-      if (isPublic && parsed.origin === 'https://iyquixzprfwkglaqptxj.supabase.co' && !parsed.username && !parsed.password) {
+      if (isPublic && !parsed.username && !parsed.password && !parsed.search) {
+        var entry;
         var prefix = '/storage/v1/object/public/';
-        if (parsed.pathname.indexOf(prefix) === 0 && !parsed.search) {
+        var pagesOrigin = new URL(window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev').origin;
+        if (parsed.origin === pagesOrigin) {
+          if (!reviewedPagesPaths) {
+            reviewedPagesPaths = new Map(Object.values(reviewedMedia).map(function (item) {
+              return [decodeURIComponent(new URL(item[0], pagesOrigin).pathname), item];
+            }));
+          }
+          entry = reviewedPagesPaths.get(decodeURIComponent(parsed.pathname));
+        } else if (parsed.origin === 'https://iyquixzprfwkglaqptxj.supabase.co' && parsed.pathname.indexOf(prefix) === 0) {
           var key = decodeURIComponent(parsed.pathname.slice(prefix.length));
-          var entry = Object.prototype.hasOwnProperty.call(reviewedMedia, key) && reviewedMedia[key];
-          if (entry) return { full: new URL(entry[0], siteRoot).href + parsed.hash,
-            preview: entry[1] ? new URL(entry[1], siteRoot).href : '', w: entry[2], h: entry[3], reviewed: true };
+          entry = Object.prototype.hasOwnProperty.call(reviewedMedia, key) && reviewedMedia[key];
         }
+        if (entry) return { full: new URL(entry[0], siteRoot).href + parsed.hash,
+          preview: entry[1] ? new URL(entry[1], siteRoot).href : '', w: entry[2], h: entry[3], reviewed: true };
       }
     } catch (_) { /* Keep local drafts and unrecognized media unchanged. */ }
     return { full: url };

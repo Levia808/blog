@@ -34,6 +34,10 @@ vm.runInContext(source.slice(helpersStart, helpersEnd) + source.slice(source.ind
 const reviewed = viewer.mediaForDisplay(old, true);
 assert.equal(reviewed.full, full);
 assert.equal(reviewed.preview, preview);
+const migrated = 'https://blog-go3.pages.dev/' + full.slice(root.length);
+assert.equal(viewer.mediaForDisplay(migrated, true).preview, preview);
+assert.equal(viewer.mediaForDisplay(migrated, false).full, migrated);
+assert.equal(viewer.mediaForDisplay(migrated + '?unreviewed=1', true).full, migrated + '?unreviewed=1');
 assert.equal(viewer.mediaForDisplay(old + '#sample', true).full, full + '#sample');
 for (const [url, visible] of [
   [old, false], [old.replace('a%20b', 'private'), true], [old + '?token=kept', true],

@@ -13,7 +13,7 @@ async function testOAuth() {
     } } }) } };
   const context = vm.createContext({ window, AbortController, setTimeout: (fn) => setTimeout(fn, 5), clearTimeout,
     fetch: async (url, options) => {
-      assert.equal(url, 'https://iyquixzprfwkglaqptxj.supabase.co/auth/v1/health');
+      assert.equal(url, 'https://pbmmnnlxjzttukhfgcfu.supabase.co/auth/v1/health');
       assert.equal(options.cache, 'no-store');
       assert.ok(options.headers.apikey);
       if (offline) throw new Error('synthetic offline');

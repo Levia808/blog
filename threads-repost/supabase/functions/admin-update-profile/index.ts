@@ -1,10 +1,4 @@
-// 超管: 修改用户头像/昵称 (service role 上传 avatars 桶 + 更新 profiles)
-// 部署: supabase functions deploy admin-update-profile --no-verify-jwt
-// 调用: supabase.functions.invoke('admin-update-profile', { body: { user_id, display_name?, avatar_base64? } })
-// 权限: 仅 superadmin (JWT → get_my_profile RPC)
-// 行为: avatar_base64 (webp ≤1MB) → 上传 avatars/{user_id}/avatar.webp (upsert) → profiles.avatar_url 带 ?v= 缓存破坏
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { mediaStorage } from '../_shared/media-storage.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || '';
@@ -64,33 +58,8 @@ Deno.serve(async (req) => {
     const update: Record<string, unknown> = {};
     if (displayName !== undefined) update.display_name = displayName || null;
 
-    /* 4. 头像: base64 (webp) → 上传 avatars 桶 */
-    if (avatarBase64) {
-      const m = avatarBase64.match(/^data:image\/[a-z+]+;base64,(.+)$/i);
-      const b64 = m ? m[1] : avatarBase64;
-      let bytes: Uint8Array;
-      try {
-        bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      } catch (e) {
-        return json({ error: '头像数据无效' }, 400);
-      }
-      if (!bytes.length || bytes.length > 1024 * 1024) {
-        return json({ error: '头像需为 1MB 以内的图片' }, 400);
-      }
-      const path = targetId + '/avatar.webp';
-      const storage = mediaStorage(admin.storage);
-      const { error: upErr } = await storage.from('avatars').upload(path, bytes, {
-        contentType: 'image/webp',
-        upsert: true,
-        cacheControl: '3600'
-      });
-      if (upErr) {
-        console.error('admin-update-profile: avatar upload failed', upErr.message);
-        return json({ error: '头像上传失败: ' + upErr.message }, 500);
-      }
-      const { data: pub } = storage.from('avatars').getPublicUrl(path);
-      update.avatar_url = pub.publicUrl + '?v=' + Date.now();
-    } else if (avatarUrl) {
+    if (avatarBase64) return json({ error: '新头像请通过服务器媒体库处理。' }, 400);
+    if (avatarUrl) {
       update.avatar_url = avatarUrl;
     }
 
