@@ -971,6 +971,15 @@ body.admin-only { overflow: hidden; height: 100vh; }
 }
 .moments-login-wall p { font-size: 13px; color: var(--muted); }
 
+.moments-feed-status:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 16px; }
+.moments-feed-status p { flex: 1 1 13rem; margin: 0; font-size: 14px; }
+.moments-feed-status .btn { min-width: 44px; min-height: 44px; }
+#momentsReadOnly { gap: clamp(12px, 2.4vw, 30px); }
+#momentsReadOnly[hidden] { display: none; }
+#momentsReadOnly .moment-content { white-space: pre-wrap; overflow-wrap: anywhere; }
+#momentsReadOnly .moment-media:not(:empty) { margin-top: 8px; }
+#momentsReadOnly .moment-media > :only-child { grid-column: 1 / -1; }
+#momentsReadOnly .moment-media > a { min-width: 0; }
 .moments-list { display: flex; flex-direction: column; gap: 16px; }
 .moments-history-status:not([hidden]) { display: block; margin: 20px auto 0; padding: 12px; color: var(--muted); font-size: 13px; text-align: center; }
 .moments-history-status.is-complete { opacity: .7; }

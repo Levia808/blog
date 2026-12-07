@@ -13,6 +13,11 @@
   var loginWall = document.getElementById('momentsLoginWall');
   var listEl = document.getElementById('momentsList');
   var hintEl = document.getElementById('momentsHint');
+  var feedStatus = document.getElementById('momentsFeedStatus');
+  var feedRetry = feedStatus.querySelector('button');
+  var readOnlyFeed = document.getElementById('momentsReadOnly');
+  var publicArchive = document.getElementById('momentsPublicArchive');
+  var feedRestricted = false;
   var mcInput = document.getElementById('mcInput');
   var mcMediaList = document.getElementById('mcMediaList');
   var mcFileInput = document.getElementById('mcFileInput');
@@ -1552,23 +1557,43 @@
   ];
 
   async function queryMomentsPage(from, to) {
-    var result = null;
-    var lastError = null;
-    for (var mi = 0; mi < momentQueries.length && !result; mi++) {
-      for (var qi = 0; qi < commentQueries.length; qi++) {
-        var sel = momentQueries[mi].replace('%CQ%', commentQueries[qi]);
-        if (sel.indexOf('%CQ%') >= 0) break;
+    if (!window.blogSupabase) throw new Error('动态服务未连接');
+    var lastError;
+    for (var mi = 0; mi < momentQueries.length; mi++) {
+      var query = momentQueries[mi];
+      var variants = query.includes('%CQ%') ? commentQueries : [''];
+      for (var qi = 0; qi < variants.length; qi++) {
         var attempt = await window.blogSupabase
           .from('moments')
-          .select(sel)
+          .select(query.replace('%CQ%', variants[qi]))
           .order('created_at', { ascending: false })
           .range(from, to);
-        if (!attempt.error) { result = attempt; break; }
-        lastError = attempt.error;
+        if (!attempt.error) return attempt.data || [];
+        lastError = Object.assign(new Error(attempt.error.message), attempt.error, { status: attempt.status });
+        // Retrying different selects only helps when a relationship or column is missing.
+        if (!['PGRST200', 'PGRST201', '42703'].includes(lastError.code)) throw lastError;
       }
     }
-    if (!result) throw lastError;
-    return result.data || [];
+    throw lastError;
+  }
+
+  function setFeedStatus(error, hasLiveItems) {
+    feedRestricted = Boolean(error && error.status === 402);
+    loginWall.hidden = feedRestricted || Boolean(currentUser);
+    if (fabEl) fabEl.hidden = feedRestricted;
+    feedStatus.hidden = !error;
+    readOnlyFeed.hidden = !error || hasLiveItems || !publicArchive.content.firstElementChild;
+    if (!error) {
+      readOnlyFeed.replaceChildren();
+      return;
+    }
+    if (!readOnlyFeed.hidden && !readOnlyFeed.firstElementChild) {
+      readOnlyFeed.append(publicArchive.content.cloneNode(true));
+    }
+    var reason = feedRestricted ? '登录和动态服务暂不可用。' : navigator.onLine ? '动态暂时无法更新。' : '当前处于离线状态。';
+    var detail = !readOnlyFeed.hidden ? '下方显示公开动态备份（截至 2026 年 10 月 31 日）。' :
+      hasLiveItems ? '下方保留已加载的内容和本机待同步动态。' : '恢复连接后可重试。';
+    feedStatus.querySelector('p').textContent = reason + detail;
   }
 
   function updateMomentsHistoryControl() {
@@ -1781,6 +1806,7 @@
 
   async function loadMoments(loadMore) {
     if (loadMore && (momentsLoadingMore || !momentsHasMore)) return;
+    feedRetry.disabled = true;
     var requestGeneration = ++momentsLoadGeneration;
     showMomentsLoading(true);
     destroyAllSortables();
@@ -1809,6 +1835,8 @@
       momentsHasMore = moments.length === targetCount;
       var viewMoments = await projectPwaTasks(moments);
       if (requestGeneration !== momentsLoadGeneration) return;
+      historyLoadFailed = false;
+      setFeedStatus(null);
       renderMomentSnapshot(viewMoments);
       if (window.__blogLightbox && typeof window.__blogLightbox.reload === 'function') {
         window.__blogLightbox.reload();
@@ -1818,37 +1846,22 @@
       updateMomentsHistoryControl();
     } catch (error) {
       if (requestGeneration !== momentsLoadGeneration) return;
-      var msg = error.message || String(error);
-      if (msg.indexOf('PGRST205') >= 0 || msg.indexOf('Could not find the table') >= 0) {
-        listEl.innerHTML = '<div class="moments-empty"><strong>动态功能未初始化</strong><br>' +
-          '<span style="font-size:12px;color:var(--muted);">请在 Supabase SQL Editor 运行仓库中的 <code>supabase-moments.sql</code> 创建动态数据表，然后刷新本页。</span></div>';
-      } else if (!loadMore) {
-        // A refresh failure must not replace a just-published PWA post (or any
-        // previously rendered feed) with an error screen. Preserve the latest
-        // local projection and let the next online/focus refresh reconcile it.
+      if (!loadMore) {
         var fallback = await projectPwaTasks(loadedMoments).catch(function () { return loadedMoments.slice(); });
         if (requestGeneration !== momentsLoadGeneration) return;
         renderMomentSnapshot(fallback);
-        if (!fallback.length) {
-          listEl.innerHTML = '<div class="moments-empty">暂时无法连接，恢复后会重新加载动态。</div>';
-          clearTimeout(noticeTimer);
-          hintEl.hidden = true;
-          hintEl.textContent = '';
-          hintEl.style.color = '';
-        } else {
-          clearTimeout(noticeTimer);
-          hintEl.textContent = navigator.onLine ? '暂时无法连接，显示最近内容及本机待同步动态' : '离线中，显示最近内容及本机待同步动态';
-          hintEl.hidden = false;
-          hintEl.style.color = 'var(--muted)';
-        }
+        if (!fallback.length) listEl.replaceChildren();
+        clearTimeout(noticeTimer);
+        setFeedStatus(error, fallback.length > 0);
       }
-      if (loadMore) {
-        momentsHasMore = true;
-        historyLoadFailed = true;
-      }
+      // Never let the history sentinel fetch page two before a successful page one.
+      momentsHasMore = Boolean(loadMore && error.status !== 402);
+      historyLoadFailed = momentsHasMore;
+      if (loadMore && error.status === 402) setFeedStatus(error, loadedMoments.length > 0);
     } finally {
       if (requestGeneration === momentsLoadGeneration) {
         momentsLoadingMore = false;
+        feedRetry.disabled = false;
         showMomentsLoading(false);
         updateMomentsHistoryControl();
         if (historyObserver && !historyLoadFailed && momentsHasMore && historySentinel) {
@@ -1858,10 +1871,13 @@
     }
   }
 
+  feedRetry.addEventListener('click', function () { syncAuth(); });
+  window.addEventListener('online', function () { if (!feedStatus.hidden) syncAuth(); });
+
   if (historySentinel) {
     if ('IntersectionObserver' in window) {
       historyObserver = new IntersectionObserver(function (entries) {
-        if (entries.some(function (entry) { return entry.isIntersecting; }) && momentsHasMore && !momentsLoadingMore && !historyLoadFailed) {
+        if (entries.some(function (entry) { return entry.isIntersecting; }) && loadedMoments.length && momentsHasMore && !momentsLoadingMore && !historyLoadFailed) {
           historyObserver.unobserve(historySentinel);
           loadMoments(true);
         }
@@ -1875,7 +1891,7 @@
         updateMomentsHistoryControl();
         if (historyObserver && momentsHasMore && !momentsLoadingMore) historyObserver.observe(historySentinel);
       }
-      if (!historyObserver && momentsHasMore && !momentsLoadingMore && !historyLoadFailed) {
+      if (!historyObserver && loadedMoments.length && momentsHasMore && !momentsLoadingMore && !historyLoadFailed) {
         var rect = historySentinel.getBoundingClientRect();
         if (rect.top <= window.innerHeight + 300) loadMoments(true);
       }
@@ -2037,12 +2053,18 @@
   }
 
   async function syncAuth() {
+    feedRetry.disabled = true;
     /* 优先读本地 session (纯本地, 无网络往返): 已登录用户刷新页面不闪登录窗 */
     var localUser = null;
     try {
       var session = await window.Auth.session();
       if (session && session.user) localUser = session.user;
     } catch (e) {}
+    if ((currentUser && currentUser.id) !== (localUser && localUser.id)) {
+      ++momentsLoadGeneration;
+      loadedMoments = [];
+      renderMomentSnapshot([]);
+    }
     if (localUser) {
       if (currentUser && currentUser.id !== localUser.id) showComposer(false);
       currentUser = localUser;
@@ -2065,7 +2087,7 @@
       currentUser = null;
       currentProfile = null;
       if (window.PwaSync && window.PwaSync.enabled) window.PwaSync.resume(null);
-      loginWall.hidden = false;
+      loginWall.hidden = feedRestricted;
       showComposer(false);
     }
     await loadMoments();
@@ -3712,6 +3734,7 @@
     }
     window.addEventListener('scroll', fabKick, { passive: true });
     fabEl.addEventListener('click', function () {
+      if (feedRestricted) return;
       /* 平滑滚回顶部 (Lenis 优先, 原生兜底) */
       if (window.__lenis && typeof window.__lenis.scrollTo === 'function') {
         window.__lenis.scrollTo(0, { duration: 1.2 });
@@ -3738,6 +3761,8 @@
   whenAuthReady(function () {
     subscribeRealtime();
     syncAuth();
-    if (window.Auth.onAuthChange) window.Auth.onAuthChange(function () { syncAuth(); });
+    if (window.Auth && window.Auth.onAuthChange) window.Auth.onAuthChange(function (event) {
+      if (event !== 'INITIAL_SESSION') setTimeout(syncAuth, 0);
+    });
   });
 })();

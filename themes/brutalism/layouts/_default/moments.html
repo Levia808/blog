@@ -46,7 +46,18 @@
     <template id="momentEditLocationSearch">
       {{ partial "galaxy-search.html" (dict "label" "搜索地点" "placeholder" "搜索中国及全球地点…" "edit" true) }}
     </template>
+    <div class="moments-feed-status" id="momentsFeedStatus" hidden>
+      <p role="status"></p>
+      <button type="button" class="btn">重试</button>
+    </div>
     <div class="moments-list" id="momentsList" aria-live="polite"></div>
+    <div class="moments-list" id="momentsReadOnly" hidden></div>
+    {{/* Reuse the checked-in public archive; private backups are never build inputs. */}}
+    <template id="momentsPublicArchive">
+      {{- range findRE `(?s)<article>.*?</article>` (os.ReadFile "static/moments-archive/index.html") }}
+        {{- . | replaceRE `(?s)^<article><small>(.*?)</small><p>(.*?)</p><div class="assets">(.*?)</div></article>$` `<article class="card"><header class="card-header moment-time">$1</header><div class="card-body"><div class="moment-content"><p>$2</p></div><div class="moment-media">$3</div></div></article>` | safeHTML }}
+      {{- end }}
+    </template>
     <div class="hint" id="momentsHint" role="status" style="text-align:center;"></div>
     <div class="moments-history-status" id="momentsHistorySentinel" role="status" aria-live="polite" hidden></div>
   </div>
