@@ -18,7 +18,8 @@
     summary.setAttribute('aria-live', 'polite');
     body = element('div', '', 'upload-status-body');
     body.appendChild(element('p', '已保存到此设备。可切换站内页面；浏览器被系统暂停后，返回时继续。', 'upload-status-hint'));
-    root.appendChild(summary); root.appendChild(body); document.body.appendChild(root);
+    root.appendChild(summary); root.appendChild(body);
+    (document.getElementById('main') || document.body).prepend(root);
   }
   async function render() {
     var current = ++generation;

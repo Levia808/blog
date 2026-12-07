@@ -1,10 +1,12 @@
-/* Queue UI stays clear of the home indicator and remains usable with touch. */
-.upload-status, .upload-publish-receipt {
+/* Completed uploads may show a receipt; the queue itself scrolls with the page. */
+.upload-publish-receipt {
   position: fixed;
   z-index: 12001;
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   width: min(360px, calc(100vw - 24px));
+}
+.upload-status, .upload-publish-receipt {
   box-sizing: border-box;
   border: 1px solid #ffffff26;
   border-radius: 14px;
@@ -12,6 +14,10 @@
   color: #f1f1f1;
   box-shadow: 0 12px 36px #0003;
   font: 13px/1.5 system-ui, sans-serif;
+}
+.upload-status {
+  width: min(360px, calc(100% - 24px));
+  margin: 12px auto;
 }
 .upload-status[hidden] { display: none; }
 .upload-status summary { padding: 14px 16px; min-height: 20px; cursor: pointer; touch-action: manipulation; user-select: none; }
@@ -34,7 +40,7 @@
 .repository-media-panel .upload-row { flex-wrap: wrap; }
 .repository-media-panel input[type="file"] { max-width: 100%; min-width: 0; font-size: 16px; }
 .admin-media-item[data-sync-task] { opacity: .85; }
-.pwa-sync-recoveries:has(~ .upload-status:not([hidden])) { display: none; }
+body:has(.upload-status:not([hidden])) .pwa-sync-recoveries { display: none; }
 .pwa-sync-recoveries {
   position: fixed;
   z-index: 12000;

@@ -5,6 +5,7 @@ const listeners = {};
 class Element {
   children = []; dataset = {}; attributes = {}; textContent = ''; hidden = false;
   appendChild(child) { this.children.push(child); child.parent = this; return child; }
+  prepend(child) { this.children.unshift(child); child.parent = this; }
   replaceChildren(...children) { this.children = []; children.forEach((child) => this.appendChild(child)); }
   setAttribute(name, value) { this.attributes[name] = value; }
   addEventListener(name, callback) { (this.listeners ||= {})[name] = callback; }
@@ -15,6 +16,9 @@ class Element {
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
 }
 const body = new Element();
+const main = new Element();
+main.id = 'main';
+body.appendChild(main);
 const document = { body, createElement: () => new Element(), getElementById: (id) => body.querySelector('#' + id) };
 let tasks = [{ id: 'synthetic-job', userId: 'github:1', type: 'repository.media', payload: { fileName: '合成测试.webp' }, status: 'queued' }];
 let retries = 0, discards = 0;
@@ -27,6 +31,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 (async () => {
   await settle();
   let panel = document.getElementById('uploadStatus');
+  assert.equal(panel.parent, main, 'the queue belongs to the scrolling page');
   assert.match(panel.children[0].textContent, /1 项/);
   assert.equal(panel.hidden, false);
   tasks[0].status = 'processing';
