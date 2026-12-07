@@ -243,3 +243,22 @@
 @media (forced-colors: active) {
   .galaxy-search:focus-within { outline: 2px solid Highlight; }
 }
+
+.moment-time > .moment-sync-spinner {
+  --spinner-size: 11px;
+  margin-inline-start: 7px;
+  vertical-align: -2px;
+}
+.moment-sync-failed {
+  display: inline-grid;
+  place-items: center;
+  width: 11px;
+  height: 11px;
+  margin-inline-start: 7px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--danger, #b33);
+  font-size: 8px;
+  line-height: 1;
+  vertical-align: 1px;
+}

@@ -1510,10 +1510,15 @@
     var commentCount = (moment.moment_comments && moment.moment_comments.length) || 0;
     if (commentsOpen === undefined) commentsOpen = commentCount > 0;
     var canManage = canManageMoment(moment);
+    var syncMark = moment.localSync === 'failed'
+      ? '<span class="moment-sync-failed" role="img" aria-label="尚未上传：同步失败" title="尚未上传：同步失败">!</span>'
+      : moment.localSync
+        ? '<span class="galaxy-spinner moment-sync-spinner" role="img" aria-label="尚未同步" title="尚未同步"></span>'
+        : '';
     return '<article class="moment-card card" data-moment-id="' + moment.id + '">' +
       '<div class="moment-head card-header">' + avatarHtml(p, 'moment-avatar', 'moment-avatar-fallback') +
       '<div><div class="moment-author">' + escapeHtml(name) + '</div>' +
-      '<div class="moment-time">' + fmtTime(moment.created_at) + '</div></div></div>' +
+      '<div class="moment-time">' + fmtTime(moment.created_at) + syncMark + '</div></div></div>' +
       '<div class="moment-body card-body">' +
       (moment.content ? '<div class="moment-content">' + renderMarkdown(moment.content) + '</div>' : '') +
       (moment.location && moment.location.name
@@ -1640,9 +1645,7 @@
     var tasks;
     try {
       tasks = await window.PwaSync.pending(currentUser.id);
-      // Keep permanent failures visible in the local projection as well. The
-      // recovery notice can then offer retry/discard without making a post
-      // appear to vanish after the server rejects it.
+      // Keep rejected drafts visible without presenting them as still uploading.
       if (typeof window.PwaSync.failed === 'function') {
         try { tasks = tasks.concat(await window.PwaSync.failed(currentUser.id)); } catch (_) {}
       }
@@ -1664,6 +1667,7 @@
         var draft = p.moment;
         var created = Object.assign({}, draft, {
           profiles: currentProfile || {},
+          localSync: task.status === 'failed' ? 'failed' : 'pending',
           media: taskMediaForView(task, draft.media),
           moment_likes: [], moment_comments: []
         });
@@ -1673,6 +1677,7 @@
         byId[p.id].media = taskMediaForView(task, p.media);
         if (p.locationDirty) byId[p.id].location = p.location || null;
         byId[p.id].updated_at = p.updated_at;
+        byId[p.id].localSync = task.status === 'failed' ? 'failed' : 'pending';
       } else if (task.type === 'moment.delete') {
         ordered = ordered.filter(function (moment) { if (moment.id !== p.id) return true; delete byId[p.id]; return false; });
       } else if (task.type === 'moment.visibility' && byId[p.id]) {
@@ -1712,6 +1717,13 @@
       }
     });
     return ordered;
+  }
+
+  async function refreshPwaProjection() {
+    var generation = momentsLoadGeneration;
+    var snapshot = loadedMoments;
+    var view = await projectPwaTasks(snapshot);
+    if (generation === momentsLoadGeneration && snapshot === loadedMoments) renderMomentSnapshot(view);
   }
 
   function renderMomentSnapshot(view) {
@@ -1930,6 +1942,7 @@
       hf: m.hidden_from || [],
       a: p.avatar_url || '',
       n: p.display_name || p.username || '',
+      sync: m.localSync || null,
       t: m.created_at
     });
   }
@@ -1946,6 +1959,7 @@
       listEl.innerHTML = '<div class="moments-empty">还没有动态，发布第一条吧。</div>';
       return;
     }
+    listEl.querySelector(".moments-empty")?.remove();
     var nextIds = {};
     moments.forEach(function (m) { nextIds[m.id] = true; });
     /* 1. 移除已不存在的卡片 (删除/可见性过滤) */
@@ -2023,18 +2037,65 @@
       if (cc && (parseInt(cc.textContent, 10) || 0) !== commentCount) cc.textContent = commentCount;
     }
   }
-  function showComposer(show) {
-    composer.hidden = !show;
-    if (show) loginWall.hidden = true;
-    if (!show) {
-      composer.dispatchEvent(new CustomEvent('server-media:editor-closed', {bubbles:true}));
-      mcInput.value = '';
-      releaseSelectedMedia();
-      mcMediaList.innerHTML = '';
-      if (mcChooseFiles) document.getElementById('mcPublicMediaHint').hidden = true;
-      mcError.hidden = true;
-      resetLocState();
+  var composerAnimation = null;
+  var composerOpen = false;
+  var reduceComposerMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function resetComposer() {
+    composer.dispatchEvent(new CustomEvent('server-media:editor-closed', {bubbles:true}));
+    mcInput.value = '';
+    releaseSelectedMedia();
+    mcMediaList.innerHTML = '';
+    if (mcChooseFiles) document.getElementById('mcPublicMediaHint').hidden = true;
+    mcError.hidden = true;
+    resetLocState();
+  }
+
+  function showComposer(show, immediate) {
+    if (show === composerOpen && !(immediate && composerAnimation)) return;
+    var frame = composer.parentElement;
+    var from = frame.getBoundingClientRect().height;
+    if (composerAnimation) {
+      composerAnimation.cancel();
+      if (show && !composerOpen) resetComposer();
+      composerAnimation = null;
     }
+    composerOpen = show;
+    if (fabEl) fabEl.setAttribute('aria-expanded', String(show));
+    if (show) {
+      loginWall.hidden = true;
+      composer.hidden = false;
+    } else if (fabEl && composer.contains(document.activeElement)) {
+      fabEl.focus({preventScroll:true});
+    }
+    composer.inert = !show;
+    var to = show ? frame.getBoundingClientRect().height : 0;
+    function finish() {
+      frame.classList.remove('is-animating');
+      if (!show) {
+        composer.hidden = true;
+        resetComposer();
+      } else if (!immediate) {
+        mcInput.focus({preventScroll:true});
+      }
+    }
+    if (immediate || reduceComposerMotion.matches || !frame.animate || from === to) {
+      finish();
+      return;
+    }
+    frame.classList.add('is-animating');
+    var animation = frame.animate([{height:from + 'px'}, {height:to + 'px'}], {
+      duration: show ? 320 : 260,
+      easing: 'cubic-bezier(.22, 1, .36, 1)',
+      fill: 'forwards'
+    });
+    composerAnimation = animation;
+    animation.onfinish = function () {
+      if (composerAnimation !== animation) return;
+      composerAnimation = null;
+      finish();
+      animation.cancel();
+    };
   }
 
   function renderSelectedMedia() {
@@ -2076,7 +2137,7 @@
       renderMomentSnapshot([]);
     }
     if (localUser) {
-      if (currentUser && currentUser.id !== localUser.id) showComposer(false);
+      if (currentUser && currentUser.id !== localUser.id) showComposer(false, true);
       currentUser = localUser;
       if (window.PwaSync && window.PwaSync.enabled) window.PwaSync.resume(currentUser.id);
       loginWall.hidden = true;
@@ -2091,14 +2152,15 @@
         }
       }
       var canPublish = currentProfile && (currentProfile.role === 'superadmin' || currentProfile.role === 'author');
-      if (canPublish) showComposer(true);
-      else if (currentProfile !== null) showComposer(false);
+      if (fabEl) fabEl.classList.toggle('is-visible', !!canPublish);
+      if (!canPublish && currentProfile !== null && !composer.hidden) showComposer(false, true);
     } else {
       currentUser = null;
       currentProfile = null;
+      if (fabEl) fabEl.classList.remove('is-visible');
       if (window.PwaSync && window.PwaSync.enabled) window.PwaSync.resume(null);
       loginWall.hidden = feedRestricted;
-      showComposer(false);
+      showComposer(false, true);
     }
     await loadMoments();
   }
@@ -3762,7 +3824,7 @@
   }
 
   /* ── 发动态悬浮按键: 滚动弹性回弹动效 (复用文章页目录悬浮面板 rAF lerp 模式)
-     滚动超过 260px 显示; 点击 → 平滑滚回顶部 + 发送框显现 + 聚焦 */
+     作者登录后显示; 点击 → 平滑滚回顶部 + 发送框显现 + 聚焦 */
   var fabEl = document.getElementById('momentsFab');
   if (fabEl) {
     var fabCur = 0, fabTarget = 0, fabLastY = window.scrollY, fabRaf = null;
@@ -3783,22 +3845,22 @@
       var speed = Math.max(-1, Math.min(1, dy / 10));
       fabTarget = Math.max(-18, Math.min(18, speed * 18));
       if (!fabRaf) fabRaf = requestAnimationFrame(fabFrame);
-      fabEl.classList.toggle('is-visible', window.scrollY > 260);
     }
     window.addEventListener('scroll', fabKick, { passive: true });
     fabEl.addEventListener('click', function () {
-      if (feedRestricted) return;
-      /* 平滑滚回顶部 (Lenis 优先, 原生兜底) */
-      if (window.__lenis && typeof window.__lenis.scrollTo === 'function') {
-        window.__lenis.scrollTo(0, { duration: 1.2 });
-      } else {
-        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+      if (feedRestricted || !fabEl.classList.contains('is-visible')) return;
+      if (composerOpen) {
+        showComposer(false);
+        return;
       }
-      /* 发送框显现 + 聚焦 */
+      if (reduceComposerMotion.matches) {
+        window.scrollTo(0, 0);
+      } else if (window.__lenis && typeof window.__lenis.scrollTo === 'function') {
+        window.__lenis.scrollTo(0, { duration: .45 });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       showComposer(true);
-      setTimeout(function () {
-        try { mcInput.focus(); } catch (e) {}
-      }, 520);
     });
   }
 
@@ -3812,6 +3874,7 @@
   }
 
   whenAuthReady(function () {
+    bindPwaMomentSyncEvents();
     subscribeRealtime();
     syncAuth();
     if (window.Auth && window.Auth.onAuthChange) window.Auth.onAuthChange(function (event) {
