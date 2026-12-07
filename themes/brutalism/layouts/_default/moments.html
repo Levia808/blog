@@ -33,10 +33,11 @@
             <div class="mlp-attr mono">地点数据 © OpenStreetMap</div>
           </div>
         </div>
-        {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<button type="button" class="btn" id="mcServerMedia" data-server-media="{{ site.Params.mediaInbox }}" data-server-media-purpose="moment" data-server-media-action="photo">上传图片</button><button type="button" class="btn" data-server-media="{{ site.Params.mediaInbox }}" data-server-media-purpose="moment">私有媒体库 / 视频</button><button type="button" class="btn" data-server-media="{{ site.Params.mediaInbox }}" data-server-media-purpose="moment" data-server-media-action="backup">备份原图</button>{{ else }}<label class="btn" style="cursor:pointer;">+ 添加图片 / 视频<input type="file" id="mcFileInput" accept="image/*,video/*" multiple hidden></label>{{ end }}
+        {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<button type="button" class="btn" id="mcChooseFiles" aria-describedby="mcPublicMediaHint">添加图片或视频</button><input type="file" id="mcFileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,.heic,.heif" multiple hidden><button type="button" class="btn" id="mcServerMedia" data-server-media="{{ site.Params.mediaInbox }}" data-server-media-purpose="moment">选用服务器媒体</button><button type="button" class="btn" data-server-media="{{ site.Params.mediaInbox }}" data-server-media-purpose="moment" data-server-media-action="backup">备份原图</button>{{ else }}<label class="btn" style="cursor:pointer;">+ 添加图片 / 视频<input type="file" id="mcFileInput" accept="image/*,video/*" multiple hidden></label>{{ end }}
         <button type="button" class="btn btn-primary" id="mcPublishBtn">发布</button>
       </div>
-      <p class="auth-error" id="mcError" hidden></p>
+      <p class="hint" id="mcPublicMediaHint" hidden>发布后附件公开可见。原件直传可能保留拍摄信息 · 单文件 25 MiB。</p>
+      <p class="auth-error" id="mcError" role="alert" hidden></p>
     </div>
 
     <div class="moments-login-wall" id="momentsLoginWall" hidden>

@@ -18,6 +18,12 @@ if (!window.supabase || typeof window.supabase.createClient !== 'function') {
   window.CommentService = null;
 } else {
 
+var publicMediaBucket = 'blog-uploads';
+var publicMediaTypes = {
+  jpg:'image/jpeg', png:'image/png', webp:'image/webp', gif:'image/gif', avif:'image/avif',
+  heic:'image/heic', heif:'image/heif', mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime'
+};
+
 var blogSupabase = window.blogSupabase || window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     autoRefreshToken: true,
@@ -431,7 +437,7 @@ var Admin = window.Admin = {
     // 1. 查记录取 storage 路径
     const { data: rec, error: e1 } = await blogSupabase
       .from('media_assets')
-      .select('id, storage_path, public_url')
+      .select('id, storage_bucket, storage_path, public_url')
       .eq('id', mediaId)
       .maybeSingle();
     if (e1) throw e1;
@@ -442,8 +448,9 @@ var Admin = window.Admin = {
       if (slash > 0) {
         removePaths.push(rec.storage_path.slice(0, slash + 1) + 'preview-' + rec.storage_path.slice(slash + 1));
       }
-      var storage = /\/storage\/v1\/object\/public\/media\//.test(rec.public_url || '') ? blogSupabase.storage : window.BlogStorage;
-      const { error: e2 } = await storage.from('media').remove(removePaths);
+      var currentBucket = rec.storage_bucket === publicMediaBucket;
+      var storage = currentBucket || /\/storage\/v1\/object\/public\/media\//.test(rec.public_url || '') ? blogSupabase.storage : window.BlogStorage;
+      const { error: e2 } = await storage.from(currentBucket ? publicMediaBucket : 'media').remove(currentBucket ? [rec.storage_path] : removePaths);
       if (e2) throw e2;
     }
     // 3. 删除媒体记录 (storage 文件已删, RPC 无副作用)
@@ -517,6 +524,70 @@ var Admin = window.Admin = {
       img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
       img.src = url;
     });
+  },
+
+  publicMediaType(file) {
+    const type = file.type.toLowerCase();
+    if (type === 'image/jpg') return 'image/jpeg';
+    if (/^image\/(?:x-)?hei[cf](?:-sequence)?$/.test(type)) return 'image/' + type.match(/hei[cf]/)[0];
+    if (Object.values(publicMediaTypes).includes(type)) return type;
+    if (type && type !== 'application/octet-stream') return '';
+    const extension = file.name.split('.').pop().toLowerCase();
+    return Object.hasOwn(publicMediaTypes, extension) ? publicMediaTypes[extension] : extension === 'jpeg' ? 'image/jpeg' : '';
+  },
+
+  isPublicMediaUrl(url) {
+    return String(url).startsWith(SUPABASE_URL + '/storage/v1/object/public/' + publicMediaBucket + '/');
+  },
+
+  async publicMediaUsage() {
+    const {data, error} = await blogSupabase.rpc('blog_public_media_usage');
+    if (error) throw error;
+    return Number(data);
+  },
+
+  async uploadPublicMedia(file, options = {}) {
+    const mime = this.publicMediaType(file);
+    if (!mime) throw new Error('请选择 JPG、PNG、WebP、GIF、AVIF、HEIC、HEIF 或 MP4、WebM、MOV 文件。');
+    if (!file.size || file.size > 25 * 1024 * 1024) throw new Error('单个文件上限 25 MiB。请先压缩或缩短视频后重试。');
+    const session = await window.Auth.session();
+    const owner = options.expectedUserId || session?.user?.id;
+    const assertOwner = async () => {
+      if (options.assertActive) await options.assertActive();
+      if (!owner || (await window.Auth.session())?.user?.id !== owner) throw new Error('请用原账号登录后重试。');
+    };
+    await assertOwner();
+    const {data: profile, error: profileError} = await blogSupabase.rpc('get_my_profile');
+    if (profileError) throw profileError;
+    if (!profile?.some(p => p.account_status === 'active' && ['superadmin', 'author'].includes(p.role))) {
+      throw new Error('只有作者和超级管理员可以上传公开媒体。');
+    }
+    const source = file.type === mime ? file : new File([file], file.name, {type:mime});
+    let upload = source;
+    if (mime.startsWith('image/')) {
+      const pair = await this.compressImage(source).catch(() => source);
+      if (pair.original && pair.original.size < source.size) upload = pair.original;
+    }
+    const extension = Object.keys(publicMediaTypes).find(key => publicMediaTypes[key] === upload.type);
+    const id = options.operationId || crypto.randomUUID();
+    if (!/^[a-z0-9_-]{1,100}$/i.test(id)) throw new Error('上传任务编号无效。');
+    const path = owner + '/' + id + '.' + extension;
+    const storage = blogSupabase.storage.from(publicMediaBucket);
+    const register = () => blogSupabase.rpc('register_blog_public_media', {p_path:path, p_file_name:file.name});
+    await assertOwner();
+    if (await this.publicMediaUsage() + upload.size > 750000000) {
+      const previous = await register();
+      if (!previous.error) return previous.data;
+      throw new Error('公开媒体已达到站点储存预算。请在后台清理不用的文件后重试。');
+    }
+    await assertOwner();
+    const {error} = await storage.upload(path, upload, {upsert:false, contentType:upload.type, cacheControl:'3600'});
+    // A retry may be completing registration after Storage already accepted the bytes.
+    if (error && Number(error.statusCode || error.status) !== 409 && !/^(?:Duplicate|KeyAlreadyExists)$/i.test(error.error || '')) throw error;
+    await assertOwner();
+    const result = await register();
+    if (result.error) throw result.error;
+    return result.data;
   },
 
   async uploadMedia(file, onProgress, options) {

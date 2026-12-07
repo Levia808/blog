@@ -1803,7 +1803,7 @@
       var delBtn = asset.source === 'local' ? '<span>' + escapeHtml(asset.sync_status) + '</span>' : asset.source === 'github'
         ? '<button type="button" class="admin-row-action is-danger" data-gh-media-delete="' + escapeHtml(asset.name) + '" data-gh-sha="' + escapeHtml(asset.sha) + '" data-gh-path="' + escapeHtml(asset.gh_path) + '">删除</button>'
         : '<button type="button" class="admin-row-action is-danger" data-media-delete="' + escapeHtml(asset.id) + '">删除</button>';
-      var sourceTag = asset.source === 'github' ? ' · 仓库' : '';
+      var sourceTag = asset.storage_bucket === 'blog-uploads' ? ' · Supabase' : asset.source === 'github' ? ' · 仓库' : '';
       return '<article class="admin-media-item"' + (asset.source === 'local' ? ' data-sync-task="' + escapeHtml(asset.id) + '"' : '') + '>' + preview +
         '<div class="admin-media-meta"><strong title="' + escapeHtml(asset.file_name || asset.name) + '">' + escapeHtml(asset.file_name || asset.name) + '</strong>' +
         '<small>' + escapeHtml(mime) + ' · ' + Math.ceil(size / 1024) + ' KB' + sourceTag + '</small>' +
@@ -1920,12 +1920,16 @@
     var unavailable = [];
     mediaAssets = results.flatMap(function (result, index) {
       if (result.status === 'fulfilled') return result.value;
-      unavailable.push((index === 0 ? '旧 Supabase 清单' : 'GitHub 清单') + '：' + errorText(result.reason));
+      unavailable.push((index === 0 ? 'Supabase 清单' : 'GitHub 清单') + '：' + errorText(result.reason));
       return [];
     });
     try { await renderLocalMedia(); } catch (error) { if (request === mediaRequest) renderMedia(mediaAssets); }
     if (request !== mediaRequest) return;
     status.textContent = '已读到 ' + mediaAssets.length + ' 项。' + (!authorized ? '授权 GitHub 可查看仓库素材。' : '');
+    if (!repositoryMode) {
+      var usage = await Admin.publicMediaUsage().catch(function () { return null; });
+      if (request === mediaRequest && usage !== null) status.textContent += ' Supabase：' + (usage / 1000000).toFixed(1) + ' / 750 MB。';
+    }
     if (unavailable.length) showError(unavailable.join('；'), 'adminMediaError');
     return mediaAssets.length;
   }
@@ -1933,6 +1937,35 @@
   if (window.PwaSync) {
     ['queued', 'processing', 'failure', 'retrying', 'discarded', 'changed'].forEach(function (name) { window.PwaSync.on(name, function () { renderLocalMedia().catch(function () {}); }); });
     window.PwaSync.on('synced', function (detail) { if (detail.task && detail.task.type === 'repository.media') loadMedia().catch(function (error) { showError(error.message, 'adminMediaError'); }); });
+  }
+
+  var publicUploadButton = document.getElementById('adminMediaUpload');
+  var publicUploadInput = document.getElementById('adminMediaInput');
+  if (publicUploadButton) {
+    publicUploadButton.hidden = repositoryMode;
+    publicUploadButton.addEventListener('click', function () { publicUploadInput.click(); });
+    publicUploadInput.addEventListener('change', async function () {
+      var files = Array.from(publicUploadInput.files);
+      publicUploadInput.value = '';
+      if (!files.length) return;
+      var status = document.getElementById('adminMediaStatus');
+      var failures = [];
+      publicUploadButton.disabled = true;
+      clearError('adminMediaError');
+      try {
+        var owner = (await window.Auth.session())?.user?.id;
+        if (!owner) throw new Error('请先登录博客，再上传文件。');
+        for (var i = 0; i < files.length; i++) {
+          status.textContent = '正在处理并上传 ' + (i + 1) + ' / ' + files.length + '…';
+          try { await Admin.uploadPublicMedia(files[i], {expectedUserId:owner}); }
+          catch (error) { failures.push(files[i].name + '：' + errorText(error)); }
+        }
+        await loadMedia();
+        if (failures.length) showError(failures.join('；'), 'adminMediaError');
+        if (failures.length < files.length) showToast('已上传 ' + (files.length - failures.length) + ' 项公开媒体。', 'success');
+      } catch (error) { showError(errorText(error), 'adminMediaError'); }
+      finally { publicUploadButton.disabled = false; }
+    });
   }
 
   async function loadDashboard() {

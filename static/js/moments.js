@@ -21,6 +21,9 @@
   var mcInput = document.getElementById('mcInput');
   var mcMediaList = document.getElementById('mcMediaList');
   var mcFileInput = document.getElementById('mcFileInput');
+  var mcChooseFiles = document.getElementById('mcChooseFiles');
+  var publicMediaAccept = mcChooseFiles && mcFileInput.accept;
+  if (mcChooseFiles) mcChooseFiles.addEventListener('click', function () { mcFileInput.click(); });
   var mcServerMedia = document.getElementById('mcServerMedia');
   var mcPublishBtn = document.getElementById('mcPublishBtn');
   var mcCancelBtn = document.getElementById('mcCancelBtn');
@@ -1200,7 +1203,7 @@
           '<span class="mm-more-badge">+' + extra + '</span></div>';
       }
       /* 等大占位 + 加载动画 */
-      item = '<div class="media-frame' + (isGrid ? ' media-frame--grid' : '') + (isVideo ? ' loaded' : '') + '" data-frame style="--media-index:' + i + '">' +
+      item = '<div class="media-frame' + (isGrid ? ' media-frame--grid' : '') + (isVideo || attachment.download ? ' loaded' : '') + '" data-frame style="--media-index:' + i + '">' +
         '<span class="media-spinner" aria-hidden="true"><i class="galaxy-spinner"></i></span>' + item + '</div>';
       return item;
     }).join('');
@@ -1374,8 +1377,10 @@
     var actions = '';
     if (mcServerMedia && (!moment.visibility || moment.visibility === 'public')) {
       var picker = ' data-server-media="' + escapeHtml(mcServerMedia.dataset.serverMedia) + '" data-server-media-purpose="moment"';
-      actions = '<div class="mem-add-actions"><button type="button" class="mem-add"' + picker +
-        ' data-server-media-action="photo">上传图片</button><button type="button" class="mem-add"' + picker + '>私有媒体库 / 视频</button></div><div data-server-media-slot></div>';
+      actions = '<div class="mem-add-actions"><button type="button" class="mem-add" data-edit-pick-media aria-describedby="editPublicMediaHint-' + escapeHtml(moment.id) + '">添加图片或视频</button>' +
+        '<input type="file" accept="' + publicMediaAccept + '" multiple data-edit-media-add hidden>' +
+        '<button type="button" class="mem-add"' + picker + '>选用服务器媒体</button></div>' +
+        '<p class="mem-hint" id="editPublicMediaHint-' + escapeHtml(moment.id) + '">附件公开可见 · 原件直传可能保留拍摄信息 · 单文件 25 MiB</p><div data-server-media-slot></div>';
     } else if (!mcServerMedia && !window.BLOG_PRIVATE_MEDIA_ONLY) {
       actions = '<label class="mem-add">+ 添加图片 / 视频<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>';
     }
@@ -1402,6 +1407,7 @@
 
   function editMediaPreviewHtml(file, url) {
     var isVideo = file.type.startsWith('video');
+    if (/image\/hei[cf]/.test(window.Admin.publicMediaType(file))) return '<span class="mc-format">HEIC / HEIF</span>';
     return isVideo
       ? '<video src="' + url + '" muted playsinline preload="metadata"></video>'
       : '<img src="' + url + '" alt="" loading="lazy" decoding="async">';
@@ -1410,8 +1416,8 @@
   function appendEditMediaItem(listEl, file) {
     var uid = 'e' + (++editMediaSeq);
     editMediaFiles[uid] = file;
-    var url = URL.createObjectURL(file);
-    var html = '<div class="mem-item is-new" data-file-uid="' + uid + '">' +
+    var url = /image\/hei[cf]/.test(window.Admin.publicMediaType(file)) ? '' : URL.createObjectURL(file);
+    var html = '<div class="mem-item is-new" data-file-uid="' + uid + '" data-operation-id="' + crypto.randomUUID() + '">' +
       '<div class="mem-preview">' + editMediaPreviewHtml(file, url) +
       '<button type="button" class="mem-remove" data-edit-media-remove title="删除">×</button>' +
       '</div></div>';
@@ -2024,14 +2030,17 @@
       mcInput.value = '';
       releaseSelectedMedia();
       mcMediaList.innerHTML = '';
+      if (mcChooseFiles) document.getElementById('mcPublicMediaHint').hidden = true;
       mcError.hidden = true;
       resetLocState();
     }
   }
 
   function renderSelectedMedia() {
+    var hint = document.getElementById('mcPublicMediaHint');
+    if (hint) hint.hidden = !selectedMedia.some(function (item) { return item.publicMedia; });
     mcMediaList.innerHTML = selectedMedia.map(function (item, index) {
-      var preview = item.type.startsWith('video')
+      var preview = /image\/hei[cf]/.test(item.type) ? '<span class="mc-format">HEIC / HEIF</span>' : item.type.startsWith('video')
         ? '<video src="' + escapeHtml(item.preview || item.url) + '" muted playsinline preload="metadata"></video>'
         : '<img src="' + escapeHtml(item.preview || item.url) + '" alt="">';
       return '<div class="mc-media-item">' + preview +
@@ -2110,7 +2119,7 @@
         var draftId = window.PwaSync.uuid();
         var draftMedia = selectedMedia.map(function (item, index) {
           return item.file
-            ? { file: item.file, fileName: item.file.name, fileType: item.file.type, lastModified: item.file.lastModified || Date.now(), operationId: draftId + '-' + index }
+            ? { file: item.file, fileName: item.file.name, fileType: item.file.type, lastModified: item.file.lastModified || Date.now(), operationId: item.operationId || (draftId + '-' + index), publicMedia: item.publicMedia }
             : (item.prepared ? {url:item.url, file:item.prepared, fileType:item.type} : item.url);
         });
         var draft = {
@@ -2138,7 +2147,9 @@
       for (var i = 0; i < selectedMedia.length; i++) {
         var item = selectedMedia[i];
         if (item.file) {
-          var uploaded = await window.Admin.uploadMedia(item.file);
+          var uploaded = item.publicMedia
+            ? (item.uploaded || (item.uploaded = await window.Admin.uploadPublicMedia(item.file, {operationId:item.operationId, expectedUserId:authorId})))
+            : await window.Admin.uploadMedia(item.file);
           media.push(uploaded.public_url || uploaded);
         } else {
           media.push(item.url);
@@ -2164,12 +2175,26 @@
 
   mcCancelBtn.addEventListener('click', function () { showComposer(false); });
 
-  if (mcFileInput) mcFileInput.addEventListener('change', function () {
-    var files = Array.prototype.slice.call(this.files || []);
-    files.forEach(function (file) {
-      var url = URL.createObjectURL(file);
-      selectedMedia.push({ file: file, url: url, type: file.type });
+  function publicFileSelection(input, alert, add) {
+    var rejected = false;
+    Array.from(input.files).forEach(function (file) {
+      var type = window.Admin.publicMediaType(file);
+      if (!type || !file.size || file.size > 25 * 1024 * 1024) { rejected = true; return; }
+      add(file, type);
     });
+    if (alert) {
+      alert.textContent = rejected ? '部分文件无法添加：请选择支持的图片或视频，单文件不超过 25 MiB。' : '';
+      alert.hidden = !rejected;
+    }
+  }
+
+  if (mcFileInput) mcFileInput.addEventListener('change', function () {
+    var add = function (file, type) {
+      var url = /image\/hei[cf]/.test(type) ? '' : URL.createObjectURL(file);
+      selectedMedia.push({ file: file, url: url, type: type || file.type, publicMedia:!!mcChooseFiles, operationId:crypto.randomUUID() });
+    };
+    if (mcChooseFiles) publicFileSelection(this, mcError, add);
+    else Array.from(this.files).forEach(function (file) { add(file); });
     renderSelectedMedia();
     this.value = '';
   });
@@ -2524,6 +2549,10 @@
         if (row.classList.contains('v-on')) vUsers.push(row.dataset.uid);
         if (row.classList.contains('h-on')) hUsers.push(row.dataset.uid);
       });
+      if (mode !== 'public' && (moment.media || []).some(window.Admin.isPublicMediaUrl)) {
+        flashNotice('请先移除动态中的公开附件，再到媒体库删除不再公开的文件。');
+        return;
+      }
       var payload = {
         visibility: mode,
         visible_to: vUsers,
@@ -2633,6 +2662,9 @@
 
   var reviewedPagesPaths;
   function mediaForDisplay(url, isPublic) {
+    if (isPublic && window.Admin?.isPublicMediaUrl?.(url)) {
+      return {full:url, reviewed:true, download:/\.hei[cf]$/i.test(url)};
+    }
     var attachment = serverAttachment(url);
     if (attachment) return attachment;
     try {
@@ -2660,6 +2692,8 @@
   }
 
   function momentAttachmentHtml(media, momentId, useLegacyPreview) {
+    if (media.download) return '<img data-heic data-reviewed src="' + escapeHtml(media.full) + '" data-orig="' + escapeHtml(media.full) +
+      '" alt="" loading="lazy" decoding="async"><a class="btn media-download" href="' + escapeHtml(media.full + '?download') + '" download>下载 HEIC / HEIF 原图</a>';
     var dimensions = media.w && media.h ? ' width="' + media.w + '" height="' + media.h + '"' : '';
     if (isVideoUrl(media.full)) {
       return '<video src="' + escapeHtml(media.full) + '" controls playsinline preload="none"' + dimensions + (media.poster ? ' poster="' + escapeHtml(media.poster) + '"' : '') + '></video>';
@@ -2805,8 +2839,8 @@
   function openMomentLightbox(img) {
     var card = img.closest('.moment-card');
     if (!card) return false;
-    var images = displayAttachments(card).map(function (media) { return media.full; })
-      .filter(function (url) { return !isVideoUrl(url); });
+    var images = displayAttachments(card).filter(function (media) { return !media.download && !isVideoUrl(media.full); })
+      .map(function (media) { return media.full; });
     if (!images.length) return false;
     var startAt = Math.max(0, images.indexOf(img.dataset.orig));
     var lb = getMomentsLightbox();
@@ -2840,7 +2874,7 @@
       var moreBox = e.target.closest('.moment-media-more');
       if (moreBox) mediaImg = moreBox.querySelector('img');
     }
-    if (mediaImg) {
+    if (mediaImg && !mediaImg.hasAttribute('data-heic')) {
       e.stopPropagation();
       e.preventDefault();
       openMomentLightbox(mediaImg);
@@ -2952,6 +2986,7 @@
   listEl.addEventListener('error', function (e) {
     var el = e.target;
     if (!el || el.tagName !== 'IMG') return;
+    if (el.hasAttribute('data-heic')) { el.remove(); return; }
     /* 头像加载失败 → 回退字母占位 (破图图标替换为同尺寸字母块) */
     if (el.dataset.fb && !el.dataset.fbDone) {
       el.dataset.fbDone = '1';
@@ -3150,7 +3185,7 @@
       var pendingMedia = [];
       saveCard.querySelectorAll('.mem-item').forEach(function (item) {
         var uid = item.dataset.fileUid;
-        if (uid && editMediaFiles[uid]) pendingMedia.push({ file: editMediaFiles[uid], url: item.dataset.url || undefined });
+        if (uid && editMediaFiles[uid]) pendingMedia.push({ file: editMediaFiles[uid], url: item.dataset.url || undefined, operationId:item.dataset.operationId });
         else pendingMedia.push(item.dataset.url || '');
       });
       if (!nextContent && !pendingMedia.length) {
@@ -3168,7 +3203,7 @@
           content: nextContent,
           media: pendingMedia.map(function (item, index) {
             return item && item.file
-              ? { url:item.url, file: item.file, fileName: item.file.name, fileType: item.file.type, lastModified: item.file.lastModified || Date.now(), operationId: 'edit-' + saveId + '-' + window.PwaSync.uuid() + '-' + index }
+              ? { url:item.url, file: item.file, fileName: item.file.name, fileType: item.file.type, lastModified: item.file.lastModified || Date.now(), operationId: item.operationId || ('edit-' + saveId + '-' + window.PwaSync.uuid() + '-' + index), publicMedia:!!publicMediaAccept }
               : item;
           }).filter(function (item) { return typeof item !== 'string' || item; }),
           updated_at: new Date().toISOString()
@@ -3196,7 +3231,9 @@
       }
       var editorId = currentUser.id;
       var uploads = pendingMedia.map(function (m) {
-        if (m && m.file && !m.url) return window.Admin.uploadMedia(m.file).then(function (r) { return r.public_url || r; });
+        if (m && m.file && !m.url) return (publicMediaAccept
+          ? window.Admin.uploadPublicMedia(m.file, {operationId:m.operationId, expectedUserId:editorId})
+          : window.Admin.uploadMedia(m.file)).then(function (r) { return r.public_url || r; });
         return null;
       });
       Promise.all(uploads.map(function (p) { return p || Promise.resolve(null); }))
@@ -3444,7 +3481,9 @@
       var addList = input.closest('.moment-edit-panel');
       var listWrap = addList && addList.querySelector('[data-edit-media-list]');
       if (listWrap) {
-        files.forEach(function (file) { appendEditMediaItem(listWrap, file); });
+        var add = function (file) { appendEditMediaItem(listWrap, file); };
+        if (publicMediaAccept) publicFileSelection(input, addList.querySelector('[data-moment-edit-error]'), add);
+        else files.forEach(add);
         refreshEditSortable(addList);
       }
       input.value = '';
@@ -3453,6 +3492,10 @@
   });
 
   /* 编辑面板地点: 搜索输入 (防抖 300ms) */
+  listEl.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-edit-pick-media]');
+    if (button) button.parentElement.querySelector('[data-edit-media-add]').click();
+  });
   listEl.addEventListener('input', function (e) {
     var search = e.target.closest('[data-edit-loc-search]');
     if (!search) return;

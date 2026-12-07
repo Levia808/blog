@@ -359,7 +359,16 @@
       if (!item || !item.file) { if (item && item.url) urls.push(item.url); continue; }
       var operationId = item.operationId || (task.id + '-' + i);
       var file = restoreFile(item.file, item);
-      var uploaded = await uploadMedia(file, operationId, task);
+      var uploaded;
+      if (item.publicMedia) {
+        progress(task, '正在处理并上传附件');
+        uploaded = await window.Admin.uploadPublicMedia(file, {
+          operationId: operationId, expectedUserId: task.userId,
+          assertActive: function () { return assertClaim(task); }
+        });
+      } else {
+        uploaded = await uploadMedia(file, operationId, task);
+      }
       var url = uploaded && (uploaded.public_url || uploaded.publicUrl) || uploaded;
       urls.push(url);
       entries[i] = Object.assign({}, item, { url: url, operationId: operationId });

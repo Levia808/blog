@@ -136,11 +136,13 @@
             <div class="an-actions">
               <a class="btn" href="{{ site.Params.mediaInbox }}" target="_blank" rel="noopener noreferrer">服务器媒体库</a>
               {{ with site.Params.mediaInbox }}<button type="button" class="btn btn-primary" data-server-media="{{ . }}">选用服务器媒体</button>{{ end }}
+              <button type="button" id="adminMediaUpload" class="btn btn-primary" aria-describedby="adminPublicMediaHint">上传公开媒体</button>
               <button type="button" id="adminMediaGithubAuth" class="btn">GitHub 授权</button>
               <button type="button" class="btn" data-admin-refresh="media">刷新</button>
             </div>
           </div>
-          <p class="hint">连接私有网络后，可上传原件、预览处理结果并选用公开副本。只有确认发布的副本才会随站点部署。</p>
+          <input type="file" id="adminMediaInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,.heic,.heif" multiple hidden>
+          <p class="hint" id="adminPublicMediaHint">公开上传会即时生成可访问的链接。原件直传可能保留拍摄信息 · 单文件 25 MiB。私密原件请选择服务器媒体库。</p>
           <p class="hint" id="adminMediaStatus" role="status"></p>
           <p class="auth-error" id="adminMediaError" role="alert" hidden></p>
           <div class="media-grid" id="adminMediaGrid"></div>
