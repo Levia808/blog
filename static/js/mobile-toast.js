@@ -1,10 +1,8 @@
 (function () {
   'use strict';
-  var mobile = window.matchMedia('(max-width: 768px)');
   var region;
   var timer;
   window.showMobileToast = function (message) {
-    if (!mobile.matches) return false;
     if (!region) {
       region = document.createElement('div');
       region.className = 'mobile-toast-region';

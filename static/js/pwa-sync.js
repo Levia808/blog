@@ -778,42 +778,9 @@
   function notifyFailure(task, message) {
     if (!task || shownFailures[task.id]) return;
     shownFailures[task.id] = true;
-    var root = document.getElementById('pwaSyncRecoveries');
-    if (!root) {
-      root = document.createElement('div');
-      root.id = 'pwaSyncRecoveries';
-      root.className = 'pwa-sync-recoveries';
-      root.setAttribute('aria-live', 'polite');
-      document.body.appendChild(root);
+    if (window.showMobileToast) {
+      window.showMobileToast((message || task.lastError || '同步未完成') + '。内容仍保存在此设备。');
     }
-    var box = document.createElement('aside');
-    box.className = 'pwa-sync-recovery';
-    box.dataset.taskId = task.id;
-    box.setAttribute('role', 'alert');
-    var copy = document.createElement('div');
-    copy.className = 'pwa-sync-recovery-copy';
-    copy.textContent = (message || task.lastError || '同步未完成') + ' 内容仍保存在此设备。';
-    var actions = document.createElement('div');
-    actions.className = 'pwa-sync-recovery-actions';
-    var retryButton = document.createElement('button');
-    retryButton.type = 'button'; retryButton.textContent = '重试';
-    retryButton.addEventListener('click', function () {
-      retryButton.disabled = true;
-      retry(task.id).then(function () { box.remove(); }).catch(function () { retryButton.disabled = false; });
-    });
-    var discardButton = document.createElement('button');
-    discardButton.type = 'button'; discardButton.textContent = '撤销';
-    discardButton.addEventListener('click', function () {
-      discardButton.disabled = true;
-      if (window.confirm && !window.confirm('撤销此本地待办？此内容将从本机队列删除。')) { discardButton.disabled = false; return; }
-      discard(task.id).then(function () { box.remove(); }).catch(function () { discardButton.disabled = false; });
-    });
-    var closeButton = document.createElement('button');
-    closeButton.type = 'button'; closeButton.className = 'pwa-sync-dismiss';
-    closeButton.setAttribute('aria-label', '关闭提示'); closeButton.textContent = '×';
-    closeButton.addEventListener('click', function () { box.remove(); });
-    actions.appendChild(retryButton); actions.appendChild(discardButton); actions.appendChild(closeButton);
-    box.appendChild(copy); box.appendChild(actions); root.appendChild(box);
   }
 
   function resume(userId) {
@@ -821,8 +788,6 @@
     var nextUserId = userId || null;
     if (activeUserId !== nextUserId) {
       shownFailures = Object.create(null);
-      var oldRecoveries = document.getElementById('pwaSyncRecoveries');
-      if (oldRecoveries) oldRecoveries.remove();
     }
     activeUserId = nextUserId;
     emit('changed', {});

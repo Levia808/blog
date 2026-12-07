@@ -1095,7 +1095,7 @@
 
   var noticeTimer = null;
   function flashNotice(text, tone) {
-    if (tone === 'success' && window.showMobileToast && window.showMobileToast(text)) return;
+    if (window.showMobileToast && window.showMobileToast(text)) return;
     hintEl.hidden = false;
     hintEl.textContent = text;
     hintEl.style.color = tone === 'success' ? 'var(--accent)' : 'var(--danger)';
