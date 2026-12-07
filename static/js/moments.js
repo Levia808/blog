@@ -1095,6 +1095,7 @@
 
   var noticeTimer = null;
   function flashNotice(text, tone) {
+    if (tone === 'success' && window.showMobileToast && window.showMobileToast(text)) return;
     hintEl.hidden = false;
     hintEl.textContent = text;
     hintEl.style.color = tone === 'success' ? 'var(--accent)' : 'var(--danger)';
@@ -2163,6 +2164,7 @@
         .select();
       if (result.error) throw result.error;
       showComposer(false);
+      if (window.showMobileToast) window.showMobileToast('动态已发布');
       await loadMoments();
     } catch (error) {
       mcError.textContent = error.status === 425 ? '附件正在部署，内容已保留。请稍后再次发布。' : (error.message || '发布失败，请重试。');

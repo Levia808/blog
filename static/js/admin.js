@@ -58,6 +58,7 @@
   }
 
   function showToast(message, type) {
+    if (window.showMobileToast && window.showMobileToast(message)) return;
     var wrap = document.getElementById('toastWrap');
     if (!wrap) return;
     var toast = document.createElement('div');

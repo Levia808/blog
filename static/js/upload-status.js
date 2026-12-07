@@ -78,7 +78,17 @@
       }
       if (name === 'synced' && detail.task) {
         delete liveProgress[detail.task.id];
-        if (detail.task.type === 'repository.media') {
+        var message = {
+          'repository.media': '媒体已发布，可在其他设备查看。',
+          'moment.create': '动态已发布',
+          'moment.update': '动态修改已同步',
+          'moment.delete': '动态已删除',
+          'moment.visibility': '可见性已更新',
+          'profile.update': '个人资料已更新',
+          'profile.avatar': '头像已更新'
+        }[detail.task.type];
+        var shown = message && window.showMobileToast && window.showMobileToast(message);
+        if (detail.task.type === 'repository.media' && !shown) {
           ensurePanel();
           var receipt = document.getElementById('uploadPublishReceipt');
           if (!receipt) { receipt = element('p', '', 'upload-publish-receipt'); receipt.id = 'uploadPublishReceipt'; document.body.appendChild(receipt); }
