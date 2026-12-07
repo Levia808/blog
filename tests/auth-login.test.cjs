@@ -8,9 +8,12 @@ async function testOAuth() {
   const calls = [];
   let status = 200, message = '', offline = false, hang = false, oauthError = null;
   const window = { location: { origin: 'https://l3via.cc.cd', hostname: 'l3via.cc.cd' },
-    localStorage: {}, supabase: { createClient: () => ({ auth: { signInWithOAuth: async (options) => {
+    localStorage: {}, supabase: { createClient: (_url, _key, options) => {
+      assert.equal(options.auth.flowType, 'pkce', 'OAuth returns a one-time authorization code, rather than tokens in the URL');
+      return { auth: { signInWithOAuth: async (options) => {
       calls.push(options); return { data: {}, error: oauthError };
-    } } }) } };
+      } } };
+    } } };
   const context = vm.createContext({ window, AbortController, setTimeout: (fn) => setTimeout(fn, 5), clearTimeout,
     fetch: async (url, options) => {
       assert.equal(url, 'https://pbmmnnlxjzttukhfgcfu.supabase.co/auth/v1/health');

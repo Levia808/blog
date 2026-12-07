@@ -23,6 +23,7 @@ var blogSupabase = window.blogSupabase || window.supabase.createClient(SUPABASE_
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: true,
+    flowType: 'pkce',
     storage: window.localStorage
   }
 });
