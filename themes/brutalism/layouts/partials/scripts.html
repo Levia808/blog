@@ -1,45 +1,45 @@
 
 {{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}<div class="site-scroll-indicator" data-scroll-indicator aria-hidden="true" hidden></div>
-<script defer src="{{ "js/scroll-indicator.js" | relURL }}?v={{ now.Unix }}"></script>
+<script defer src="{{ "js/scroll-indicator.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/scroll-indicator.js" "static/js/scroll-indicator.js" }}"></script>
 {{- if not (eq .Layout "admin") }}
 {{ partial "search-overlay.html" . }}
 {{- end }}
 {{- if $P.auth }}
-<link rel="stylesheet" href="{{ "css/mobile-toast.css" | relURL }}?v={{ now.Unix }}">
-<script defer src="{{ "js/mobile-toast.js" | relURL }}?v={{ now.Unix }}"></script>
+<link rel="stylesheet" href="{{ "css/mobile-toast.css" | relURL }}?v={{ partialCached "asset-version.html" "static/css/mobile-toast.css" "static/css/mobile-toast.css" }}">
+<script defer src="{{ "js/mobile-toast.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/mobile-toast.js" "static/js/mobile-toast.js" }}"></script>
 <script defer src="{{ "vendor/pinned/supabase-2.120.0.min.js" | relURL }}"></script>
 <script>window.BLOG_MEDIA_ORIGIN = {{ site.Params.mediaOrigin | default "" | jsonify | safeJS }}; window.BLOG_PRIVATE_MEDIA_ONLY = {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}true{{ else }}false{{ end }};</script>
 <script>window.BLOG_MEDIA_BACKEND = {{ site.Params.mediaBackend | default "" | jsonify | safeJS }}; window.BLOG_PAGES_MEDIA_ORIGIN = {{ site.Params.pagesMediaOrigin | default "https://blog-go3.pages.dev" | jsonify | safeJS }};</script>
-<script defer src="{{ "js/media-policy.js" | relURL }}?v={{ now.Unix }}"></script>
-<script defer src="{{ "js/github-media.js" | relURL }}?v={{ now.Unix }}"></script>
-<script defer src="{{ "js/media-storage.js" | relURL }}?v={{ now.Unix }}"></script>
-{{- if fileExists "static/js/supabase.js" }}<script defer src="{{ "js/supabase.js" | relURL }}?v={{ now.Unix }}"></script>{{ end }}
-<script defer src="{{ "js/avatar-cache.js" | relURL }}?v={{ now.Unix }}"></script>
-{{- if fileExists "static/js/auth-ui.js" }}<script defer src="{{ "js/auth-ui.js" | relURL }}?v={{ now.Unix }}"></script>{{ end }}
+<script defer src="{{ "js/media-policy.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/media-policy.js" "static/js/media-policy.js" }}"></script>
+<script defer src="{{ "js/github-media.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/github-media.js" "static/js/github-media.js" }}"></script>
+<script defer src="{{ "js/media-storage.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/media-storage.js" "static/js/media-storage.js" }}"></script>
+{{- if fileExists "static/js/supabase.js" }}<script defer src="{{ "js/supabase.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/supabase.js" "static/js/supabase.js" }}"></script>{{ end }}
+<script defer src="{{ "js/avatar-cache.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/avatar-cache.js" "static/js/avatar-cache.js" }}"></script>
+{{- if fileExists "static/js/auth-ui.js" }}<script defer src="{{ "js/auth-ui.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/auth-ui.js" "static/js/auth-ui.js" }}"></script>{{ end }}
 {{- end }}
 {{- if and $P.comments (not (eq .Layout "admin")) (fileExists "static/js/comments.js") }}
-<script defer src="{{ "js/comments.js" | relURL }}?v={{ now.Unix }}"></script>
+<script defer src="{{ "js/comments.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/comments.js" "static/js/comments.js" }}"></script>
 {{- end }}
 {{- if not (eq .Layout "admin") }}
 {{ partial "float-player.html" . }}
 {{- end }}
 {{- if and $P.auth (fileExists "static/js/pwa-sync.js") }}
-<script defer src="{{ "js/pwa-sync.js" | relURL }}?v={{ now.Unix }}"></script>
-<script defer src="{{ "js/upload-status.js" | relURL }}?v={{ now.Unix }}"></script>
+<script defer src="{{ "js/pwa-sync.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/pwa-sync.js" "static/js/pwa-sync.js" }}"></script>
+<script defer src="{{ "js/upload-status.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/upload-status.js" "static/js/upload-status.js" }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "moments") (fileExists "static/js/moments.js") }}
 {{- with resources.Get "media-feed.json" }}
 <script>window.BLOG_REVIEWED_MEDIA = {{ . | transform.Unmarshal | jsonify | safeJS }};</script>
 {{- end }}
-<script defer src="{{ "js/moments.js" | relURL }}?v={{ now.Unix }}"></script>
+<script defer src="{{ "js/moments.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/moments.js" "static/js/moments.js" }}"></script>
 {{- if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}
-<link rel="stylesheet" href="{{ "css/server-media-publish.css" | relURL }}?v={{ now.Unix }}">
-<script defer src="{{ "js/server-media-publish.js" | relURL }}?v={{ now.Unix }}"></script>
+<link rel="stylesheet" href="{{ "css/server-media-publish.css" | relURL }}?v={{ partialCached "asset-version.html" "static/css/server-media-publish.css" "static/css/server-media-publish.css" }}">
+<script defer src="{{ "js/server-media-publish.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/server-media-publish.js" "static/js/server-media-publish.js" }}"></script>
 {{- end }}
 {{- end }}
 {{- if and $P.auth (eq .Layout "profile") (fileExists "static/js/profile.js") }}
-<script defer src="{{ "js/profile.js" | relURL }}?v={{ now.Unix }}"></script>
+<script defer src="{{ "js/profile.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/profile.js" "static/js/profile.js" }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "admin") }}
-{{- if fileExists "static/js/admin.js" }}<script defer src="{{ "js/admin.js" | relURL }}?v={{ now.Unix }}"></script>{{ end }}
+{{- if fileExists "static/js/admin.js" }}<script defer src="{{ "js/admin.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/admin.js" "static/js/admin.js" }}"></script>{{ end }}
 {{- end }}

@@ -77,7 +77,7 @@
 {{- if $f }}
 <article class="post-card-fullscreen{{ if $pcfVideo }} pcf-video-card{{ end }} pcf-align-{{ .Params.entry_align | default "left-bottom" }} pcf-font-{{ $fontClass }}{{ if .Params.entry_hide_title }} pcf-hide-title{{ end }}{{ if $bgImg }} has-bg{{ end }}" data-component="clickable-card" data-variant="fullscreen" data-title-effect="{{ $titleEffect }}" data-reveal{{ if $bgImg }} data-bg="{{ $bgImg }}"{{ end }}>
   {{- if $pcfVideo }}
-  <video class="pcf-video" src="{{ $pcfVideo }}" muted playsinline loop preload="metadata" aria-hidden="true"></video>
+  <video class="pcf-video" data-src="{{ $pcfVideo }}" muted playsinline loop preload="none" aria-hidden="true"></video>
   <div class="video-loading" data-video-loading aria-hidden="true"><span class="galaxy-spinner"></span></div>
   <div class="pcf-video-bar" aria-hidden="true"><div class="pcf-video-bar-fill"></div></div>
   {{- end }}
@@ -106,7 +106,7 @@
   <a class="pcf-link" href="{{ .RelPermalink }}">
     <div class="pcf-media" aria-hidden="true">
       {{- if $pcfVideo }}
-      <video class="pcf-video" src="{{ $pcfVideo }}" muted playsinline loop preload="metadata"{{ if $bgImg }} poster="{{ $bgImg }}"{{ end }}></video>
+      <video class="pcf-video" data-src="{{ $pcfVideo }}" muted playsinline loop preload="none"{{ if $bgImg }} poster="{{ $bgImg }}"{{ end }}></video>
       <div class="video-loading" data-video-loading aria-hidden="true"><span class="galaxy-spinner"></span></div>
       <div class="pcf-video-bar" aria-hidden="true"><div class="pcf-video-bar-fill"></div></div>
       {{- else if $img }}

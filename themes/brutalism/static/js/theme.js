@@ -1260,7 +1260,7 @@
   function initPcfVideo() {
     var videos = document.querySelectorAll('.post-card-fullscreen.pcf-video-card video.pcf-video, .post-card-feature.pcf-video-card video.pcf-video');
     if (!videos.length) return;
-    videos.forEach(function (video, i) {
+    videos.forEach(function (video) {
       var bar = video.parentElement.querySelector('.pcf-video-bar-fill');
       if (bar) {
         video.addEventListener('timeupdate', function () {
@@ -1271,6 +1271,7 @@
       }
       var tryPlay = function () {
         if (reducedMotion) return;
+        if (!video.hasAttribute('src')) video.src = video.dataset.src;
         var pr = video.play();
         if (pr) pr.catch(function () { /* 自动播放被策略拦截时静默 */ });
       };
@@ -1285,19 +1286,16 @@
         featureCard.addEventListener('focusout', tryPause);
         return;
       }
-      if (i === 0) {
-        tryPlay();
-      } else if ('IntersectionObserver' in window) {
+      if ('IntersectionObserver' in window) {
         var io = new IntersectionObserver(function (entries) {
           entries.forEach(function (e) {
             if (e.isIntersecting) { tryPlay(); } else { tryPause(); }
           });
-        }, { rootMargin: '200px 0px' });
+        });
         io.observe(video);
+      } else if (video.getBoundingClientRect().top < window.innerHeight) {
+        tryPlay();
       }
-      video.addEventListener('loadeddata', function () {
-        if (i === 0 || video.dataset.inView === '1') tryPlay();
-      });
     });
   }
 

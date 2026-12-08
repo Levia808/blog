@@ -1,14 +1,5 @@
 {{- with hugo.Data.player -}}
-{{- /* Keep CSS and JS cache versions tied to their own source files. */ -}}
-{{- $playerCssVersion := now.UnixMilli -}}
-{{- with os.Stat "static/float-player/float-player.css" -}}
-{{- $playerCssVersion = .ModTime.UnixMilli -}}
-{{- end -}}
-{{- $playerJsVersion := now.UnixMilli -}}
-{{- with os.Stat "static/float-player/float-player.js" -}}
-{{- $playerJsVersion = .ModTime.UnixMilli -}}
-{{- end -}}
-<link rel="stylesheet" href="{{ "float-player/float-player.css" | relURL }}?v={{ $playerCssVersion }}">
+<link rel="stylesheet" href="{{ "float-player/float-player.css" | relURL }}?v={{ partialCached "asset-version.html" "static/float-player/float-player.css" "static/float-player/float-player.css" }}">
 {{- with .proxyBase }}
 <link rel="preconnect" href="{{ . }}" crossorigin>
 <link rel="dns-prefetch" href="{{ . }}">
@@ -56,5 +47,5 @@ window.__FLOAT_PLAYER_CONFIG.libraryUrl = {{ (resources.FromString "published-mu
 </script>
 {{- $backgroundPlayer := resources.Get "js/float-player-background.js" | fingerprint }}
 <script src="{{ $backgroundPlayer.RelPermalink }}" defer></script>
-<script src="{{ "float-player/float-player.js" | relURL }}?v={{ $playerJsVersion }}" defer></script>
+<script src="{{ "float-player/float-player.js" | relURL }}?v={{ partialCached "asset-version.html" "static/float-player/float-player.js" "static/float-player/float-player.js" }}" defer></script>
 {{- end -}}
