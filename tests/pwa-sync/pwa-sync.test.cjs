@@ -237,7 +237,7 @@ async function flush(app) { await app.window.PwaSync.flush(); }
     return { public_url: 'https://storage.test/' + options.operationId + '.png' };
   };
   await app.window.PwaSync.enqueue('user-a', 'moment.create', {
-    moment: { id: 'legacy-image', media: [{file:image, operationId:'legacy-image-op'}] }
+    moment: { id: 'legacy-image', media: [{file:image, operationId:'legacy-image-op', publicMedia:false}] }
   });
   await flush(app);
   assert.equal(rowsFor('moments').get('legacy-image').media[0], 'https://storage.test/legacy-image-op.png');

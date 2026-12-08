@@ -278,7 +278,7 @@
       return (stage ? stage + '：' : '') + '网络请求失败或超时，待办保留，可重试。';
     }
     if (error && error.name === 'QuotaExceededError') return '设备空间不足；内容仍保存在待办中，请释放空间后重试。';
-    if (/permission|rls|row.level|not allowed|forbidden|42501/i.test(text)) return '当前账号没有此操作权限；原内容保留，可重试或撤销。';
+    if ([401, 403].includes(Number(error && (error.status || error.statusCode))) || String(error && error.code) === '42501' || /permission|rls|row.level|not allowed|forbidden/i.test(text)) return (stage ? stage + '：' : '') + '服务端拒绝了当前账号的操作。';
     if (/invalid|malformed|22023|validation/i.test(text)) return '服务端未接受这项内容；原内容保留，可修改后重试或撤销。';
     return text.length > 140 ? text.slice(0, 137) + '…' : text;
   }
@@ -367,11 +367,12 @@
       var operationId = item.operationId || (task.id + '-' + i);
       var file = restoreFile(item.file, item);
       var uploaded;
-      // Older public composer drafts predate the storage flag.
-      var legacyPublic = task.type === 'moment.create' && item.publicMedia === undefined &&
+      // New moments use the public visibility default; older drafts may carry a stale false flag.
+      var publicCreate = task.type === 'moment.create' &&
+        (!task.payload.moment.visibility || task.payload.moment.visibility === 'public') &&
         window.BLOG_MEDIA_BACKEND === 'github-pages' && window.Admin.publicMediaType &&
         window.Admin.publicMediaType(file);
-      if (item.publicMedia || legacyPublic) {
+      if (item.publicMedia || publicCreate) {
         progress(task, '正在处理并上传附件');
         uploaded = await window.Admin.uploadPublicMedia(file, {
           operationId: operationId, expectedUserId: task.userId,
@@ -799,7 +800,7 @@
     if (!task || shownFailures[task.id]) return;
     shownFailures[task.id] = true;
     if (window.showMobileToast) {
-      window.showMobileToast((message || task.lastError || '同步未完成') + '。内容仍保存在此设备。');
+      window.showMobileToast((message || task.lastError || '同步未完成').replace(/[。！.!]+$/, '') + '。内容仍保存在此设备。');
     }
   }
 
