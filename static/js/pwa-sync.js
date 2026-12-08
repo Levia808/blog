@@ -58,6 +58,7 @@
   };
 
   function progress(task, stage, event) {
+    task.syncStage = stage;
     var value = event && event.total > 0 ? Math.min(1, event.loaded / event.total) : null;
     emit('progress', { task: task, stage: stage, progress: value });
   }
@@ -269,10 +270,13 @@
     } catch (_) { return file; }
   }
 
-  function messageOf(error) {
+  function messageOf(error, stage) {
     var text = error && (error.message || error.error_description || error.details);
     text = String(text || '同步失败');
     if (Number(error && (error.status || error.statusCode)) === 402 || /exceed_storage_size_quota|Service for this project is restricted/i.test(text)) return 'Supabase 存储超额限制尚未解除；内容已存本机，恢复后请重试。';
+    if (/load failed|failed to fetch|networkerror|network request failed|aborterror|operation was aborted|signal is aborted/i.test(text)) {
+      return (stage ? stage + '：' : '') + '网络请求失败或超时，待办保留，可重试。';
+    }
     if (error && error.name === 'QuotaExceededError') return '设备空间不足；内容仍保存在待办中，请释放空间后重试。';
     if (/permission|rls|row.level|not allowed|forbidden|42501/i.test(text)) return '当前账号没有此操作权限；原内容保留，可重试或撤销。';
     if (/invalid|malformed|22023|validation/i.test(text)) return '服务端未接受这项内容；原内容保留，可修改后重试或撤销。';
@@ -371,6 +375,7 @@
         progress(task, '正在处理并上传附件');
         uploaded = await window.Admin.uploadPublicMedia(file, {
           operationId: operationId, expectedUserId: task.userId,
+          onStage: function (stage) { progress(task, stage); },
           assertActive: function () { return assertClaim(task); }
         });
       } else {
@@ -607,12 +612,12 @@
         var delay = Math.min(5 * 60 * 1000, 1500 * Math.pow(2, Math.min(current.attempts - 1, 8)));
         current.status = 'queued';
         current.nextAttemptAt = now + delay;
-        current.lastError = messageOf(error);
+        current.lastError = messageOf(error, task.syncStage);
         store.put(current);
         return { retryAt: current.nextAttemptAt, task: current };
       }
       current.status = 'failed'; current.failedAt = now;
-      current.lastError = messageOf(error);
+      current.lastError = messageOf(error, task.syncStage);
       store.put(current);
       return { retryAt: 0, task: current, failed: true };
     }).then(function (transition) {

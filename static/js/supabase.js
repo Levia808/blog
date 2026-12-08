@@ -24,7 +24,25 @@ var publicMediaTypes = {
   heic:'image/heic', heif:'image/heif', mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime'
 };
 
+// Bound requests so a stalled connection can release the outbox and retry.
+async function fetchWithDeadline(input, init = {}) {
+  const controller = new AbortController();
+  const signal = init.signal || input?.signal;
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener('abort', abort, {once:true});
+  const upload = String(input?.url || input).includes('/storage/v1/object/') && init.method === 'POST';
+  const timer = setTimeout(abort, upload ? 180000 : 25000);
+  try {
+    return await fetch(input, {...init, signal:controller.signal});
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
 var blogSupabase = window.blogSupabase || window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: {fetch: fetchWithDeadline},
   auth: {
     autoRefreshToken: true,
     persistSession: true,
@@ -556,6 +574,7 @@ var Admin = window.Admin = {
     const mime = this.publicMediaType(file);
     if (!mime) throw new Error('请选择 JPG、PNG、WebP、GIF、AVIF、HEIC、HEIF 或 MP4、WebM、MOV 文件。');
     if (!file.size || file.size > 25 * 1024 * 1024) throw new Error('单个文件上限 25 MiB。请先压缩或缩短视频后重试。');
+    options.onStage?.('验证上传身份');
     const session = await window.Auth.session();
     const owner = options.expectedUserId || session?.user?.id;
     const assertOwner = async () => {
@@ -571,6 +590,7 @@ var Admin = window.Admin = {
     const source = file.type === mime ? file : new File([file], file.name, {type:mime});
     let upload = source;
     if (mime.startsWith('image/')) {
+      options.onStage?.('压缩图片');
       const pair = await this.compressImage(source).catch(() => source);
       if (pair.original && pair.original.size < source.size) upload = pair.original;
     }
@@ -581,16 +601,19 @@ var Admin = window.Admin = {
     const storage = blogSupabase.storage.from(publicMediaBucket);
     const register = () => blogSupabase.rpc('register_blog_public_media', {p_path:path, p_file_name:file.name});
     await assertOwner();
+    options.onStage?.('检查媒体空间');
     if (await this.publicMediaUsage() + upload.size > 750000000) {
       const previous = await register();
       if (!previous.error) return previous.data;
       throw new Error('公开媒体已达到站点储存预算。请在后台清理不用的文件后重试。');
     }
     await assertOwner();
+    options.onStage?.('上传图片或视频');
     const {error} = await storage.upload(path, upload, {upsert:false, contentType:upload.type, cacheControl:'3600'});
     // A retry may be completing registration after Storage already accepted the bytes.
     if (error && Number(error.statusCode || error.status) !== 409 && !/^(?:Duplicate|KeyAlreadyExists)$/i.test(error.error || '')) throw error;
     await assertOwner();
+    options.onStage?.('登记附件');
     const result = await register();
     if (result.error) throw result.error;
     return result.data;
