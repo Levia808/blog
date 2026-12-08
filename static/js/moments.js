@@ -1511,7 +1511,7 @@
     if (commentsOpen === undefined) commentsOpen = commentCount > 0;
     var canManage = canManageMoment(moment);
     var syncMark = moment.localSync === 'failed'
-      ? '<span class="moment-sync-failed" role="img" aria-label="尚未上传：同步失败" title="尚未上传：同步失败">!</span>'
+      ? '<button type="button" class="moment-sync-failed" data-moment-sync-retry="' + escapeHtml(moment.localTaskId) + '" aria-label="重试同步" title="重试同步">↻</button>'
       : moment.localSync
         ? '<span class="galaxy-spinner moment-sync-spinner" role="img" aria-label="尚未同步" title="尚未同步"></span>'
         : '';
@@ -1667,7 +1667,8 @@
         var draft = p.moment;
         var created = Object.assign({}, draft, {
           profiles: currentProfile || {},
-          localSync: task.status === 'failed' ? 'failed' : 'pending',
+          localSync: task.status === 'failed' || task.lastError && task.status === 'queued' ? 'failed' : 'pending',
+          localTaskId: task.id,
           media: taskMediaForView(task, draft.media),
           moment_likes: [], moment_comments: []
         });
@@ -1677,7 +1678,8 @@
         byId[p.id].media = taskMediaForView(task, p.media);
         if (p.locationDirty) byId[p.id].location = p.location || null;
         byId[p.id].updated_at = p.updated_at;
-        byId[p.id].localSync = task.status === 'failed' ? 'failed' : 'pending';
+        byId[p.id].localSync = task.status === 'failed' || task.lastError && task.status === 'queued' ? 'failed' : 'pending';
+        byId[p.id].localTaskId = task.id;
       } else if (task.type === 'moment.delete') {
         ordered = ordered.filter(function (moment) { if (moment.id !== p.id) return true; delete byId[p.id]; return false; });
       } else if (task.type === 'moment.visibility' && byId[p.id]) {
@@ -1814,7 +1816,7 @@
   function bindPwaMomentSyncEvents() {
     if (!window.PwaSync || !window.PwaSync.enabled) return;
     window.PwaSync.on('changed', function () { if (currentUser) loadMoments(); });
-    ['synced', 'failure', 'discarded'].forEach(function (eventName) {
+    ['synced', 'failure', 'retrying', 'discarded'].forEach(function (eventName) {
       window.PwaSync.on(eventName, function (detail) {
         if (!currentUser || !detail.task || detail.task.userId !== currentUser.id) return;
         if (eventName === 'synced') rememberSyncedMomentTask(detail.task, detail.result);
@@ -1943,6 +1945,7 @@
       a: p.avatar_url || '',
       n: p.display_name || p.username || '',
       sync: m.localSync || null,
+      task: m.localTaskId || null,
       t: m.created_at
     });
   }
@@ -3106,6 +3109,17 @@
   });
 
   listEl.addEventListener('click', function (e) {
+    var retrySync = e.target.closest('[data-moment-sync-retry]');
+    if (retrySync) {
+      retrySync.disabled = true;
+      window.PwaSync.retry(retrySync.dataset.momentSyncRetry).then(function () {
+        flashNotice('正在重试同步', 'success');
+        return refreshPwaProjection();
+      }).catch(function (error) {
+        flashNotice(error.message || '暂时无法重试，请刷新后再试。');
+      }).finally(function () { retrySync.disabled = false; });
+      return;
+    }
     var manageToggle = e.target.closest('[data-moment-manage-toggle]');
     if (manageToggle) {
       var manageWrap = manageToggle.closest('.moment-manage');

@@ -228,6 +228,27 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   assert.deepEqual(uploadOperations, ['image-op-1'], 'uploads use a stable idempotency key');
   assert.equal(JSON.stringify(rowsFor('moments').get('image-draft').media), JSON.stringify(['https://media.test/user-a/image-op-1']));
 
+  // A legacy iOS draft and an edit with a local preview both upload their saved bytes.
+  app.window.BLOG_MEDIA_BACKEND = 'github-pages';
+  app.window.GitHubMedia = { published: async () => {} };
+  app.window.Admin.publicMediaType = () => 'image/png';
+  app.window.Admin.uploadPublicMedia = async (file, options) => {
+    assert.equal(await file.text(), 'small-image-payload');
+    return { public_url: 'https://storage.test/' + options.operationId + '.png' };
+  };
+  await app.window.PwaSync.enqueue('user-a', 'moment.create', {
+    moment: { id: 'legacy-image', media: [{file:image, operationId:'legacy-image-op'}] }
+  });
+  await flush(app);
+  assert.equal(rowsFor('moments').get('legacy-image').media[0], 'https://storage.test/legacy-image-op.png');
+  await app.window.PwaSync.enqueue('user-a', 'moment.update', {
+    id:'legacy-image', media:[{file:image, url:'blob:https://blog.test/device-preview', publicMedia:true, operationId:'edit-image-op'}]
+  });
+  await flush(app);
+  assert.equal(rowsFor('moments').get('legacy-image').media[0], 'https://storage.test/edit-image-op.png');
+  delete app.window.BLOG_MEDIA_BACKEND;
+  rowsFor('moments').delete('legacy-image');
+
   // Create/edit/delete/visibility/comment/like/profile executors reach the backend.
   await app.window.PwaSync.enqueue('user-a', 'moment.update', {
     id: 'draft-a', content: 'edited', media: [], updated_at: new Date().toISOString(), locationDirty: true, location: 'Shanghai'
@@ -296,6 +317,12 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   });
   await flush(app);
   assert.equal((await app.window.PwaSync.pending('user-a')).some((task) => task.payload.moment.id === 'network-draft' && task.nextAttemptAt > Date.now()), true);
+
+  const waitingDraft = (await app.window.PwaSync.pending('user-a')).find(task => task.payload.moment.id === 'network-draft');
+  forcedError = null;
+  await app.window.PwaSync.retry(waitingDraft.id);
+  await flush(app);
+  assert.equal(rowsFor('moments').has('network-draft'), true, 'manual retry bypasses backoff without replacing the draft');
 
   // Missing IndexedDB must be reported to the caller rather than silently dropping data.
   const noStorageApp = boot({ withIndexedDB: false });

@@ -355,12 +355,19 @@
     for (var i = 0; i < entries.length; i++) {
       var item = entries[i];
       if (typeof item === 'string') { urls.push(item); continue; }
-      if (item && item.url) { urls.push(item.url); continue; }
-      if (!item || !item.file) { if (item && item.url) urls.push(item.url); continue; }
+      if (item && item.url && !/^blob:/i.test(item.url)) { urls.push(item.url); continue; }
+      if (!item || !item.file) {
+        if (item && item.url) throw Object.assign(new Error('本机附件原件不可读取。'), {status: 400});
+        continue;
+      }
       var operationId = item.operationId || (task.id + '-' + i);
       var file = restoreFile(item.file, item);
       var uploaded;
-      if (item.publicMedia) {
+      // Older public composer drafts predate the storage flag.
+      var legacyPublic = task.type === 'moment.create' && item.publicMedia === undefined &&
+        window.BLOG_MEDIA_BACKEND === 'github-pages' && window.Admin.publicMediaType &&
+        window.Admin.publicMediaType(file);
+      if (item.publicMedia || legacyPublic) {
         progress(task, '正在处理并上传附件');
         uploaded = await window.Admin.uploadPublicMedia(file, {
           operationId: operationId, expectedUserId: task.userId,
@@ -747,7 +754,8 @@
       throw new Error('只能恢复当前账号自己的待办。');
     }
     var retried = await withTask(id, function (current, store) {
-      if (!current || current.userId !== task.userId || current.status !== 'failed') return null;
+      if (!current || current.userId !== task.userId ||
+          !(current.status === 'failed' || (current.status === 'queued' && current.lastError))) return null;
       current.status = 'queued'; current.attempts = 0; current.nextAttemptAt = 0; current.lastError = null;
       current.failedAt = null; current.lockId = null; current.leaseUntil = 0; current.updatedAt = Date.now();
       store.put(current);
