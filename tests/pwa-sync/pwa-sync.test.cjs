@@ -324,6 +324,24 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   await flush(app);
   assert.equal(rowsFor('moments').has('network-draft'), true, 'manual retry bypasses backoff without replacing the draft');
 
+  const originalUpload = app.window.Admin.uploadMedia;
+  app.window.Admin.uploadMedia = async () => { throw {status:503, message:'Storage temporarily unavailable'}; };
+  const delayed = await app.window.PwaSync.enqueue('user-a', 'moment.create', {
+    moment: {id:'delayed-photo', media:[{file:image}]}
+  });
+  await app.window.PwaSync.enqueue('user-a', 'moment.create', {
+    moment: {id:'independent-text', content:'unrelated', media:[]}
+  });
+  await flush(app);
+  assert.equal(rowsFor('moments').has('independent-text'), true);
+  const retained = (await app.window.PwaSync.pending('user-a')).find(task => task.id === delayed.id);
+  assert.match(retained.lastError, /Storage temporarily unavailable/);
+  assert.equal(await retained.payload.moment.media[0].file.text(), 'small-image-payload');
+  app.window.Admin.uploadMedia = originalUpload;
+  await app.window.PwaSync.retry(delayed.id);
+  await flush(app);
+  assert.equal(rowsFor('moments').has('delayed-photo'), true);
+
   // Missing IndexedDB must be reported to the caller rather than silently dropping data.
   const noStorageApp = boot({ withIndexedDB: false });
   await assert.rejects(noStorageApp.window.PwaSync.enqueue('user-a', 'profile.update', { values: { bio: 'x' } }), /不支持本地任务保存/);

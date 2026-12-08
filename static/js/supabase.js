@@ -497,6 +497,13 @@ var Admin = window.Admin = {
     return new Promise(function (resolve) {
       var url = URL.createObjectURL(file);
       var img = new Image();
+      var timer = setTimeout(finish, 8000);
+      function finish(result) {
+        clearTimeout(timer);
+        img.onload = img.onerror = null;
+        URL.revokeObjectURL(url);
+        resolve(result || file);
+      }
       img.onload = async function () {
         try {
           var nw = img.naturalWidth, nh = img.naturalHeight;
@@ -513,15 +520,14 @@ var Admin = window.Admin = {
           }
           var blobs = await Promise.all([render(2560, 0.88), render(600, 0.7)]);
           var name = file.name.replace(/\.[^.]+$/, '.webp');
-          if (!blobs[0] && !blobs[1]) { resolve(file); return; }
-          resolve({
+          if (!blobs[0] && !blobs[1]) { finish(file); return; }
+          finish({
             original: blobs[0] && blobs[0].size < file.size ? new File([blobs[0]], name, { type: 'image/webp' }) : file,
             preview: blobs[1] ? new File([blobs[1]], 'preview-' + name, { type: 'image/webp' }) : null
           });
-        } catch (_) { resolve(file); }
-        finally { URL.revokeObjectURL(url); }
+        } catch (_) { finish(file); }
       };
-      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.onerror = function () { finish(file); };
       img.src = url;
     });
   },

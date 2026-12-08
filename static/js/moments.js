@@ -1669,6 +1669,7 @@
           profiles: currentProfile || {},
           localSync: task.status === 'failed' || task.lastError && task.status === 'queued' ? 'failed' : 'pending',
           localTaskId: task.id,
+          localSyncError: task.lastError,
           media: taskMediaForView(task, draft.media),
           moment_likes: [], moment_comments: []
         });
@@ -1680,6 +1681,7 @@
         byId[p.id].updated_at = p.updated_at;
         byId[p.id].localSync = task.status === 'failed' || task.lastError && task.status === 'queued' ? 'failed' : 'pending';
         byId[p.id].localTaskId = task.id;
+        byId[p.id].localSyncError = task.lastError;
       } else if (task.type === 'moment.delete') {
         ordered = ordered.filter(function (moment) { if (moment.id !== p.id) return true; delete byId[p.id]; return false; });
       } else if (task.type === 'moment.visibility' && byId[p.id]) {
@@ -1820,6 +1822,9 @@
       window.PwaSync.on(eventName, function (detail) {
         if (!currentUser || !detail.task || detail.task.userId !== currentUser.id) return;
         if (eventName === 'synced') rememberSyncedMomentTask(detail.task, detail.result);
+        if (eventName === 'retrying' && detail.task.type.startsWith('moment.') && detail.task.attempts === 1) {
+          flashNotice(detail.task.lastError || '网络未响应，稍后自动重试。');
+        }
         loadMoments();
       });
     });
@@ -3112,8 +3117,10 @@
     var retrySync = e.target.closest('[data-moment-sync-retry]');
     if (retrySync) {
       retrySync.disabled = true;
+      var retryCard = retrySync.closest('[data-moment-id]');
+      var lastError = momentDataCache[retryCard.dataset.momentId]?.localSyncError;
       window.PwaSync.retry(retrySync.dataset.momentSyncRetry).then(function () {
-        flashNotice('正在重试同步', 'success');
+        flashNotice(lastError ? '正在重试。上次失败：' + lastError : '正在重试同步', 'success');
         return refreshPwaProjection();
       }).catch(function (error) {
         flashNotice(error.message || '暂时无法重试，请刷新后再试。');
@@ -3854,6 +3861,7 @@
       fabRaf = requestAnimationFrame(fabFrame);
     }
     function fabKick() {
+      if (reduceComposerMotion.matches) return;
       var dy = window.scrollY - fabLastY;
       fabLastY = window.scrollY;
       var speed = Math.max(-1, Math.min(1, dy / 10));

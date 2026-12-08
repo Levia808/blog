@@ -273,7 +273,7 @@
     var text = error && (error.message || error.error_description || error.details);
     text = String(text || '同步失败');
     if (Number(error && (error.status || error.statusCode)) === 402 || /exceed_storage_size_quota|Service for this project is restricted/i.test(text)) return 'Supabase 存储超额限制尚未解除；内容已存本机，恢复后请重试。';
-    if (/quota|storage|disk|space/i.test(text)) return '设备空间不足；内容仍保存在待办中，请释放空间后重试。';
+    if (error && error.name === 'QuotaExceededError') return '设备空间不足；内容仍保存在待办中，请释放空间后重试。';
     if (/permission|rls|row.level|not allowed|forbidden|42501/i.test(text)) return '当前账号没有此操作权限；原内容保留，可重试或撤销。';
     if (/invalid|malformed|22023|validation/i.test(text)) return '服务端未接受这项内容；原内容保留，可修改后重试或撤销。';
     return text.length > 140 ? text.slice(0, 137) + '…' : text;
@@ -548,17 +548,24 @@
         var nextAt = 0;
         req.onsuccess = function () {
           var tasks = (req.result || []).sort(function (a, b) { return a.createdAt - b.createdAt; });
+          var blockedCreate = false;
           for (var i = 0; i < tasks.length; i++) {
             var task = tasks[i];
+            // A new text post has its own ID and no dependency on a stalled upload.
+            if (blockedCreate && (task.type !== 'moment.create' || (task.payload.moment.media || []).length)) continue;
             if (task.status === 'failed') continue;
             if (task.status === 'processing' && Number(task.leaseUntil || 0) > now) {
               if (!nextAt || task.leaseUntil < nextAt) nextAt = task.leaseUntil;
-              break;
+              if (task.type !== 'moment.create') break;
+              blockedCreate = true;
+              continue;
             }
             if (task.status !== 'queued' && task.status !== 'processing') continue;
             if (task.status === 'queued' && Number(task.nextAttemptAt || 0) > now) {
               if (!nextAt || task.nextAttemptAt < nextAt) nextAt = task.nextAttemptAt;
-              break;
+              if (task.type !== 'moment.create') break;
+              blockedCreate = true;
+              continue;
             }
             // Expired leases are reclaimed directly in this read-write
             // transaction. A new per-claim token fences the old tab out.
@@ -642,7 +649,7 @@
       } catch (error) {
         var retryAt = await failTask(task, error);
         if (error && error.pwaDefer) return;
-        if (retryAt) { schedule(retryAt - Date.now()); return; }
+        if (retryAt) schedule(retryAt - Date.now());
       } finally {
         delete activeClaims[task.id];
         stopHeartbeat();

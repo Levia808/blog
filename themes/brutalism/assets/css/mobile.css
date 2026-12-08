@@ -162,10 +162,6 @@
   .site-main .moments-wrap .moments-login-wall { padding-block: 0 4px; }
   body.moments-page-view #main .moments-fab {
     bottom: calc(70px + env(safe-area-inset-bottom));
-    min-height: 44px;
-    border-color: var(--swiss-ink);
-    background: var(--swiss-ink);
-    color: var(--swiss-surface);
   }
   /* Leave the full 44px menu hit area available when both buttons are on the right. */
   .mobile-menu-layer[data-fab-edge="right"] ~ #main .moments-fab {
