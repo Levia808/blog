@@ -160,9 +160,6 @@
   .site-main .moments-list .moment-comment-input button { min-height: 44px; }
   .site-main .moments-page .list-header::after { content: none; }
   .site-main .moments-wrap .moments-login-wall { padding-block: 0 4px; }
-  body.moments-page-view #main .moments-fab {
-    bottom: calc(70px + env(safe-area-inset-bottom));
-  }
   /* Leave the full 44px menu hit area available when both buttons are on the right. */
   .mobile-menu-layer[data-fab-edge="right"] ~ #main .moments-fab {
     right: calc(50px + env(safe-area-inset-right));
