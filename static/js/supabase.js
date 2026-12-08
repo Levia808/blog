@@ -608,8 +608,17 @@ var Admin = window.Admin = {
       throw new Error('公开媒体已达到站点储存预算。请在后台清理不用的文件后重试。');
     }
     await assertOwner();
+    options.onStage?.('读取本机附件');
+    // Send bytes directly rather than re-streaming an IndexedDB-backed File as multipart.
+    let bytes;
+    try {
+      bytes = await upload.arrayBuffer();
+    } catch (_) {
+      throw Object.assign(new Error('本机附件无法读取，待办仍保留。'), {status:422});
+    }
+    await assertOwner();
     options.onStage?.('上传图片或视频');
-    const {error} = await storage.upload(path, upload, {upsert:false, contentType:upload.type, cacheControl:'3600'});
+    const {error} = await storage.upload(path, bytes, {upsert:false, contentType:upload.type, cacheControl:'3600'});
     // A retry may be completing registration after Storage already accepted the bytes.
     if (error && Number(error.statusCode || error.status) !== 409 && !/^(?:Duplicate|KeyAlreadyExists)$/i.test(error.error || '')) throw error;
     await assertOwner();

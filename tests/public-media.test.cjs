@@ -35,11 +35,11 @@ test('normalizes iOS files with no MIME, preserves HEIC bytes, and compresses el
   await admin.uploadPublicMedia(heic, {operationId:'same',expectedUserId:'active-author'});
   const first = state.writes[0];
   assert.match(first.path,/\/same\.heic$/);
-  assert.equal(await first.bytes.text(),'original source');
+  assert.equal(Buffer.from(first.bytes).toString(),'original source');
   assert.equal(first.opts.contentType,'image/heic');
   await admin.uploadPublicMedia(new File(['ordinary original'], 'normal.png', {type:'image/png'}), {operationId:'normal'});
-  assert.equal(state.writes[1].bytes.type,'image/webp');
-  assert.equal(state.writes[1].bytes.size,1);
+  assert.equal(state.writes[1].opts.contentType,'image/webp');
+  assert.equal(state.writes[1].bytes.byteLength,1);
   assert.ok(state.writes.every(item => !item.opts.upsert));
 });
 
@@ -63,4 +63,12 @@ test('registers an already uploaded object on retry without overwriting it', asy
   assert.match(result.storage_path,/\/retry\.jpg$/);
   assert.equal(state.writes[0].opts.upsert,false);
   assert.equal(state.reads.at(-1),'register_blog_public_media');
+});
+
+test('keeps an unreadable attachment out of the upload request', async () => {
+  const {admin,state} = fixture();
+  const file = new File(['photo'], 'photo.jpg', {type:'image/jpeg'});
+  file.arrayBuffer = async () => { throw new Error('NotReadableError'); };
+  await assert.rejects(admin.uploadPublicMedia(file, {operationId:'unreadable'}), {status:422});
+  assert.equal(state.writes.length,0);
 });
