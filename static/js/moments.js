@@ -3117,10 +3117,8 @@
     var retrySync = e.target.closest('[data-moment-sync-retry]');
     if (retrySync) {
       retrySync.disabled = true;
-      var retryCard = retrySync.closest('[data-moment-id]');
-      var lastError = momentDataCache[retryCard.dataset.momentId]?.localSyncError;
       window.PwaSync.retry(retrySync.dataset.momentSyncRetry).then(function () {
-        flashNotice(lastError ? '正在重试。上次失败：' + lastError : '正在重试同步', 'success');
+        flashNotice('正在重试同步', 'success');
         return refreshPwaProjection();
       }).catch(function (error) {
         flashNotice(error.message || '暂时无法重试，请刷新后再试。');
