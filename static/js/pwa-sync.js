@@ -607,6 +607,10 @@
         store.put(current);
         return { deferred: true, retryAt: 0 };
       }
+      if (current.type === 'moment.create' || current.type === 'moment.update') {
+        store.delete(current.id);
+        return { discarded: true, task: current, error: messageOf(error, task.syncStage) };
+      }
       current.attempts = (current.attempts || 0) + 1;
       current.lockId = null; current.leaseUntil = 0; current.updatedAt = now;
       if (isTransient(error)) {
@@ -624,6 +628,11 @@
     }).then(function (transition) {
       if (!transition) return 0; // The claim was lost; never overwrite its new owner.
       if (transition.deferred) return 0;
+      if (transition.discarded) {
+        emit('pwa-sync:discarded', { task: transition.task, error: transition.error });
+        if (window.showMobileToast) window.showMobileToast('动态上传或发布失败，已从本机删除。');
+        return 0;
+      }
       if (transition.failed) {
         emit('pwa-sync:failure', { task: transition.task, error: transition.task.lastError });
         notifyFailure(transition.task, transition.task.lastError);
@@ -761,6 +770,23 @@
     return (await tasksForUser(userId)).filter(function (task) { return task.status === 'failed'; });
   }
 
+  async function clearFailedMomentTasks(userId) {
+    var tasks = await tasksForUser(userId);
+    var stale = tasks.filter(function (task) {
+      return (task.type === 'moment.create' || task.type === 'moment.update') &&
+        (task.status === 'failed' || task.status === 'queued' && task.lastError);
+    });
+    return Promise.all(stale.map(function (task) {
+      return withTask(task.id, function (current, store) {
+        if (!current || current.userId !== userId ||
+            (current.type !== 'moment.create' && current.type !== 'moment.update') ||
+            !(current.status === 'failed' || current.status === 'queued' && current.lastError)) return null;
+        store.delete(task.id);
+        return current;
+      });
+    })).then(function (removed) { return removed.filter(Boolean); });
+  }
+
   async function retry(id) {
     var task = await getTask(id);
     if (!task || !isActiveUser(task.userId) || !await ownsCurrentSession(task.userId) || !isActiveUser(task.userId)) {
@@ -816,10 +842,12 @@
     sessionNow().then(function (session) {
       var user = session && session.user;
       if (!user || user.id !== activeUserId) return;
-      failed(user.id).then(function (tasks) {
-        tasks.forEach(function (task) { notifyFailure(task, task.lastError); });
-      }).catch(function () {});
-      pending(user.id).then(function () { schedule(100); }).catch(function (error) {
+      clearFailedMomentTasks(user.id).then(function (removed) {
+        removed.forEach(function (task) { emit('pwa-sync:discarded', { task: task }); });
+        if (removed.length && window.showMobileToast) window.showMobileToast('未发布的动态已从本机删除。');
+        return failed(user.id);
+      }).then(function (tasks) { tasks.forEach(function (task) { notifyFailure(task, task.lastError); }); }).catch(function () {})
+        .then(function () { return pending(user.id); }).then(function () { schedule(100); }).catch(function (error) {
         emit('pwa-sync:queue-error', { error: messageOf(error) });
       });
     });

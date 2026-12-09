@@ -307,22 +307,28 @@ async function flush(app) { await app.window.PwaSync.flush(); }
     moment: { id: 'invalid-draft', user_id: 'user-a', content: 'invalid', media: [], created_at: new Date().toISOString() }
   });
   await flush(app);
-  const permanent = await app.window.PwaSync.failed('user-a');
-  assert.equal(permanent.some((task) => task.payload.moment.id === 'invalid-draft'), true);
+  assert.equal((await app.window.PwaSync.pending('user-a')).some((task) => task.payload.moment.id === 'invalid-draft'), false);
+  assert.equal((await app.window.PwaSync.failed('user-a')).some((task) => task.payload.moment.id === 'invalid-draft'), false);
 
-  // Status-less connection errors remain queued for automatic exponential retry.
+  // Failed moment uploads are removed instead of retained for automatic retry.
   forcedError = { message: 'connection reset by peer' };
   await app.window.PwaSync.enqueue('user-a', 'moment.create', {
     moment: { id: 'network-draft', user_id: 'user-a', content: 'retry', media: [], created_at: new Date().toISOString() }
   });
   await flush(app);
-  assert.equal((await app.window.PwaSync.pending('user-a')).some((task) => task.payload.moment.id === 'network-draft' && task.nextAttemptAt > Date.now()), true);
+  assert.equal((await app.window.PwaSync.pending('user-a')).some((task) => task.payload.moment.id === 'network-draft'), false);
 
-  const waitingDraft = (await app.window.PwaSync.pending('user-a')).find(task => task.payload.moment.id === 'network-draft');
-  forcedError = null;
-  await app.window.PwaSync.retry(waitingDraft.id);
-  await flush(app);
-  assert.equal(rowsFor('moments').has('network-draft'), true, 'manual retry bypasses backoff without replacing the draft');
+  navigatorState.onLine = false;
+  const stale = await app.window.PwaSync.enqueue('user-a', 'moment.create', {
+    moment: { id: 'stale-failed-draft', user_id: 'user-a', content: 'stale', media: [] }
+  });
+  await app.window.PwaSync.update(stale.id, { status: 'queued', lastError: 'previous upload failed' });
+  app.window.PwaSync.resume('user-a');
+  for (let i = 0; i < 30 && (await app.window.PwaSync.pending('user-a')).some((task) => task.id === stale.id); i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal((await app.window.PwaSync.pending('user-a')).some((task) => task.id === stale.id), false);
+  navigatorState.onLine = true;
 
   const originalUpload = app.window.Admin.uploadMedia;
   app.window.Admin.uploadMedia = async () => { throw {status:503, message:'Storage temporarily unavailable'}; };
@@ -334,13 +340,10 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   });
   await flush(app);
   assert.equal(rowsFor('moments').has('independent-text'), true);
-  const retained = (await app.window.PwaSync.pending('user-a')).find(task => task.id === delayed.id);
-  assert.match(retained.lastError, /Storage temporarily unavailable/);
-  assert.equal(await retained.payload.moment.media[0].file.text(), 'small-image-payload');
+  assert.equal((await app.window.PwaSync.pending('user-a')).some(task => task.id === delayed.id), false);
+  assert.equal((await app.window.PwaSync.failed('user-a')).some(task => task.id === delayed.id), false);
   app.window.Admin.uploadMedia = originalUpload;
-  await app.window.PwaSync.retry(delayed.id);
-  await flush(app);
-  assert.equal(rowsFor('moments').has('delayed-photo'), true);
+  assert.equal(rowsFor('moments').has('delayed-photo'), false);
 
   // Missing IndexedDB must be reported to the caller rather than silently dropping data.
   const noStorageApp = boot({ withIndexedDB: false });
@@ -412,11 +415,9 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   const preparedTask = await preparedApp.window.PwaSync.enqueue('user-b', 'moment.create', {moment:preparedDraft});
   await flush(preparedApp);
   assert.ok(!rowsFor('moments').has(preparedDraft.id), 'a dynamic with a prepared copy waits for Pages');
-  assert.equal((await preparedApp.window.PwaSync.pending('user-b')).find(task => task.id === preparedTask.id).payload.moment.media[0].file.size, mediaFile.size);
+  assert.equal((await preparedApp.window.PwaSync.pending('user-b')).some(task => task.id === preparedTask.id), false);
   pagesReady = true;
-  await readyToRetry(preparedTask.id);
-  await flush(preparedApp);
-  assert.equal(rowsFor('moments').get(preparedDraft.id).media[0], preparedUrl);
+  assert.equal(rowsFor('moments').has(preparedDraft.id), false);
   assert.equal(uploadOperations.length, uploadsBefore, 'the already submitted derivative is never uploaded through Supabase');
 
   forcedError = { status: 402, message: 'exceed_storage_size_quota' };
@@ -425,7 +426,7 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   quotaApp.window.PwaSync.resume('user-b');
   await quotaApp.window.PwaSync.enqueue('user-b', 'moment.create', { moment: { id: 'quota-draft', user_id: 'user-b', media: [] } });
   await flush(quotaApp);
-  assert.match((await quotaApp.window.PwaSync.failed('user-b')).find((task) => task.payload.moment?.id === 'quota-draft').lastError, /Supabase 存储超额/);
+  assert.equal((await quotaApp.window.PwaSync.failed('user-b')).some((task) => task.payload.moment?.id === 'quota-draft'), false);
 
   timers.clear();
   console.log('PWA sync tests passed: browser/PWA persistence, isolated accounts, progress, media deployment resume, CRUD, idempotency, cross-tab leases and quota recovery.');

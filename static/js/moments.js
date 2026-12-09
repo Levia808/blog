@@ -24,7 +24,6 @@
   var mcChooseFiles = document.getElementById('mcChooseFiles');
   var publicMediaAccept = mcChooseFiles && mcFileInput.accept;
   if (mcChooseFiles) mcChooseFiles.addEventListener('click', function () { mcFileInput.click(); });
-  var mcServerMedia = document.getElementById('mcServerMedia');
   var mcPublishBtn = document.getElementById('mcPublishBtn');
   var mcCancelBtn = document.getElementById('mcCancelBtn');
   var mcError = document.getElementById('mcError');
@@ -1376,14 +1375,11 @@
 
   function renderEditMedia(moment) {
     var actions = '';
-    if (mcServerMedia && (!moment.visibility || moment.visibility === 'public')) {
-      var picker = ' data-server-media="' + escapeHtml(mcServerMedia.dataset.serverMedia) + '" data-server-media-purpose="moment"';
-      actions = '<div class="mem-add-actions"><button type="button" class="mem-add" data-edit-pick-media aria-describedby="editPublicMediaHint-' + escapeHtml(moment.id) + '">添加图片或视频</button>' +
-        '<input type="file" accept="' + publicMediaAccept + '" multiple data-edit-media-add hidden>' +
-        '<button type="button" class="mem-add"' + picker + '>选用服务器媒体</button></div>' +
-        '<p class="mem-hint" id="editPublicMediaHint-' + escapeHtml(moment.id) + '">附件公开可见 · 原件直传可能保留拍摄信息 · 单文件 25 MiB</p><div data-server-media-slot></div>';
-    } else if (!mcServerMedia && !window.BLOG_PRIVATE_MEDIA_ONLY) {
-      actions = '<label class="mem-add">+ 添加图片 / 视频<input type="file" accept="image/*,video/*" multiple data-edit-media-add hidden></label>';
+    if (!window.BLOG_PRIVATE_MEDIA_ONLY) {
+      actions = '<div class="mem-add-actions"><button type="button" class="mem-add" data-edit-pick-media>添加图片或视频</button>' +
+        '<input type="file" accept="' + (publicMediaAccept || 'image/*,video/*') + '" multiple data-edit-media-add hidden></div>';
+    } else {
+      actions = '';
     }
     return '<div class="mem-hint mono">拖动缩略图调整顺序 · 右上角 × 删除</div>' +
       '<div class="mem-list" data-edit-media-list></div>' + actions;
@@ -1741,6 +1737,16 @@
     reapplyPendingLikes();
   }
 
+  function releaseTaskMedia(task) {
+    if (!task || !task.id) return;
+    Object.keys(pendingMediaObjectUrls).forEach(function (key) {
+      if (key.indexOf(task.id + ':') !== 0) return;
+      URL.revokeObjectURL(pendingMediaObjectUrls[key]);
+      delete pendingMediaMimeByUrl[pendingMediaObjectUrls[key]];
+      delete pendingMediaObjectUrls[key];
+    });
+  }
+
   function rememberSyncedMomentTask(task, result) {
     if (!task) return;
     var payload = task.payload || {};
@@ -1822,9 +1828,7 @@
       window.PwaSync.on(eventName, function (detail) {
         if (!currentUser || !detail.task || detail.task.userId !== currentUser.id) return;
         if (eventName === 'synced') rememberSyncedMomentTask(detail.task, detail.result);
-        if (eventName === 'retrying' && detail.task.type.startsWith('moment.') && detail.task.attempts === 1) {
-          flashNotice(detail.task.lastError || '网络未响应，稍后自动重试。');
-        }
+        if (eventName === 'discarded' && ['moment.create', 'moment.update'].includes(detail.task.type)) releaseTaskMedia(detail.task);
         loadMoments();
       });
     });
