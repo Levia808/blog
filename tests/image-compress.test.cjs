@@ -17,7 +17,7 @@ class Image {
   set src(value) { queueMicrotask(() => this.onload()); }
 }
 const context = vm.createContext({
-  window, File, Image,
+  window, File, Image, setTimeout, clearTimeout,
   URL: { createObjectURL: () => 'blob:synthetic', revokeObjectURL: () => revoked++ },
   document: { createElement: () => ({
     getContext() { return contextAvailable ? { drawImage: () => {} } : null; },

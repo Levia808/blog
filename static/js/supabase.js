@@ -1,6 +1,15 @@
 ﻿const SUPABASE_URL = 'https://pbmmnnlxjzttukhfgcfu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_CNu_l6ANMwlLNNLzX0plDQ_c23dbpyp';
 
+var BlogAuth = window.BlogAuth = {
+  canPublishMoments(user, profile) {
+    if (!user || !profile || profile.id !== user.id || profile.account_status !== 'active') return false;
+    if (profile.role === 'superadmin' || profile.role === 'author') return true;
+    var metadata = user.app_metadata || {};
+    return metadata.provider === 'github' || Array.isArray(metadata.providers) && metadata.providers.includes('github');
+  }
+};
+
 if (!window.supabase || typeof window.supabase.createClient !== 'function') {
   window.Auth = {
     async user() { return null; },
@@ -584,8 +593,8 @@ var Admin = window.Admin = {
     await assertOwner();
     const {data: profile, error: profileError} = await blogSupabase.rpc('get_my_profile');
     if (profileError) throw profileError;
-    if (!profile?.some(p => p.account_status === 'active' && ['superadmin', 'author'].includes(p.role))) {
-      throw new Error('只有作者和超级管理员可以上传公开媒体。');
+    if (!BlogAuth.canPublishMoments(session?.user, profile?.[0])) {
+      throw new Error('请使用已关联 GitHub 且状态正常的账号发布动态附件。');
     }
     const source = file.type === mime ? file : new File([file], file.name, {type:mime});
     let upload = source;

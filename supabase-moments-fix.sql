@@ -2,7 +2,7 @@
 -- supabase-moments-fix.sql · 动态模块权限一键修复 (幂等可重复执行)
 -- 覆盖:
 --   ① 动态编辑/删除 + 点赞 upsert (历史修复, 保留)
---   ② 动态发布: superadmin → staff (作者 author + superadmin 可发动态)
+--   ② 动态发布: 活跃 GitHub 用户可发布本人动态, 保留 staff 权限
 --   ③ 评论 RLS: moment_comments SELECT/INSERT/DELETE 策略 + 授权
 --   ④ 评论点赞 RLS: moment_comment_likes 全策略 + 授权
 --   ⑤ Realtime: moment_comments 加入 supabase_realtime 发布 (评论实时同步)
@@ -27,10 +27,10 @@ CREATE POLICY likes_update ON public.moment_likes
 
 GRANT UPDATE ON public.moment_likes TO authenticated;
 
--- ② 动态发布: staff (author / superadmin) 可发动态
+-- ② 动态发布: 活跃 GitHub 用户可发本人动态, staff 继续保留发布权限
 DROP POLICY IF EXISTS moments_insert ON public.moments;
-CREATE POLICY moments_insert ON public.moments
-  FOR INSERT WITH CHECK (public.is_staff());
+CREATE POLICY moments_insert ON public.moments FOR INSERT TO authenticated
+  WITH CHECK (user_id = (SELECT auth.uid()) AND (public.is_staff() OR public.is_active_github_user()));
 
 -- ②b 旧库补表 (幂等): 评论点赞表 + 评论回复列 (老版本 supabase-moments.sql 缺失)
 CREATE TABLE IF NOT EXISTS public.moment_comment_likes (

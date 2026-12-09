@@ -77,6 +77,25 @@ AS $$
   SELECT public.has_any_role(ARRAY['author', 'superadmin']);
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_active_github_user()
+RETURNS BOOLEAN
+SECURITY DEFINER
+STABLE
+SET search_path = pg_catalog
+LANGUAGE sql
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles AS profile
+    JOIN auth.identities AS github_identity ON github_identity.user_id = profile.id
+    WHERE profile.id = (SELECT auth.uid())
+      AND profile.account_status = 'active'
+      AND github_identity.provider = 'github'
+  );
+$$;
+REVOKE ALL ON FUNCTION public.is_active_github_user() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_active_github_user() TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS BOOLEAN
 SECURITY DEFINER

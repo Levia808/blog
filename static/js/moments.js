@@ -2163,7 +2163,7 @@
           currentProfile = null;
         }
       }
-      var canPublish = currentProfile && (currentProfile.role === 'superadmin' || currentProfile.role === 'author');
+      var canPublish = window.BlogAuth && window.BlogAuth.canPublishMoments(currentUser, currentProfile);
       if (fabEl) fabEl.classList.toggle('is-visible', !!canPublish);
       if (!canPublish && currentProfile !== null && !composer.hidden) showComposer(false, true);
     } else {
