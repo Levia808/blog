@@ -148,6 +148,13 @@ var Auth = window.Auth = {
 var Profile = window.Profile = {
   publicFields: 'id, username, display_name, bio, avatar_url, github_username, github_avatar_url, website, created_at, updated_at',
 
+  async getOwn(userId) {
+    const { data, error } = await blogSupabase.rpc('get_my_profile');
+    if (error) throw error;
+    var profile = data && data[0];
+    return profile && profile.id === userId ? profile : null;
+  },
+
   async get(userId) {
     var currentUser = await Auth.user().catch(function () { return null; });
     if (currentUser && currentUser.id === userId) {

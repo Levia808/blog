@@ -44,6 +44,7 @@
   var selectedMedia = [];
   var currentUser = null;
   var currentProfile = null;
+  var authSyncGeneration = 0;
   var loadedMoments = [];
   var momentsLoadGeneration = 0;
   var momentsPageSize = 50;
@@ -2136,6 +2137,7 @@
   }
 
   async function syncAuth() {
+    var generation = ++authSyncGeneration;
     feedRetry.disabled = true;
     /* 优先读本地 session (纯本地, 无网络往返): 已登录用户刷新页面不闪登录窗 */
     var localUser = null;
@@ -2143,6 +2145,7 @@
       var session = await window.Auth.session();
       if (session && session.user) localUser = session.user;
     } catch (e) {}
+    if (generation !== authSyncGeneration) return;
     if ((currentUser && currentUser.id) !== (localUser && localUser.id)) {
       ++momentsLoadGeneration;
       loadedMoments = [];
@@ -2153,16 +2156,19 @@
       currentUser = localUser;
       if (window.PwaSync && window.PwaSync.enabled) window.PwaSync.resume(currentUser.id);
       loginWall.hidden = true;
+      var profile = null;
       try {
-        currentProfile = await window.Profile.get(currentUser.id);
+        profile = await window.Profile.getOwn(localUser.id);
       } catch (e) {
         /* 网络抖动兜底: 重试一次 — 仍失败则不强制隐藏发送框 (修复输入框偶尔消失) */
         try {
-          currentProfile = await window.Profile.get(currentUser.id);
+          profile = await window.Profile.getOwn(localUser.id);
         } catch (e2) {
-          currentProfile = null;
+          profile = null;
         }
       }
+      if (generation !== authSyncGeneration) return;
+      currentProfile = profile;
       var canPublish = window.BlogAuth && window.BlogAuth.canPublishMoments(currentUser, currentProfile);
       if (fabEl) fabEl.classList.toggle('is-visible', !!canPublish);
       if (!canPublish && currentProfile !== null && !composer.hidden) showComposer(false, true);
@@ -2174,7 +2180,7 @@
       loginWall.hidden = feedRestricted;
       showComposer(false, true);
     }
-    await loadMoments();
+    if (generation === authSyncGeneration) await loadMoments();
   }
 
   mcPublishBtn.addEventListener('click', async function () {
