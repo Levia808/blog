@@ -7,6 +7,30 @@ const localEnd = source.indexOf('  async function projectPwaTasks(', localStart)
 const helpersStart = source.indexOf('  function isVideoUrl(');
 const helpersEnd = source.indexOf('  function loadGlightboxLib(', helpersStart);
 assert.ok(localStart > 0 && localEnd > localStart && helpersStart > 0 && helpersEnd > helpersStart);
+
+const editRendererStart = source.indexOf('  function renderEditMedia(');
+const editRendererEnd = source.indexOf('  function renderEditLoc(', editRendererStart);
+assert.ok(editRendererStart > 0 && editRendererEnd > editRendererStart);
+const renderContext = (privateOnly, visibility = 'public') => {
+  const context = vm.createContext({
+    window: { BLOG_PRIVATE_MEDIA_ONLY: privateOnly, BLOG_MEDIA_INBOX_URL: 'https://media.example.test/' },
+    publicMediaAccept: 'image/jpeg,image/png,video/mp4',
+    escapeHtml: (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[character]))
+  });
+  vm.runInContext(source.slice(editRendererStart, editRendererEnd), context);
+  return context.renderEditMedia({ visibility });
+};
+const privateEditMarkup = renderContext(true);
+assert.match(privateEditMarkup, /class="mem-add" data-server-media="https:\/\/media\.example\.test\/"/,
+  'private-only editing reuses the existing add-media control and opens the configured media inbox');
+assert.match(privateEditMarkup, /data-server-media-purpose="moment"[^>]*data-server-media-action="library"/);
+assert.match(privateEditMarkup, /data-server-media-slot/,
+  'the existing server-media publisher mounts its preview inside the edit panel');
+assert.doesNotMatch(renderContext(true, 'private'), /data-server-media=/,
+  'private moments cannot attach media through the public publishing flow');
+assert.match(renderContext(false), /data-edit-media-add/,
+  'the existing direct file-picker flow remains available when private-only mode is off');
+
 let id = 0;
 const context = vm.createContext({ window: { BLOG_MEDIA_BACKEND: 'github-pages' }, pendingMediaObjectUrls: {}, pendingMediaMimeByUrl: {}, URL: { createObjectURL: () => 'blob:synthetic/' + (++id) } });
 vm.runInContext(source.slice(helpersStart, helpersEnd) + source.slice(localStart, localEnd), context);

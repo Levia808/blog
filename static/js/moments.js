@@ -1376,11 +1376,13 @@
 
   function renderEditMedia(moment) {
     var actions = '';
-    if (!window.BLOG_PRIVATE_MEDIA_ONLY) {
+    if (window.BLOG_PRIVATE_MEDIA_ONLY && window.BLOG_MEDIA_INBOX_URL &&
+        (!moment.visibility || moment.visibility === 'public')) {
+      actions = '<div class="mem-add-actions"><button type="button" class="mem-add" data-server-media="' + escapeHtml(window.BLOG_MEDIA_INBOX_URL) + '" data-server-media-purpose="moment" data-server-media-action="library">添加图片或视频</button></div>' +
+        '<div data-server-media-slot></div>';
+    } else if (!window.BLOG_PRIVATE_MEDIA_ONLY) {
       actions = '<div class="mem-add-actions"><button type="button" class="mem-add" data-edit-pick-media>添加图片或视频</button>' +
         '<input type="file" accept="' + (publicMediaAccept || 'image/*,video/*') + '" multiple data-edit-media-add hidden></div>';
-    } else {
-      actions = '';
     }
     return '<div class="mem-hint mono">拖动缩略图调整顺序 · 右上角 × 删除</div>' +
       '<div class="mem-list" data-edit-media-list></div>' + actions;

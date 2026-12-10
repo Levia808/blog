@@ -9,6 +9,7 @@
 <script defer src="{{ "js/mobile-toast.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/mobile-toast.js" "static/js/mobile-toast.js" }}"></script>
 <script defer src="{{ "vendor/pinned/supabase-2.120.0.min.js" | relURL }}"></script>
 <script>window.BLOG_MEDIA_ORIGIN = {{ site.Params.mediaOrigin | default "" | jsonify | safeJS }}; window.BLOG_PRIVATE_MEDIA_ONLY = {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}true{{ else }}false{{ end }};</script>
+{{- if and (eq .Layout "moments") site.Params.mediaInbox }}<script>window.BLOG_MEDIA_INBOX_URL = {{ site.Params.mediaInbox | jsonify | safeJS }};</script>{{ end }}
 <script>window.BLOG_MEDIA_BACKEND = {{ site.Params.mediaBackend | default "" | jsonify | safeJS }}; window.BLOG_PAGES_MEDIA_ORIGIN = {{ site.Params.pagesMediaOrigin | default "https://blog-go3.pages.dev" | jsonify | safeJS }};</script>
 <script defer src="{{ "js/media-policy.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/media-policy.js" "static/js/media-policy.js" }}"></script>
 <script defer src="{{ "js/github-media.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/github-media.js" "static/js/github-media.js" }}"></script>
