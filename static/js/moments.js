@@ -1589,7 +1589,6 @@
   function setFeedStatus(error, hasLiveItems) {
     feedRestricted = Boolean(error && error.status === 402);
     loginWall.hidden = feedRestricted || Boolean(currentUser);
-    if (fabEl) fabEl.hidden = feedRestricted;
     feedStatus.hidden = !error;
     readOnlyFeed.hidden = !error || hasLiveItems || !publicArchive.content.firstElementChild;
     if (!error) {
@@ -3884,7 +3883,7 @@
     }
     window.addEventListener('scroll', fabKick, { passive: true });
     fabEl.addEventListener('click', function () {
-      if (feedRestricted || !fabEl.classList.contains('is-visible')) return;
+      if (!fabEl.classList.contains('is-visible')) return;
       if (composerOpen) {
         showComposer(false);
         return;

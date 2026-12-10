@@ -8,7 +8,8 @@ var BlogAuth = window.BlogAuth = {
     var githubUser = metadata.provider === 'github' || Array.isArray(metadata.providers) && metadata.providers.includes('github');
     // A missing profile can mean the profile RPC is temporarily unavailable.
     // Let GitHub users open the composer; Supabase RLS remains authoritative.
-    if (!profile || profile.id !== user.id) return githubUser;
+    if (!profile) return githubUser;
+    if (profile.id !== user.id) return false;
     if (profile.account_status !== 'active') return false;
     return profile.role === 'superadmin' || profile.role === 'author' || githubUser;
   }

@@ -20,12 +20,12 @@ test('active GitHub-linked users can publish their own moments', () => {
   ), true);
 });
 
-test('publication rejects non-GitHub, inactive, mismatched, and missing profiles', () => {
+test('publication rejects non-GitHub, inactive, and mismatched profiles while tolerating an unavailable profile RPC', () => {
   const profile = { id: 'u1', account_status: 'active', role: 'user' };
   assert.equal(canPublish({ id: 'u1', app_metadata: { provider: 'email', providers: ['email'] } }, profile), false);
   assert.equal(canPublish({ id: 'u1', app_metadata: { provider: 'github' } }, { ...profile, account_status: 'suspended' }), false);
   assert.equal(canPublish({ id: 'u1', app_metadata: { provider: 'github' } }, { ...profile, id: 'u2' }), false);
-  assert.equal(canPublish({ id: 'u1', app_metadata: { provider: 'github' } }, null), false);
+  assert.equal(canPublish({ id: 'u1', app_metadata: { provider: 'github' } }, null), true);
 });
 
 test('existing active authors retain the publisher entry', () => {
