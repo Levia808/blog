@@ -472,11 +472,11 @@
   updateAuthUI();
 
   // ====== Expose ======
-  window.BlogAuth = {
+  window.BlogAuth = Object.assign(window.BlogAuth || {}, {
     open: openAuth,
     close: closeAuth,
     getUser: function () { return Auth.user(); },
     getProfile: function (id) { return Profile.get(id); },
     updateUI: updateAuthUI
-  };
+  });
 })();

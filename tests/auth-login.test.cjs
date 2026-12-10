@@ -74,13 +74,18 @@ async function testBindings() {
     getElementById: (id) => nodes[id] || null, querySelector: () => null,
     querySelectorAll: (selector) => /^#[\w]+, #[\w]+$/.test(selector) ? selector.split(', ').map((id) => nodes[id.slice(1)]) : []
   };
-  const window = { Auth: auth, Profile: {}, localStorage, location: { search: '', assign() { navigations++; } } };
+  const canPublishMoments = (user) => !!user;
+  const window = { Auth: auth, Profile: {}, BlogAuth: { canPublishMoments }, localStorage,
+    location: { search: '', assign() { navigations++; } } };
   const context = vm.createContext({ window, document, Auth: auth, Profile: window.Profile, localStorage,
     console: { error() {} }, WeakMap, clearTimeout, setTimeout, URLSearchParams,
     FormData: class { constructor(form) { this.values = form.values; } get(key) { return this.values[key]; } }
   });
   vm.runInContext(read('static/js/avatar-cache.js'), context);
   vm.runInContext(read('static/js/auth-ui.js'), context);
+  assert.equal(window.BlogAuth.canPublishMoments, canPublishMoments,
+    'auth-ui adds its controls without replacing the moment publication permission helper');
+  assert.equal(typeof window.BlogAuth.open, 'function', 'auth-ui still exposes the login opener');
   const theme = read('themes/brutalism/static/js/theme.js');
   const controllerHandler = theme.match(/navigator\.serviceWorker\.addEventListener\('controllerchange', function \(\) \{([\s\S]*?)\n      \}\);/);
   assert.ok(controllerHandler, 'PWA worker changes have a page refresh handler');
