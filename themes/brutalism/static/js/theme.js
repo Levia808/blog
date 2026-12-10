@@ -405,11 +405,13 @@
       var scriptURL = themeScriptSrc ? new URL(themeScriptSrc, window.location.href) : new URL('js/theme.js', window.location.href);
       var workerURL = pwaWorkerPath ? new URL(pwaWorkerPath, window.location.href) : new URL('../sw.js', scriptURL);
       var workerScope = pwaScopePath ? new URL(pwaScopePath, window.location.href).pathname : new URL('../', scriptURL).pathname;
+      var momentsPage = /\/moments\/?$/.test(window.location.pathname);
+      var momentsComposer = document.getElementById('momentsComposer');
       var hadController = !!navigator.serviceWorker.controller;
       var reloadingForWorker = false;
 
       navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (!standalone || !hadController || reloadingForWorker) return;
+        if (!hadController || reloadingForWorker || (!standalone && !momentsPage) || (momentsComposer && !momentsComposer.hidden)) return;
         reloadingForWorker = true;
         window.location.reload();
       });

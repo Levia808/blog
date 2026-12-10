@@ -82,6 +82,22 @@ async function testBindings() {
   vm.runInContext(read('static/js/avatar-cache.js'), context);
   vm.runInContext(read('static/js/auth-ui.js'), context);
   const theme = read('themes/brutalism/static/js/theme.js');
+  const controllerHandler = theme.match(/navigator\.serviceWorker\.addEventListener\('controllerchange', function \(\) \{([\s\S]*?)\n      \}\);/);
+  assert.ok(controllerHandler, 'PWA worker changes have a page refresh handler');
+  function changeWorker({ standalone, path, composerHidden, hadController = true }) {
+    let reloads = 0;
+    const controllerContext = vm.createContext({ standalone, momentsPage: /\/moments\/?$/.test(path),
+      momentsComposer: { hidden: composerHidden }, hadController, reloadingForWorker: false,
+      window: { location: { reload() { reloads++; } } } });
+    vm.runInContext('(function () {' + controllerHandler[1] + '\n})()', controllerContext);
+    return reloads;
+  }
+  assert.equal(changeWorker({ standalone: false, path: '/moments/', composerHidden: true }), 1,
+    'an open mobile browser moments page reloads when its service worker updates');
+  assert.equal(changeWorker({ standalone: false, path: '/moments/', composerHidden: false }), 0,
+    'an open composer is not interrupted by a worker update');
+  assert.equal(changeWorker({ standalone: false, path: '/', composerHidden: true }), 0,
+    'ordinary browser pages keep their current no-forced-reload behavior');
   const a = theme.indexOf('  function initLoginPage()');
   const b = theme.indexOf('  /* ── 文章右侧目录', a);
   vm.runInContext(theme.slice(a, b) + '\ninitLoginPage();', context);
