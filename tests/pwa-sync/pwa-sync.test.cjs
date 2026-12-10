@@ -313,6 +313,34 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   assert.equal((await app.window.PwaSync.failed('user-a')).some((task) => task.payload.moment.id === 'permission-draft'), false);
   assert.match(mobileToasts.at(-1), /正在保存动态.*42501.*已从此设备删除/);
 
+  // A fresh denial is announced, but resuming with the persisted failure is silent.
+  forcedError = { code: '42501', message: 'permission denied', status: 403 };
+  const noticeCount = mobileToasts.length;
+  const deniedComment = await app.window.PwaSync.enqueue('user-a', 'comment.create', {
+    comment: { id: 'denied-comment', moment_id: crossTabId, user_id: 'user-a', content: 'recoverable' }
+  });
+  await flush(app);
+  assert.equal(mobileToasts.length, noticeCount + 1);
+  assert.match(mobileToasts.at(-1), /Supabase 拒绝了此操作.*42501/);
+
+  const storedError = '当前账号没有此操作权限；原内容保留，可重试或撤销。';
+  await app.window.PwaSync.update(deniedComment.id, { lastError: storedError });
+  const insertCallsBeforeReload = insertCalls;
+  for (let refresh = 0; refresh < 2; refresh++) {
+    const timerBeforeReload = timerId;
+    app = boot({ normalBrowser: true });
+    app.window.dispatchEvent({ type: 'pageshow' });
+    for (let i = 0; i < 30 && timerId === timerBeforeReload; i++) await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(timerId > timerBeforeReload, 'the outbox finished restoring the session');
+    await flush(app);
+    assert.equal(mobileToasts.length, noticeCount + 1, 'refresh does not replay historical failures');
+    assert.equal(insertCalls, insertCallsBeforeReload, 'refresh does not resubmit a failed task');
+    const savedFailure = (await app.window.PwaSync.failed('user-a')).find((task) => task.id === deniedComment.id);
+    assert.equal(savedFailure.lastError, storedError);
+    assert.equal(savedFailure.payload.comment.content, 'recoverable');
+  }
+  await app.window.PwaSync.discard(deniedComment.id);
+
   // SQL validation errors without a permission denial are also permanent.
   forcedError = { code: '23514', message: 'check constraint violation' };
   await app.window.PwaSync.enqueue('user-a', 'moment.create', {
@@ -335,11 +363,13 @@ async function flush(app) { await app.window.PwaSync.flush(); }
     moment: { id: 'stale-failed-draft', user_id: 'user-a', content: 'stale', media: [] }
   });
   await app.window.PwaSync.update(stale.id, { status: 'queued', lastError: 'previous upload failed' });
+  const noticeCountBeforeCleanup = mobileToasts.length;
   app.window.PwaSync.resume('user-a');
   for (let i = 0; i < 30 && (await app.window.PwaSync.pending('user-a')).some((task) => task.id === stale.id); i++) {
     await new Promise((resolve) => setImmediate(resolve));
   }
   assert.equal((await app.window.PwaSync.pending('user-a')).some((task) => task.id === stale.id), false);
+  assert.equal(mobileToasts.length, noticeCountBeforeCleanup, 'legacy draft cleanup is silent during session restore');
   navigatorState.onLine = true;
 
   const originalUpload = app.window.Admin.uploadMedia;

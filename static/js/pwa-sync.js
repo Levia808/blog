@@ -847,11 +847,10 @@
       if (!user || user.id !== activeUserId) return;
       clearFailedMomentTasks(user.id).then(function (removed) {
         removed.forEach(function (task) { emit('pwa-sync:discarded', { task: task }); });
-        if (removed.length && window.showMobileToast) window.showMobileToast('未发布的动态已从本机删除。');
-        return failed(user.id);
-      }).then(function (tasks) { tasks.forEach(function (task) { notifyFailure(task, task.lastError); }); }).catch(function () {})
-        .then(function () { return pending(user.id); }).then(function () { schedule(100); }).catch(function (error) {
+      }).catch(function (error) {
         emit('pwa-sync:queue-error', { error: messageOf(error) });
+      }).then(function () {
+        if (user.id === activeUserId) schedule(100);
       });
     });
   }
