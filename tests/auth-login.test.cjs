@@ -24,6 +24,12 @@ async function testOAuth() {
       return Response.json({ message }, { status });
     } });
   vm.runInContext(read('static/js/supabase.js'), context);
+  const githubUser = { id: 'github-user', app_metadata: { provider: 'github' } };
+  assert.equal(window.BlogAuth.canPublishMoments(null, null), false, 'anonymous visitors do not gain the composer');
+  assert.equal(window.BlogAuth.canPublishMoments(githubUser, null), true, 'GitHub users can open the composer while their profile RPC is unavailable');
+  assert.equal(window.BlogAuth.canPublishMoments({ id: 'email-user', app_metadata: { provider: 'email' } }, null), false, 'profile-less non-GitHub users do not gain the composer');
+  assert.equal(window.BlogAuth.canPublishMoments(githubUser, { id: githubUser.id, account_status: 'suspended', role: 'author' }), false, 'suspended profiles remain blocked');
+  assert.equal(window.BlogAuth.canPublishMoments({ id: 'admin', app_metadata: { provider: 'email' } }, { id: 'admin', account_status: 'active', role: 'superadmin' }), true, 'active superadmins retain publishing access');
   await window.Auth.signInWithGitHub();
   assert.equal(calls[0].provider, 'github');
   assert.equal(calls[0].options.redirectTo, 'https://l3via.cc.cd/profile/');

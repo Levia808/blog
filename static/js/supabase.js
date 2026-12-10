@@ -3,10 +3,14 @@ const SUPABASE_ANON_KEY = 'sb_publishable_CNu_l6ANMwlLNNLzX0plDQ_c23dbpyp';
 
 var BlogAuth = window.BlogAuth = {
   canPublishMoments(user, profile) {
-    if (!user || !profile || profile.id !== user.id || profile.account_status !== 'active') return false;
-    if (profile.role === 'superadmin' || profile.role === 'author') return true;
+    if (!user) return false;
     var metadata = user.app_metadata || {};
-    return metadata.provider === 'github' || Array.isArray(metadata.providers) && metadata.providers.includes('github');
+    var githubUser = metadata.provider === 'github' || Array.isArray(metadata.providers) && metadata.providers.includes('github');
+    // A missing profile can mean the profile RPC is temporarily unavailable.
+    // Let GitHub users open the composer; Supabase RLS remains authoritative.
+    if (!profile || profile.id !== user.id) return githubUser;
+    if (profile.account_status !== 'active') return false;
+    return profile.role === 'superadmin' || profile.role === 'author' || githubUser;
   }
 };
 

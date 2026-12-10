@@ -14,6 +14,7 @@ const profileUpdates = [];
 const compressedFiles = [];
 const uploadOperations = [];
 let forcedError = null;
+const mobileToasts = [];
 let insertBarrier = null;
 let insertCalls = 0;
 let supabase = null;
@@ -124,6 +125,7 @@ function makeWindow() {
     dispatchEvent(event) { (listeners[event.type] || []).forEach((callback) => callback(event)); return true; },
     confirm: () => true
   };
+  win.showMobileToast = (message) => { mobileToasts.push(message); return true; };
   win.Profile = {
     async update(userId, values) { profileUpdates.push({ userId, values }); return { id: userId, ...values }; },
     async uploadAvatar(userId) { return `https://media.test/${userId}/avatar.webp`; }
@@ -301,7 +303,17 @@ async function flush(app) { await app.window.PwaSync.flush(); }
   assert.equal(rowsFor('moments').has(crossTabId), true, 'the live claim completes exactly once');
   assert.equal(rowsFor('moments').get(crossTabId).content, 'edited after create');
 
-  // SQL validation / permission errors with a SQLSTATE but no HTTP status are permanent.
+  // SQL permission errors preserve the stage and code in the user-visible failure.
+  forcedError = { code: '42501', message: 'new row violates row-level security policy', status: 403 };
+  await app.window.PwaSync.enqueue('user-a', 'moment.create', {
+    moment: { id: 'permission-draft', user_id: 'user-a', content: 'denied', media: [], created_at: new Date().toISOString() }
+  });
+  await flush(app);
+  assert.equal((await app.window.PwaSync.pending('user-a')).some((task) => task.payload.moment.id === 'permission-draft'), false);
+  assert.equal((await app.window.PwaSync.failed('user-a')).some((task) => task.payload.moment.id === 'permission-draft'), false);
+  assert.match(mobileToasts.at(-1), /正在保存动态.*42501.*已从此设备删除/);
+
+  // SQL validation errors without a permission denial are also permanent.
   forcedError = { code: '23514', message: 'check constraint violation' };
   await app.window.PwaSync.enqueue('user-a', 'moment.create', {
     moment: { id: 'invalid-draft', user_id: 'user-a', content: 'invalid', media: [], created_at: new Date().toISOString() }

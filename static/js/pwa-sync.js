@@ -278,7 +278,10 @@
       return (stage ? stage + '：' : '') + '网络请求失败或超时，待办保留，可重试。';
     }
     if (error && error.name === 'QuotaExceededError') return '设备空间不足；内容仍保存在待办中，请释放空间后重试。';
-    if ([401, 403].includes(Number(error && (error.status || error.statusCode))) || String(error && error.code) === '42501' || /permission|rls|row.level|not allowed|forbidden/i.test(text)) return (stage ? stage + '：' : '') + '服务端拒绝了当前账号的操作。';
+    if ([401, 403].includes(Number(error && (error.status || error.statusCode))) || String(error && error.code) === '42501' || /permission|rls|row.level|not allowed|forbidden/i.test(text)) {
+      var code = error && (error.code || error.status || error.statusCode);
+      return (stage ? stage + '：' : '') + 'Supabase 拒绝了此操作' + (code ? '（' + code + '）' : '') + '。';
+    }
     if (/invalid|malformed|22023|validation/i.test(text)) return '服务端未接受这项内容；原内容保留，可修改后重试或撤销。';
     return text.length > 140 ? text.slice(0, 137) + '…' : text;
   }
@@ -630,7 +633,7 @@
       if (transition.deferred) return 0;
       if (transition.discarded) {
         emit('pwa-sync:discarded', { task: transition.task, error: transition.error });
-        if (window.showMobileToast) window.showMobileToast('动态上传或发布失败，已从本机删除。');
+        if (window.showMobileToast) window.showMobileToast((transition.error || '动态上传或发布失败') + '动态已从此设备删除。');
         return 0;
       }
       if (transition.failed) {
