@@ -21,6 +21,7 @@ function fixture() {
   };
   const window = {
     localStorage: {},
+    blogSupabase: client,
     supabase: { createClient: () => client },
     PwaSync: null
   };
@@ -43,6 +44,7 @@ function fixture() {
     clearTimeout
   });
   vm.runInContext(supabaseSource, context);
+  delete window.Profile.getOwn;
   context.fabEl = {
     classList: {
       toggle(name, visible) { context.fabVisible = visible; },
@@ -64,7 +66,7 @@ function fixture() {
   };
 }
 
-test('active superadmin gets publisher profile from the private RPC when getUser has a network failure', async () => {
+test('active superadmin sees the publisher when the cached Supabase bundle lacks getOwn', async () => {
   const f = fixture();
   const user = { id: 'admin-id', app_metadata: { provider: 'github' } };
   f.session = { user };

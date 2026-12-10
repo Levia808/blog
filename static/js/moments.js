@@ -2157,12 +2157,18 @@
       if (window.PwaSync && window.PwaSync.enabled) window.PwaSync.resume(currentUser.id);
       loginWall.hidden = true;
       var profile = null;
+      var getOwnProfile = async function () {
+        var result = await window.blogSupabase.rpc('get_my_profile');
+        if (result.error) throw result.error;
+        var own = result.data && result.data[0];
+        return own && own.id === localUser.id ? own : null;
+      };
       try {
-        profile = await window.Profile.getOwn(localUser.id);
+        profile = await getOwnProfile();
       } catch (e) {
         /* 网络抖动兜底: 重试一次 — 仍失败则不强制隐藏发送框 (修复输入框偶尔消失) */
         try {
-          profile = await window.Profile.getOwn(localUser.id);
+          profile = await getOwnProfile();
         } catch (e2) {
           profile = null;
         }
