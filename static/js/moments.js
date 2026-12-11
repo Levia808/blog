@@ -1222,7 +1222,7 @@
     return '<div class="mcc-actions">' +
       '<button type="button" class="mcc-act lk' + (liked ? ' is-liked' : '') + '" data-cmt-like="' + c.id + '" data-cmt-moment="' + momentId + '" aria-label="' + likeLabel(true, liked, likeCount) + '" aria-pressed="' + liked + '">' +
       likeMarkup(likeCount) + '</button>' +
-      '<button type="button" class="mcc-act" data-cmt-reply="' + c.id + '" data-cmt-moment="' + momentId + '" data-cmt-author="' + escapeHtml(c.profiles ? (c.profiles.display_name || c.profiles.username || '') : '') + '" aria-label="回复评论">' + commentMarkup() + '</button>' +
+      '<button type="button" class="mcc-act" data-cmt-reply="' + c.id + '" data-cmt-moment="' + momentId + '" data-cmt-author="' + escapeHtml((c.profiles && (c.profiles.display_name || c.profiles.username)) || '读者') + '" aria-label="回复评论">' + commentMarkup() + '</button>' +
       ((isMine || isAdmin) ? '<button type="button" class="mcc-act is-danger" data-cmt-delete="' + c.id + '" data-cmt-moment="' + momentId + '" aria-label="删除评论">' + textIconMarkup('×') + '</button>' : '') +
       '</div>';
   }
@@ -1262,101 +1262,61 @@
     return currentUser.id === moment.user_id || (currentProfile && currentProfile.role === 'superadmin');
   }
 
-  /* ── 内联回复输入条: 展开于目标评论下方, 发送/取消/Esc/点击外部自动收起隐藏 ── */
-  function closeReplyBar(wrap) {
-    if (!wrap || wrap.dataset.closing) return;
-    wrap.dataset.closing = '1';
-    wrap.classList.add('closing');
-    setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 400);
+  function setCommentReply(form, parentId, author) {
+    var reply = form.querySelector('.moment-comment-reply');
+    var label = parentId ? '回复 @' + author : '写评论';
+    var input = form.querySelector('input');
+    form.dataset.parentId = parentId || '';
+    reply.hidden = !parentId;
+    reply.querySelector('span').textContent = parentId ? label : '';
+    input.setAttribute('aria-label', label);
+    input.placeholder = parentId ? '写回复…' : '写评论…';
   }
 
-  function closeAllReplyBars(except) {
-    listEl.querySelectorAll('.mc-reply-bar-wrap').forEach(function (wrap) {
-      if (wrap !== except) closeReplyBar(wrap);
-    });
-  }
-
-  function openReplyBar(replyBtn) {
-    var comment = replyBtn.closest('.moment-comment');
-    var momentId = replyBtn.dataset.cmtMoment;
-    var parentId = replyBtn.dataset.cmtReply;
-    if (!comment || !momentId || !parentId) return;
-    closeAllReplyBars();
-    var body = comment.querySelector('.mcc-body');
-    var existing = body && body.querySelector(':scope > .mc-reply-bar-wrap');
-    if (existing) {
-      delete existing.dataset.closing;
-      existing.classList.remove('closing');
-      var inp0 = existing.querySelector('input');
-      if (inp0) inp0.focus();
+  async function submitMomentComment(form) {
+    if (!currentUser) { window.BlogAuth.open('login'); return; }
+    var input = form.querySelector('input');
+    var sendBtn = form.querySelector('[type="submit"]');
+    var cancelBtn = form.querySelector('[data-cmt-cancel-reply]');
+    var text = input.value.trim();
+    if (!text || sendBtn.disabled) return;
+    var momentId = form.dataset.momentComment;
+    var parentId = form.dataset.parentId;
+    if (parentId && !commentNode(momentId, parentId)) {
+      flashNotice('原评论已不可见。取消回复后，可以发送新评论。');
       return;
     }
-    var author = replyBtn.dataset.cmtAuthor || '';
-    var wrap = document.createElement('div');
-    wrap.className = 'mc-reply-bar-wrap';
-    wrap.innerHTML =
-      '<div class="mc-reply-bar">' +
-        '<input type="text" maxlength="2000" placeholder="回复 @' + escapeHtml(author) + '…" autocomplete="off">' +
-        '<button type="button" class="rbar-send" data-cmt-reply-send="' + parentId + '" data-cmt-reply-moment="' + momentId + '">回复</button>' +
-        '<button type="button" class="rbar-cancel" aria-label="取消">×</button>' +
-      '</div>';
-    var replies = body && body.querySelector(':scope > .mc-replies');
-    if (body) {
-      if (replies) body.insertBefore(wrap, replies);
-      else body.appendChild(wrap);
-    }
-    var input = wrap.querySelector('input');
-    var sendBtn = wrap.querySelector('[data-cmt-reply-send]');
-    if (input) {
-      input.addEventListener('keydown', function (event) {
-        if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
-        event.preventDefault();
-        if (sendBtn && !sendBtn.disabled) sendBtn.click();
-      });
-      input.focus();
-      try { input.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-    }
-  }
-
-  function submitReplyComment(momentId, parentId, text, bar, btn) {
-    if (window.PwaSync && window.PwaSync.enabled) {
-      var reply = {
-        id: window.PwaSync.uuid(), moment_id: momentId, user_id: currentUser.id,
-        content: text, parent_id: parentId, created_at: new Date().toISOString()
-      };
-      window.PwaSync.enqueue(currentUser.id, 'comment.create', { comment: reply })
-        .then(function () {
-          closeReplyBar(bar);
-          var panel = listEl.querySelector('[data-moment-comments="' + momentId + '"]');
-          if (panel && !commentNode(momentId, reply.id)) appendCommentNode(momentId, Object.assign({}, reply, { profiles: currentProfile || {} }));
-        })
-        .catch(function (error) { flashNotice('无法保存回复：' + (error.message || error)); })
-        .finally(function () { if (btn) btn.disabled = false; });
-      return;
-    }
-    window.blogSupabase.from('moment_comments')
-      .insert({ moment_id: momentId, user_id: currentUser.id, content: text, parent_id: parentId })
-      .select('id, content, created_at, parent_id, profiles(display_name, username, avatar_url)')
-      .single()
-      .then(function (result) {
+    var payload = { moment_id: momentId, user_id: currentUser.id, content: text };
+    if (parentId) payload.parent_id = parentId;
+    var queued = window.PwaSync && window.PwaSync.enabled;
+    sendBtn.disabled = cancelBtn.disabled = input.readOnly = true;
+    try {
+      var comment;
+      if (queued) {
+        payload.id = window.PwaSync.uuid();
+        payload.created_at = new Date().toISOString();
+        await window.PwaSync.enqueue(payload.user_id, 'comment.create', { comment: payload });
+        comment = Object.assign({}, payload, { profiles: currentProfile || {} });
+      } else {
+        var result = await window.blogSupabase.from('moment_comments').insert(payload)
+          .select('id, content, created_at, user_id, parent_id, profiles(display_name, username, avatar_url)')
+          .single();
         if (result.error) throw result.error;
-        var comment = result.data;
-        closeReplyBar(bar); /* 回复成功后立即收起输入条 */
-        /* Realtime 事件可能先于本回调到达 → 已存在则跳过 */
-        if (commentNode(comment.moment_id, comment.id)) return;
-        var panel = listEl.querySelector('[data-moment-comments="' + momentId + '"]');
-        if (!panel) { loadMoments(); return; }
-        appendCommentNode(momentId, comment);
-      })
-      .catch(function (error) {
-        var msg = (error && error.message) || String(error);
-        if (/permission|RLS|policy|row.?level|not allowed/i.test(msg)) {
-          flashNotice('回复失败：评论权限未配置（数据库 RLS）');
-        } else {
-          flashNotice('回复失败：' + msg);
-        }
-      })
-      .finally(function () { if (btn) btn.disabled = false; });
+        comment = result.data;
+      }
+      if (currentUser && currentUser.id === payload.user_id) appendCommentNode(momentId, comment);
+      if (form.isConnected) {
+        input.value = '';
+        setCommentReply(form);
+      }
+    } catch (error) {
+      var msg = (error && error.message) || String(error);
+      var action = parentId ? '回复' : '评论';
+      if (!queued && /permission|RLS|policy|row.?level|not allowed/i.test(msg)) msg = '当前账号没有权限';
+      flashNotice((queued ? '无法保存' + action : action + '失败') + '：' + msg);
+    } finally {
+      sendBtn.disabled = cancelBtn.disabled = input.readOnly = false;
+    }
   }
 
   /* ── 编辑面板媒体编辑: 新增/替换/删除/排序 ── */
@@ -1548,8 +1508,11 @@
       '</div>' +
       '<div class="moment-comments" data-moment-comments="' + moment.id + '"' + (commentsOpen ? '' : ' hidden') + '>' +
       renderComments(moment) +
-      '<div class="moment-comment-input"><input type="text" placeholder="写评论…" data-moment-comment-input="' + moment.id + '">' +
-      '<button type="button" data-moment-comment-submit="' + moment.id + '">发送</button></div>' +
+      '<form data-moment-comment="' + moment.id + '">' +
+      '<div class="moment-comment-reply" hidden><span></span>' +
+      '<button type="button" class="mcc-act" data-cmt-cancel-reply aria-label="取消回复" title="取消回复">' + textIconMarkup('×') + '</button></div>' +
+      '<div class="moment-comment-input"><input type="text" placeholder="写评论…" aria-label="写评论" maxlength="2000" enterkeyhint="send">' +
+      '<button type="submit">发送</button></div></form>' +
       '</div></div></article>';
   }
 
@@ -2005,11 +1968,18 @@
       var node = holder.firstElementChild;
       node.dataset.ck = key;
       if (existing) {
+        var previousForm = previousPanel && previousPanel.querySelector('[data-moment-comment]');
+        var focusedControl;
+        if (previousForm) {
+          if (previousForm.contains(document.activeElement)) focusedControl = document.activeElement;
+          node.querySelector('[data-moment-comment]').replaceWith(previousForm);
+        }
         if (cardRevealObserver) cardRevealObserver.unobserve(existing);
         destroyEditSortable(id);
         revokeEditMediaBlobs(existing);
         unobserveThreadsVideos(existing);
         existing.replaceWith(node);
+        if (focusedControl) focusedControl.focus({ preventScroll: true });
       } else if (prevSibling) {
         prevSibling.after(node);
       } else {
@@ -3458,28 +3428,20 @@
     var cmtReplyBtn = e.target.closest('[data-cmt-reply]');
     if (cmtReplyBtn) {
       if (!currentUser) { window.BlogAuth.open('login'); return; }
-      /* 树状回复: 在目标评论下方展开内联输入条 */
-      openReplyBar(cmtReplyBtn);
+      var replyForm = cmtReplyBtn.closest('[data-moment-comments]').querySelector('[data-moment-comment]');
+      var replyInput = replyForm.querySelector('input');
+      if (!replyInput.readOnly) {
+        setCommentReply(replyForm, cmtReplyBtn.dataset.cmtReply, cmtReplyBtn.dataset.cmtAuthor);
+        replyInput.focus();
+      }
       return;
     }
 
-    var replySendBtn = e.target.closest('[data-cmt-reply-send]');
-    if (replySendBtn) {
-      if (!currentUser) { window.BlogAuth.open('login'); return; }
-      var parentId = replySendBtn.dataset.cmtReplySend;
-      var replyMomentId = replySendBtn.dataset.cmtReplyMoment;
-      var bar = replySendBtn.closest('.mc-reply-bar-wrap');
-      var rInput = bar && bar.querySelector('input');
-      var text = rInput ? rInput.value.trim() : '';
-      if (!text) return;
-      replySendBtn.disabled = true;
-      submitReplyComment(replyMomentId, parentId, text, bar, replySendBtn);
-      return;
-    }
-
-    var replyCancelBtn = e.target.closest('.rbar-cancel');
+    var replyCancelBtn = e.target.closest('[data-cmt-cancel-reply]');
     if (replyCancelBtn) {
-      closeReplyBar(replyCancelBtn.closest('.mc-reply-bar-wrap'));
+      var cancelForm = replyCancelBtn.form;
+      setCommentReply(cancelForm);
+      cancelForm.querySelector('input').focus();
       return;
     }
 
@@ -3517,58 +3479,25 @@
       return;
     }
 
-    var submitBtn = e.target.closest('[data-moment-comment-submit]');
-    if (submitBtn) {
-      if (!currentUser) { window.BlogAuth.open('login'); return; }
-      var momentId2 = submitBtn.dataset.momentCommentSubmit;
-      var input = listEl.querySelector('[data-moment-comment-input="' + momentId2 + '"]');
-      var text = input.value.trim();
-      if (!text) return;
-      submitBtn.disabled = true;
-      /* 底部常驻输入条仅发新评论 (顶层); 回复走各评论下方内联输入条 */
-      var payload = { moment_id: momentId2, user_id: currentUser.id, content: text };
-      if (window.PwaSync && window.PwaSync.enabled) {
-        payload.id = window.PwaSync.uuid();
-        payload.created_at = new Date().toISOString();
-        window.PwaSync.enqueue(currentUser.id, 'comment.create', { comment: payload })
-          .then(function () {
-            var panel = listEl.querySelector('[data-moment-comments="' + momentId2 + '"]');
-            if (panel && !commentNode(momentId2, payload.id)) appendCommentNode(momentId2, Object.assign({}, payload, { profiles: currentProfile || {} }));
-            cleanupCommentInput(input);
-          })
-          .catch(function (error) { flashNotice('无法保存评论：' + (error.message || error)); })
-          .finally(function () { submitBtn.disabled = false; });
-        return;
-      }
-      window.blogSupabase.from('moment_comments')
-        .insert(payload)
-        .select('id, content, created_at, parent_id, profiles(display_name, username, avatar_url)')
-        .single()
-        .then(function (result) {
-          if (result.error) throw result.error;
-          // 本地追加评论 DOM + 评论数字 +1, 不重渲染 (树状插入)
-          var comment = result.data;
-          /* Realtime 事件可能先于本回调到达 → 已存在则跳过 */
-          if (commentNode(comment.moment_id, comment.id)) { cleanupCommentInput(input); return; }
-          var panel = listEl.querySelector('[data-moment-comments="' + momentId2 + '"]');
-          if (!panel) {
-            /* 容器缺失 (UI 重构/未渲染) → 重载列表兜底 */
-            loadMoments();
-            return;
-          }
-          appendCommentNode(momentId2, comment);
-          cleanupCommentInput(input);
-        }).catch(function (error) {
-          var msg = (error && error.message) || String(error);
-          if (/permission|permission denied|RLS|policy|row.?level|not allowed/i.test(msg)) {
-            flashNotice('评论失败：评论权限未配置（数据库 RLS），请联系管理员执行修复 SQL');
-          } else {
-            flashNotice('评论失败：' + msg);
-          }
-        }).finally(function () {
-          submitBtn.disabled = false;
-        });
-      return;
+  });
+
+  listEl.addEventListener('submit', function (e) {
+    if (!e.target.matches('[data-moment-comment]')) return;
+    e.preventDefault();
+    submitMomentComment(e.target);
+  });
+
+  listEl.addEventListener('keydown', function (e) {
+    var form = e.target.closest('[data-moment-comment]');
+    if (!form || e.isComposing || e.keyCode === 229) return;
+    var input = form.querySelector('input');
+    if (e.key === 'Enter' && e.target === input) {
+      e.preventDefault();
+      if (!input.readOnly) form.requestSubmit();
+    } else if (e.key === 'Escape' && form.dataset.parentId && !input.readOnly) {
+      e.preventDefault();
+      setCommentReply(form);
+      input.focus();
     }
   });
 
@@ -3734,12 +3663,6 @@
      其他访客发布/删除评论时, 评论实时出现在对应动态下方 */
   var realtimeChannel = null;
 
-  function cleanupCommentInput(input) {
-    if (!input) return;
-    input.value = '';
-    input.placeholder = '写下你的评论…';
-  }
-
   function commentNode(momentId, commentId) {
     var card = listEl.querySelector('[data-moment-id="' + momentId + '"]');
     if (!card) return null;
@@ -3755,7 +3678,7 @@
 
   function appendCommentNode(momentId, comment) {
     var panel = listEl.querySelector('[data-moment-comments="' + momentId + '"]');
-    if (!panel) return false;
+    if (!panel || commentNode(momentId, comment.id)) return false;
     var p = comment.profiles || {};
     var name = p.display_name || p.username || '读者';
     var node = document.createElement('div');
@@ -3766,7 +3689,7 @@
       '<span class="mcc-text">' + escapeHtml(comment.content) + '</span>' +
       '<div class="mcc-time">' + fmtTime(comment.created_at) + '</div>' +
       commentActions(comment, momentId) + '</div>';
-    var inputRow = panel.querySelector('.moment-comment-input');
+    var form = panel.querySelector('[data-moment-comment]');
     if (comment.parent_id) {
       /* 树状插入: 挂入父评论的回复子树 (容器不存在时自动创建) */
       var parentNode = panel.querySelector('[data-cmt-node="' + comment.parent_id + '"]');
@@ -3782,7 +3705,7 @@
       }
       /* 父评论不在当前渲染 (兜底) */
     }
-    panel.insertBefore(node, inputRow);
+    panel.insertBefore(node, form);
     bumpCommentCount(momentId, 1);
     return true;
   }
@@ -3830,17 +3753,6 @@
       bumpCommentCount(row.moment_id, -1);
     }
   }
-
-  /* 回复输入条自动收起: Esc / 点击评论区域以外 */
-  listEl.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape') return;
-    var bar = e.target.closest('.mc-reply-bar-wrap');
-    if (bar) closeReplyBar(bar);
-  });
-  document.addEventListener('click', function (e) {
-    if (e.target.closest('.mc-reply-bar-wrap') || e.target.closest('[data-cmt-reply]')) return;
-    closeAllReplyBars();
-  }, true);
 
   function subscribeRealtime() {
     if (!window.blogSupabase || typeof window.blogSupabase.channel !== 'function') return;

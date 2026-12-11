@@ -1165,6 +1165,15 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
 .moment-comment .mcc-author { font-size: 12px; font-weight: 500; color: var(--accent); }
 .moment-comment .mcc-text { font-size: 13px; color: var(--fg); line-height: 1.6; word-break: break-word; }
 .moment-comment .mcc-time { font-size: 9px; color: var(--faint); font-family: var(--font-mono); }
+.moment-comment-reply:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.moment-comment-reply span { overflow-wrap: anywhere; }
+.moment-comment-reply button { flex: none; }
 .moment-comment-input { display: flex; gap: 8px; margin-top: 4px; }
 .moment-comment-input input {
   flex: 1;
@@ -1187,7 +1196,8 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
   border-radius: 4px;
   cursor: pointer;
 }
-.moment-comment-input button:hover { transform: scale(1.03); }
+.moment-comment-input button:not(:disabled):hover { transform: scale(1.03); }
+.moment-comment-input button:disabled { opacity: .55; cursor: wait; }
 
 /* ── 树状回复: 嵌套子树 (每层缩进 + 左侧边线, 第 3 层起收紧) ── */
 .moment-comment .mc-replies {

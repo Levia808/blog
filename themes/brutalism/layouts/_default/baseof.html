@@ -6,16 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <script>
     (function () {
-      function isMediaTarget(target) {
-        return target && target.closest && target.closest('img, video, .th-viewer, .gslide-media');
-      }
       ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (type) {
         document.addEventListener(type, function (event) {
-          if (!isMediaTarget(event.target)) event.preventDefault();
+          if (event.cancelable) event.preventDefault();
         }, { passive: false });
       });
       document.addEventListener('touchmove', function (event) {
-        if (event.touches && event.touches.length > 1 && !isMediaTarget(event.target)) {
+        if (event.cancelable && event.touches.length > 1) {
           event.preventDefault();
         }
       }, { passive: false });
