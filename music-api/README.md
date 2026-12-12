@@ -20,10 +20,18 @@ GET /api/netease/login/qr
 GET /api/netease/login/check?key=...
 GET /api/netease/logout
 GET /api/netease/playlist?id=3778678&limit=30&level=exhigh
+GET /api/netease/song?url=https%3A%2F%2Fmusic.163.com%2Fsong%3Fid%3D...
 ```
 
 The playlist endpoint is public for visitors. QR login, QR polling, and logout
 require `Authorization: Bearer <PLAYER_ADMIN_TOKEN>`.
+The song endpoint accepts NetEase single-track links from `music.163.com`,
+`www.music.163.com`, and `y.music.163.com`: `/song?id=…`, `/#/song?id=…`,
+`/m/song?id=…`, `/song/…`, and song embeds (`/outchain/player?type=2&id=…`).
+It also accepts `163cn.tv` and `www.163cn.tv` share links. It
+returns public metadata without an account and a playable URL when NetEase
+offers one anonymously. It remains available if the account adapter fails
+to initialize.
 
 ## Local Run
 

@@ -27,9 +27,51 @@ const UPSTREAM_RETRIES = 2;
 const PLAYLIST_CACHE_TTL_MS = 30 * 1000;
 const PLAYLIST_STALE_TTL_MS = 5 * 60 * 1000;
 const MAX_PLAYLIST_CACHE_ENTRIES = 64;
+const SONG_CACHE_TTL_MS = 5 * 60 * 1000;
 
 let enhancedApi = null;
+let enhancedStartupFailed = false;
 const playlistCache = new Map();
+const songCache = new Map();
+const NETEASE_SONG_HOSTS = new Set(['music.163.com', 'www.music.163.com', 'y.music.163.com']);
+const NETEASE_SHORT_HOSTS = new Set(['163cn.tv', 'www.163cn.tv']);
+const NETEASE_HEADERS = { 'User-Agent': 'Mozilla/5.0', Referer: 'https://music.163.com/' };
+
+function parseShareUrl(value) {
+  let url;
+  try { url = new URL(value); } catch (_) { return null; }
+  return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.port ? url : null;
+}
+
+function extractNeteaseSongId(value) {
+  const url = parseShareUrl(value);
+  if (!url || !NETEASE_SONG_HOSTS.has(url.hostname)) return '';
+  const song = url.pathname === '/' && url.hash.startsWith('#/')
+    ? new URL('https://music.163.com' + url.hash.slice(1))
+    : url;
+  const songPath = song.pathname.match(/^\/(?:m\/)?song(?:\/(\d{1,16}))?\/?$/);
+  const embed = song.pathname === '/outchain/player' && song.searchParams.get('type') === '2';
+  const id = songPath?.[1] || song.searchParams.get('id');
+  return (songPath || embed) && /^\d{1,16}$/.test(id || '') ? id : '';
+}
+
+async function resolveShareSongId(value) {
+  const signal = AbortSignal.timeout(4000);
+  for (let hop = 0; hop < 4; hop++) {
+    const id = extractNeteaseSongId(value);
+    if (id) return id;
+    const url = parseShareUrl(value);
+    if (!url || !NETEASE_SHORT_HOSTS.has(url.hostname) || !/^\/[A-Za-z0-9_-]{1,64}\/?$/.test(url.pathname)) return '';
+    // Follow only NetEase short links; extract the song ID without fetching the destination page.
+    const endpoint = new URL('https://163cn.tv' + url.pathname);
+    const response = await fetch(endpoint, { headers: NETEASE_HEADERS, redirect: 'manual', signal });
+    if (response.body) await response.body.cancel();
+    const location = response.headers.get('location');
+    if (![301, 302, 303, 307, 308].includes(response.status) || !location) return '';
+    try { value = new URL(location, endpoint).href; } catch (_) { return ''; }
+  }
+  return '';
+}
 
 function send(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -51,6 +93,7 @@ function send(res, status, payload) {
 }
 
 function getEnhancedApi() {
+  if (enhancedStartupFailed) throw new Error('NetEase account and enhanced playback are unavailable.');
   if (!enhancedApi) {
     enhancedApi = require('@neteasecloudmusicapienhanced/api');
   }
@@ -181,21 +224,18 @@ function safeUpstreamError(error) {
   return 'UPSTREAM_ERROR';
 }
 
-async function fetchLegacySongUrls(ids, bitrate) {
+async function fetchLegacySongUrls(ids, bitrate, anonymous = false) {
   const endpoint = new URL('https://music.163.com/api/song/enhance/player/url');
   endpoint.searchParams.set('ids', `[${ids.join(',')}]`);
   endpoint.searchParams.set('br', String(bitrate));
-  const headers = {
-    'User-Agent': 'Mozilla/5.0',
-    Referer: 'https://music.163.com/'
-  };
-  if (global.cnIp) {
+  const headers = { ...NETEASE_HEADERS };
+  if (!anonymous && global.cnIp) {
     headers['X-Real-IP'] = global.cnIp;
     headers['X-Forwarded-For'] = global.cnIp;
   }
   const response = await fetch(endpoint, {
     headers,
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(anonymous ? 4000 : 15000)
   });
   if (!response.ok) throw new Error(`Legacy Netease URL HTTP ${response.status}`);
   return response.json();
@@ -366,7 +406,7 @@ function albumName(song) {
 }
 
 function coverUrl(song) {
-  return (song.al && song.al.picUrl) || song.cover || song.picUrl || song.pic || '';
+  return (song.al && song.al.picUrl) || (song.album && song.album.picUrl) || song.cover || song.picUrl || song.pic || '';
 }
 
 function normalizeSong(song, urlMap, index) {
@@ -386,7 +426,7 @@ async function handleStatus(req, res) {
   const payload = {
     ok: true,
     adapter: '@neteasecloudmusicapienhanced/api',
-    loginSupported: true,
+    loginSupported: !enhancedStartupFailed,
     hasCookie: Boolean(cookie),
     hasAnonymousToken: hasAnonymousToken(),
     buildCommit: process.env.RENDER_GIT_COMMIT || null
@@ -534,6 +574,43 @@ async function handlePlaylist(req, res, url) {
   }
 }
 
+async function handleSong(req, res, url) {
+  const sourceUrl = url.searchParams.get('url');
+  const id = sourceUrl ? await resolveShareSongId(sourceUrl) : url.searchParams.get('id');
+  if (!id || !/^\d{1,16}$/.test(id)) {
+    send(res, 400, { ok: false, error: 'A numeric NetEase song id is required.' });
+    return;
+  }
+  const cached = songCache.get(id);
+  if (cached && cached.expiresAt > Date.now()) {
+    send(res, 200, cached.payload);
+    return;
+  }
+  const endpoint = new URL('https://music.163.com/api/song/detail/');
+  endpoint.search = new URLSearchParams({ id, ids: `[${id}]` });
+  const response = await fetch(endpoint, { headers: NETEASE_HEADERS, signal: AbortSignal.timeout(4000), redirect: 'error' });
+  if (!response.ok) throw new Error('NetEase song details are unavailable.');
+  const detail = await response.json();
+  if (detail.code !== 200) throw new Error('NetEase song details are unavailable.');
+  const songs = Array.isArray(detail.songs) ? detail.songs : [];
+  const song = songs.find((item) => String(item.id) === id);
+  if (!song) {
+    send(res, 404, { ok: false, error: 'NetEase song was not found.' });
+    return;
+  }
+  let stream;
+  try {
+    const result = await fetchLegacySongUrls([id], 128000, true);
+    stream = (result.data || []).find((item) => String(item.id) === id && item.code === 200 && /^https?:\/\//i.test(item.url));
+  } catch (_) {} // A failed audio lookup must not hide the song details.
+  const track = normalizeSong(song, { [id]: stream?.url }, 0);
+  track.cover = track.cover.replace(/^http:/i, 'https:');
+  const payload = { ok: true, track };
+  songCache.set(id, { expiresAt: Date.now() + SONG_CACHE_TTL_MS, payload });
+  if (songCache.size > 256) songCache.delete(songCache.keys().next().value);
+  send(res, 200, payload);
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
   if (req.method === 'OPTIONS') {
@@ -550,7 +627,8 @@ const server = http.createServer((req, res) => {
     '/api/netease/login/qr': () => requireAdmin(req, res) && handleQrLogin(req, res),
     '/api/netease/login/check': () => requireAdmin(req, res) && handleQrCheck(req, res, url),
     '/api/netease/logout': () => requireAdmin(req, res) && handleLogout(req, res),
-    '/api/netease/playlist': () => handlePlaylist(req, res, url)
+    '/api/netease/playlist': () => handlePlaylist(req, res, url),
+    '/api/netease/song': () => handleSong(req, res, url)
   };
 
   const route = routes[url.pathname];
@@ -569,7 +647,7 @@ const server = http.createServer((req, res) => {
 });
 
 if (require.main === module) {
-  async function start() {
+  async function initializeEnhancedApi() {
     const anonymousTokenFile = path.join(os.tmpdir(), 'anonymous_token');
     if (!fs.existsSync(anonymousTokenFile)) fs.writeFileSync(anonymousTokenFile, '', 'utf8');
 
@@ -607,19 +685,21 @@ if (require.main === module) {
     delete require.cache[require.resolve(`${apiRoot}/util/request`)];
     delete require.cache[require.resolve(`${apiRoot}/main`)];
 
+  }
+
+  initializeEnhancedApi().catch((error) => {
+    enhancedStartupFailed = true;
+    console.warn('NetEase enhanced initialization failed; public song links remain available:', error.message || error);
+  }).then(() => {
     server.listen(PORT, HOST, () => {
       console.log(`Music API listening on http://${HOST}:${PORT}`);
     });
-  }
-
-  start().catch((error) => {
-    console.error('Music API initialization failed:', error.message || error);
-    process.exitCode = 1;
   });
 }
 
 module.exports = {
   server,
   readSessionCookie,
-  callNetease
+  callNetease,
+  extractNeteaseSongId
 };
