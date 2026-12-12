@@ -2594,7 +2594,8 @@
       task.status('正在上传音频…');
       task.progress(0);
       var uploaded = await storage.upload(storagePath, file, {
-        cacheControl: '3600', upsert: false,
+        // The path contains the file's SHA-256, so a safe retry reuses identical bytes.
+        cacheControl: '3600', upsert: pages,
         onUploadProgress: function (event) {
           if (event.total) task.progress(Math.min(100, Math.round(event.loaded / event.total * 100)));
         }
