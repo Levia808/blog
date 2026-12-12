@@ -2244,22 +2244,23 @@ body.loaded .hero-lines i { transform: scaleX(1); }
   }
 }
 
-/* Desktop page links enter from the right in a brief, right-to-left sequence. */
-@media (min-width: 769px) {
-  body:not(.home-page) .nav-full .nf-links > .nf-link {
-    animation: desktop-nav-link-enter 420ms cubic-bezier(.16, 1, .3, 1) backwards;
+/* Keep the entrance offset separate from the homepage's scroll positioning. */
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+  body.home-page.loaded:not(.pwa-splash-seen) .nav-full .nf-links {
+    --nav-link-start: 950ms; /* Wait for the splash to clear the header. */
   }
-  body:not(.home-page) .nav-full .nf-links > .nf-link:nth-last-child(2) { animation-delay: 35ms; }
-  body:not(.home-page) .nav-full .nf-links > .nf-link:nth-last-child(3) { animation-delay: 70ms; }
-  body:not(.home-page) .nav-full .nf-links > .nf-link:nth-last-child(4) { animation-delay: 105ms; }
-  body:not(.home-page) .nav-full .nf-links > .nf-link:nth-last-child(5) { animation-delay: 140ms; }
-  body:not(.home-page) .nav-full .nf-links > .nf-link:nth-last-child(6) { animation-delay: 175ms; }
-  body:not(.home-page) .nav-full .nf-links > .nf-link:nth-last-child(7) { animation-delay: 210ms; }
+  body:is(:not(.home-page), .loaded) .nav-full .nf-links > .nf-link {
+    animation: desktop-nav-link-enter 420ms cubic-bezier(.16, 1, .3, 1) backwards;
+    animation-delay: calc(var(--nav-link-start, 0ms) + var(--nav-link-stagger, 0ms));
+  }
+  .nav-full .nf-links > .nf-link:nth-last-child(2) { --nav-link-stagger: 35ms; }
+  .nav-full .nf-links > .nf-link:nth-last-child(3) { --nav-link-stagger: 70ms; }
+  .nav-full .nf-links > .nf-link:nth-last-child(4) { --nav-link-stagger: 105ms; }
+  .nav-full .nf-links > .nf-link:nth-last-child(5) { --nav-link-stagger: 140ms; }
+  .nav-full .nf-links > .nf-link:nth-last-child(6) { --nav-link-stagger: 175ms; }
+  .nav-full .nf-links > .nf-link:nth-last-child(7) { --nav-link-stagger: 210ms; }
 }
 @keyframes desktop-nav-link-enter {
-  from { opacity: 0; transform: translate3d(18px, 0, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  body:not(.home-page) .nav-full .nf-links > .nf-link { animation: none; }
+  from { opacity: 0; translate: 18px 0; }
+  to { opacity: 1; translate: 0 0; }
 }
