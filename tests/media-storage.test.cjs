@@ -44,5 +44,12 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../static/js/media-stor
   assert.equal(window.BlogStorage.from('media').provider, 'github-pages');
   assert.equal(window.BlogStorage.from('avatars').provider, 'github-pages');
   assert.equal(window.BlogStorage.from('threads-reposts').legacy, true, 'existing Threads data stays on its original backend');
+  window.BLOG_PRIVATE_MEDIA_ONLY = true;
+  assert.equal(window.BlogStorage.from('user-audio').bucket, 'user-audio');
+  for (const bucket of ['media', 'avatars', 'threads-reposts']) {
+    assert.equal((await window.BlogStorage.from(bucket).upload()).error.code, 'PRIVATE_MEDIA_ONLY');
+  }
+  window.BLOG_MEDIA_BACKEND = '';
+  assert.equal((await window.BlogStorage.from('user-audio').upload()).error.code, 'PRIVATE_MEDIA_ONLY');
   console.log('media storage: opt-in routing, URL encoding, progress and failure isolation passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

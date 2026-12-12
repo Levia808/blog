@@ -1,7 +1,7 @@
 const { createHash } = require('node:crypto');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { audioExtension, digest, findDuplicate } = require('../static/js/music-upload.js');
+const { audioExtension, digest, findDuplicate, publishTrack } = require('../static/js/music-upload.js');
 
 const bytes = new TextEncoder().encode('ID3 fixture A').buffer;
 const clone = new TextEncoder().encode('ID3 fixture B').buffer;
@@ -29,4 +29,33 @@ test('actually verifies legacy files from the media backend and stops if they ar
   assert.equal(await findDuplicate([track], 'new', bytes, hash), undefined);
   fetch.mock.mockImplementation(async () => new Response('', { status: 404 }));
   await assert.rejects(findDuplicate([track], 'new', bytes, hash), /无法读取旧音频/);
+});
+
+test('checks audio availability before adding a track to the public player', async () => {
+  const target = { id: 'music-1', ...track };
+  const existing = { sha: 'manifest-sha' };
+  const order = [];
+  await publishTrack(target, {
+    ensurePlayable: async value => { assert.equal(value, target); order.push('audio'); },
+    readPublication: async value => { assert.equal(value, target); order.push('read'); return existing; },
+    toManifest: value => { assert.equal(value, target); order.push('manifest'); return { id: value.id }; },
+    writePublication: async (value, entry, manifest) => {
+      assert.equal(value, target);
+      assert.equal(entry, existing);
+      assert.deepEqual(manifest, { id: target.id });
+      order.push('write');
+    }
+  });
+  assert.deepEqual(order, ['audio', 'read', 'manifest', 'write']);
+});
+
+test('does not publish a track when its audio is not publicly playable', async () => {
+  let wrote = false;
+  await assert.rejects(publishTrack(track, {
+    ensurePlayable: async () => { throw new Error('audio not deployed'); },
+    readPublication: async () => assert.fail('must not read a manifest'),
+    toManifest: () => assert.fail('must not build a manifest'),
+    writePublication: async () => { wrote = true; }
+  }), /audio not deployed/);
+  assert.equal(wrote, false);
 });

@@ -154,13 +154,15 @@
             <div class="music-tools">
               <button type="button" data-admin-refresh="music" class="btn music-icon-button" aria-label="刷新音乐库" title="刷新音乐库"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></svg></button>
               <button type="button" id="adminMusicGithubAuth" class="btn music-icon-button" aria-label="GitHub 授权" title="GitHub 授权"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1-4-2-6-2m12 5v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6-1.5 6-6.6a5 5 0 0 0-1.3-3.5A4.6 4.6 0 0 0 18.7 2s-1.1-.3-3.7 1.3a13.2 13.2 0 0 0-6 0C6.4 1.7 5.3 2 5.3 2a4.6 4.6 0 0 0-.1 3.4A5 5 0 0 0 4 8.9c0 5.1 3 6.3 6 6.6a3.4 3.4 0 0 0-1 2.6V22"/></svg></button>
-              {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<a href="{{ site.Params.mediaInbox }}" target="_blank" rel="noopener noreferrer" aria-describedby="adminMusicUploadHint" class="btn music-icon-button btn-primary" aria-label="在服务器上传音频" title="在服务器上传音频"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></a>{{ else }}
+              {{ if and (ne site.Params.mediaBackend "github-pages") site.Params.mediaInbox (not site.Params.mediaOrigin) }}
+              <a href="{{ site.Params.mediaInbox }}" target="_blank" rel="noopener noreferrer" aria-describedby="adminMusicUploadHint" class="btn music-icon-button btn-primary" aria-label="在服务器上传音频" title="在服务器上传音频"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></a>
+              {{ else }}
               <button type="button" id="adminMusicUploadBtn" aria-describedby="adminMusicUploadHint" class="btn music-icon-button btn-primary" aria-label="上传音频" title="上传音频"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></button>
               {{ end }}
             </div>
           </div>
           <input type="file" id="adminMusicInput" accept=".mp3,.m4a,.ogg,.flac,.wav" multiple hidden>
-          <p class="hint music-note" id="adminMusicUploadHint">{{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}音频先保存到服务器。新曲目暂不自动加入播放列表。{{ else }}支持 MP3、M4A、OGG、FLAC、WAV。自动读取标签并跳过内容相同的文件。单文件上限 {{ if eq site.Params.mediaBackend "github-pages" }}25 MiB；音频会上传到公开仓库。新曲目默认不加入播放器{{ else }}50 MiB{{ end }}。{{ end }}</p>
+          <p class="hint music-note" id="adminMusicUploadHint">{{ if and (ne site.Params.mediaBackend "github-pages") site.Params.mediaInbox (not site.Params.mediaOrigin) }}音频先保存到服务器。{{ else }}支持 MP3、M4A、OGG、FLAC、WAV，单文件最多 {{ if eq site.Params.mediaBackend "github-pages" }}25 MiB。音频原件会上传到公开仓库{{ else }}50 MiB{{ end }}。首次请先授权 GitHub；上传后自动读取标签、识别重复音频并提交到公开播放器。请保持页面打开，直到显示「已提交」。{{ end }}</p>
           <p class="auth-error" id="adminMusicError" role="alert" hidden></p>
           <section class="music-preview" id="adminMusicNowPlaying" aria-label="曲目预听" hidden>
             <div class="music-art" id="adminMusicNowCover" aria-hidden="true"></div>

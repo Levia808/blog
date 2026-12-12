@@ -2511,14 +2511,44 @@
     };
   }
 
-  async function waitForMusicFile(url) {
-    for (var attempt = 0; attempt < 12; attempt++) {
-      try { await window.GitHubMedia.published(url); return true; }
-      catch (_) {
-        if (attempt < 11) await new Promise(function (resolve) { setTimeout(resolve, 10000); });
+  async function checkMusicPlayable(url) {
+    var response = await fetch(url, { method: 'HEAD', credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(7000) });
+    var mime = (response.headers.get('Content-Type') || '').split(';')[0].trim();
+    if (!response.ok || !/^(?:audio\/[\w.+-]+|application\/(?:ogg|octet-stream))$/i.test(mime)) {
+      throw new Error('公开音频暂不可播放。');
+    }
+  }
+
+  async function ensureMusicPlayable(track) {
+    var url = new URL(musicManifestTrack(track).url);
+    var pagesOrigin = new URL(window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev').origin;
+    var attempts = url.origin === pagesOrigin && url.pathname.startsWith('/media/user-audio/') ? 12 : 1;
+    for (var attempt = 1; ; attempt++) {
+      try { await checkMusicPlayable(url.href); return; }
+      catch (error) {
+        if (attempt >= attempts) throw new Error(attempts > 1 ? '音频尚未在 Pages 就绪。' : '无法确认公开音频可播放。');
+        await new Promise(function (resolve) { setTimeout(resolve, 10000); });
       }
     }
-    return false;
+  }
+
+  async function finishMusicUpload(task, track, uploader) {
+    task.track(track);
+    task.status('音频已保存，正在确认可播放并提交上线…');
+    try {
+      await uploader.publishTrack(track, {
+        ensurePlayable: ensureMusicPlayable,
+        readPublication: readMusicPublication,
+        toManifest: musicManifestTrack,
+        writePublication: writeMusicPublication
+      });
+      musicPublications ||= new Set();
+      musicPublications.add(track.id);
+      task.finish('已提交加入播放器 · 站点部署后可播放');
+    } catch (error) {
+      task.finish('音频已保存，加入播放器未完成：' + errorText(error) + ' 重新选择同一文件可重试。', true);
+    }
+    renderMusic();
   }
 
   async function uploadMusicFile(task, getGitBlobs) {
@@ -2539,13 +2569,13 @@
       var hash = await fingerprints.digest(bytes);
       var storagePath = adminProfile.id + '/sha256-' + hash + '.' + fingerprints.audioExtension(bytes, ext);
       var library = window.blogSupabase.from('music_library');
-      var { data: candidates, error: checkError } = await library.select('title,artist,file_name,cover_url,storage_path,audio_url')
+      var columns = 'id,title,artist,album,file_name,cover_url,storage_path,audio_url,duration,file_size';
+      var { data: candidates, error: checkError } = await library.select(columns)
         .eq('user_id', adminProfile.id).eq('file_size', file.size);
       if (checkError) throw new Error('无法查重，请重新选择文件重试。' + errorText(checkError));
       var duplicate = await fingerprints.findDuplicate(candidates || [], storagePath, bytes, hash, pages ? getGitBlobs : null);
       if (duplicate) {
-        task.track(duplicate);
-        task.finish('已跳过 · 音乐库已有相同音频');
+        await finishMusicUpload(task, duplicate, fingerprints);
         return;
       }
       bytes = null;
@@ -2583,23 +2613,21 @@
         onConflict: 'user_id,storage_path', ignoreDuplicates: true
       }).select('id');
       if (dbError) throw new Error('曲目信息未能保存。重新选择同一文件可重试，不会再存一份。' + errorText(dbError));
-      if (!inserted?.length) {
-        task.finish('已跳过 · 音乐库已保存相同音频');
-        return;
+      var savedTrack = inserted?.length ? { id: inserted[0].id, ...record } : null;
+      if (!savedTrack) {
+        // Another upload may have inserted the same file while this one was in progress.
+        var existing = await library.select(columns).eq('user_id', adminProfile.id).eq('storage_path', storagePath).single();
+        if (existing.error) throw existing.error;
+        savedTrack = existing.data;
       }
-      stagedMusicPaths.add(storagePath);
-      var finish = async function () {
-        if (pages) task.status('曲目已保存，正在等待 Pages 部署…');
-        var ready = !pages || await waitForMusicFile(record.audio_url);
-        stagedMusicPaths.delete(storagePath);
-        if (ready) {
-          task.row.remove();
-        } else task.finish('曲目已保存 · Pages 仍在部署，无需重新上传');
+      stagedMusicPaths.add(savedTrack.storage_path);
+      musicRows = [savedTrack].concat(musicRows.filter(function (track) { return track.storage_path !== storagePath; }));
+      renderMusic();
+      try { await finishMusicUpload(task, savedTrack, fingerprints); }
+      finally {
+        stagedMusicPaths.delete(savedTrack.storage_path);
         renderMusic();
-      };
-      // The stored row is ready for the next paint, independently of a slow metadata refresh.
-      musicRows = [{ id: inserted[0].id, ...record }].concat(musicRows.filter(function (track) { return track.storage_path !== storagePath; }));
-      finish();
+      }
     } catch (error) {
       task.finish('未完成 · ' + errorText(error), true);
     }
@@ -2839,10 +2867,8 @@
         var entry = await readMusicPublication(track);
         var manifest = next ? musicManifestTrack(track) : null;
         if (manifest) {
-          var response = await fetch(manifest.url, { method: 'HEAD', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000) });
-          if (!response.ok || !/^(audio\/|application\/(ogg|octet-stream))/i.test(response.headers.get('Content-Type') || '')) {
-            throw new Error('公开音频暂不可播放。若刚上传，请等文件部署完成后再试。');
-          }
+          try { await checkMusicPlayable(manifest.url); }
+          catch (_) { throw new Error('公开音频暂不可播放。若刚上传，请等文件部署完成后再试。'); }
         }
         if (entry || next) await writeMusicPublication(track, entry, manifest);
         await updatePublicationStatus(track, next);

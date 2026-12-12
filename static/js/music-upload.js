@@ -51,3 +51,10 @@ export async function findDuplicate(candidates, storagePath, bytes, hash, getGit
   }
   if (unreadable) throw unreadable;
 }
+
+export async function publishTrack(track, { ensurePlayable, readPublication, toManifest, writePublication }) {
+  await ensurePlayable(track);
+  const entry = await readPublication(track);
+  await writePublication(track, entry, toManifest(track));
+  return entry;
+}

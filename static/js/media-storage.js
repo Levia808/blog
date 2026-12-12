@@ -11,7 +11,7 @@
   window.BlogStorage = {
     from: function (bucket) {
       var github = window.BLOG_MEDIA_BACKEND === 'github-pages' && bucket !== 'threads-reposts';
-      if (window.BLOG_PRIVATE_MEDIA_ONLY) {
+      if (window.BLOG_PRIVATE_MEDIA_ONLY && !(github && bucket === 'user-audio')) {
         var legacy = github ? window.GitHubMedia.from(bucket) : window.blogSupabase.storage.from(bucket);
         var blocked = async function () { return { data: null, error: Object.assign(new Error('新文件只存服务器。请从后台打开服务器媒体库；暂不支持公开附件。'), { code: 'PRIVATE_MEDIA_ONLY' }) }; };
         return Object.assign(Object.create(legacy), { upload: blocked, uploadBatch: blocked });

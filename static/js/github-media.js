@@ -144,9 +144,9 @@
       upload: function (name, file, options) { return this.uploadBatch([{ path: name, file: file, options: options || {} }]); },
       uploadBatch: async function (items, options) {
         try {
-          if (window.BLOG_PRIVATE_MEDIA_ONLY) throw error('新文件只存服务器。已排队的文件仍留在原设备，请从后台打开服务器媒体库。', 422);
+          if (window.BLOG_PRIVATE_MEDIA_ONLY && !(window.BLOG_MEDIA_BACKEND === 'github-pages' && bucket === 'user-audio')) throw error('新文件只存服务器。已排队的文件仍留在原设备，请从后台打开服务器媒体库。', 422);
           var entries = items.map(function (item) { return { path: pathFor(bucket, item.path), file: item.file, upsert: !!(item.options && item.options.upsert) }; });
-          var result = await commit(entries, options && options.expectedUserId, options && options.onUploadProgress || items[0].options && items[0].options.onUploadProgress, options && options.assertActive);
+          var result = await commit(entries, options && options.expectedUserId, options && options.onUploadProgress || items[0].options && items[0].options.onUploadProgress, options && options.assertActive, bucket === 'user-audio');
           return { data: result, error: null };
         } catch (e) { return { data: null, error: e }; }
       },
