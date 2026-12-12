@@ -784,6 +784,45 @@ body.admin-only { overflow: hidden; height: 100vh; }
   display: flex; align-items: center; justify-content: center;
 }
 .mc-actions { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.moment-music-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-block: 8px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--swiss-line);
+  border-radius: var(--swiss-radius);
+  background: var(--swiss-surface);
+  color: var(--swiss-ink);
+  text-decoration: none;
+}
+.moment-music-card:hover { border-color: var(--swiss-line-strong); }
+.moment-music-card:focus-visible { outline: 2px solid var(--swiss-ink); outline-offset: 2px; }
+.moment-music-cover {
+  flex: none;
+  width: 110px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 2px;
+  background: var(--swiss-soft);
+}
+.moment-music-meta {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.moment-music-meta b { font-size: 14px; font-weight: 600; text-wrap: balance; }
+.moment-music-meta span { color: var(--swiss-muted); font-size: 12px; }
+.moment-music-card.is-loading .moment-music-cover { animation: moment-music-pulse 1.1s ease-in-out infinite alternate; }
+.moment-music-card.is-error { padding-inline: 10px; font-size: 12px; }
+@keyframes moment-music-pulse { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .moment-music-card.is-loading .moment-music-cover { animation: none; } }
+
 
 /* ── 动态页：发布入口 ── */
 .moments-fab {

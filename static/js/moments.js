@@ -1084,6 +1084,103 @@
     });
   }
 
+  function createNeteaseCard(url) {
+    var source = new URL(url);
+    if (source.hostname === '163cn.tv' || source.hostname === 'www.163cn.tv') {
+      if (!/^\/[A-Za-z0-9_-]{1,64}\/?$/.test(source.pathname)) return null;
+    } else {
+      var song = source.pathname === '/' && source.hash.startsWith('#/')
+        ? new URL(source.origin + source.hash.slice(1)) : source;
+      var songPath = song.pathname.match(/^\/(?:m\/)?song(?:\/(\d{1,16}))?\/?$/);
+      var embed = song.pathname === '/outchain/player' && song.searchParams.get('type') === '2';
+      if (!(songPath || embed) || !/^\d{1,16}$/.test((songPath && songPath[1]) || song.searchParams.get('id') || '')) return null;
+    }
+    var card = document.createElement('a');
+    card.className = 'moment-music-card is-loading';
+    card.href = source.href;
+    card.target = '_blank';
+    card.rel = 'noopener noreferrer';
+    card.setAttribute('aria-label', '在网易云音乐打开歌曲');
+    card.innerHTML = '<span class="moment-music-cover" aria-hidden="true"></span><span class="moment-music-meta">正在加载歌曲…</span>';
+    var config = window.__FLOAT_PLAYER_RUNTIME_CONFIG || window.__FLOAT_PLAYER_CONFIG || {};
+    var base = String(root.dataset.musicApiBase || config.proxyBase || 'https://blog-music-api.onrender.com').replace(/\/$/, '');
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 14000);
+    fetch(base + '/api/netease/song?url=' + encodeURIComponent(url), { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal })
+      .then(function (response) {
+        if (!response.ok) throw new Error('解析失败');
+        return response.json();
+      })
+      .then(function (payload) {
+        var track = payload && payload.track;
+        if (!payload || !payload.ok || !track) throw new Error('歌曲信息不可用');
+        card.classList.remove('is-loading');
+        var cover = document.createElement(track.cover ? 'img' : 'span');
+        cover.className = 'moment-music-cover';
+        if (track.cover) { cover.src = track.cover; cover.alt = ''; cover.loading = 'lazy'; cover.decoding = 'async'; }
+        card.replaceChildren(cover);
+        var meta = document.createElement('span');
+        meta.className = 'moment-music-meta';
+        var title = document.createElement('b');
+        title.textContent = track.name || '未知歌曲';
+        var artist = document.createElement('span');
+        artist.textContent = track.artist || '未知歌手';
+        meta.append(title, artist);
+        card.appendChild(meta);
+        card.setAttribute('aria-label', title.textContent + ' · ' + artist.textContent + '（在网易云音乐打开）');
+      })
+      .catch(function () {
+        card.classList.remove('is-loading');
+        card.classList.add('is-error');
+        card.removeAttribute('aria-label');
+        card.textContent = '歌曲信息暂不可用，打开网易云音乐';
+      }).finally(function () { clearTimeout(timer); });
+    return card;
+  }
+
+  function transformNeteaseLinks(container) {
+    if (!container) return;
+    var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      if (!node.parentElement || node.parentElement.closest('a, code, .moment-music-card')) return;
+      var text = node.nodeValue;
+      if (!text) return;
+      var links = text.matchAll(/(^|[^\w@./%?&=#-])((?:https?:\/\/|\/\/)?(?:(?:www\.|y\.)?music\.163\.com|(?:www\.)?163cn\.tv)\/[-A-Za-z0-9_~./:?#@!$&*+,;=%]+)/gi);
+      var fragment = document.createDocumentFragment();
+      var offset = 0;
+      for (var match of links) {
+        var raw = match[2];
+        if (match[1] === ':' && raw.startsWith('//')) continue;
+        var cleanUrl = raw.replace(/[.,!?;:]+$/, '');
+        var url = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : 'https:' + (cleanUrl.startsWith('//') ? '' : '//') + cleanUrl;
+        var card = createNeteaseCard(url);
+        if (!card) continue;
+        var start = match.index + match[1].length;
+        var end = start + raw.length;
+        var before = text.slice(offset, start);
+        var markdown = before.match(/\[[^\]\r\n]+\]\([ \t]*(<)?$/);
+        var closing = markdown && text.slice(end).match(markdown[1] ? /^>[ \t]*\)/ : /^[ \t]*\)/);
+        if (closing) {
+          before = before.slice(0, markdown.index);
+          end += closing[0].length;
+        } else if (before.endsWith('<') && text[end] === '>') {
+          before = before.slice(0, -1);
+          end += 1;
+        } else {
+          end -= raw.length - cleanUrl.length;
+        }
+        if (before) fragment.appendChild(document.createTextNode(before));
+        fragment.appendChild(card);
+        offset = end;
+      }
+      if (!offset) return;
+      if (offset < text.length) fragment.appendChild(document.createTextNode(text.slice(offset)));
+      node.parentNode.replaceChild(fragment, node);
+    });
+  }
+
   function renderMarkdown(value) {
     var html = escapeHtml(value).replace(/`([^`]+)`/g, '<code>$1</code>');
     html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
@@ -1991,6 +2088,7 @@
     if (fresh.length) {
       fresh.forEach(function (card) {
         transformThreadsLinks(card);
+        transformNeteaseLinks(card.querySelector('.moment-content'));
         markLongImages(card);
       });
       animateCardsIn(fresh);
