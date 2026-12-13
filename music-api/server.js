@@ -28,6 +28,7 @@ const PLAYLIST_CACHE_TTL_MS = 30 * 1000;
 const PLAYLIST_STALE_TTL_MS = 5 * 60 * 1000;
 const MAX_PLAYLIST_CACHE_ENTRIES = 64;
 const SONG_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_SONG_COVER_BYTES = 128 * 1024;
 
 let enhancedApi = null;
 let enhancedStartupFailed = false;
@@ -409,6 +410,42 @@ function coverUrl(song) {
   return (song.al && song.al.picUrl) || (song.album && song.album.picUrl) || song.cover || song.picUrl || song.pic || '';
 }
 
+async function fetchSongCover(value) {
+  const url = parseShareUrl(value);
+  if (!url || !/^p\d{1,2}\.music\.126\.net$/.test(url.hostname)) return '';
+  url.protocol = 'https:';
+  url.searchParams.set('param', '256y256');
+
+  try {
+    const image = await fetch(url, {
+      headers: { ...NETEASE_HEADERS, Accept: 'image/jpeg,image/png,image/webp' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(4000)
+    });
+    const type = (image.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase().replace(/^image\/jpg$/, 'image/jpeg');
+    if (!image.ok || !['image/jpeg', 'image/png', 'image/webp'].includes(type)
+      || Number(image.headers.get('content-length')) > MAX_SONG_COVER_BYTES) {
+      await image.body?.cancel();
+      return '';
+    }
+
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of image.body) {
+      size += chunk.byteLength;
+      if (size > MAX_SONG_COVER_BYTES) return '';
+      chunks.push(chunk);
+    }
+    const bytes = Buffer.concat(chunks, size);
+    const valid = type === 'image/jpeg' ? bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
+      : type === 'image/png' ? bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+      : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+    return valid ? 'data:' + type + ';base64,' + bytes.toString('base64') : '';
+  } catch (_) {
+    return '';
+  }
+}
+
 function normalizeSong(song, urlMap, index) {
   const id = song.id || song.songId;
   return {
@@ -598,13 +635,14 @@ async function handleSong(req, res, url) {
     send(res, 404, { ok: false, error: 'NetEase song was not found.' });
     return;
   }
-  let stream;
-  try {
-    const result = await fetchLegacySongUrls([id], 128000, true);
-    stream = (result.data || []).find((item) => String(item.id) === id && item.code === 200 && /^https?:\/\//i.test(item.url));
-  } catch (_) {} // A failed audio lookup must not hide the song details.
+  const [cover, stream] = await Promise.all([
+    fetchSongCover(coverUrl(song)),
+    fetchLegacySongUrls([id], 128000, true)
+      .then((result) => (result.data || []).find((item) => String(item.id) === id && item.code === 200 && /^https?:\/\//i.test(item.url)))
+      .catch(() => undefined)
+  ]);
   const track = normalizeSong(song, { [id]: stream?.url }, 0);
-  track.cover = track.cover.replace(/^http:/i, 'https:');
+  track.cover = cover;
   const payload = { ok: true, track };
   songCache.set(id, { expiresAt: Date.now() + SONG_CACHE_TTL_MS, payload });
   if (songCache.size > 256) songCache.delete(songCache.keys().next().value);

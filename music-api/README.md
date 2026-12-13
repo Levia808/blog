@@ -32,6 +32,9 @@ It also accepts `163cn.tv` and `www.163cn.tv` share links. It
 returns public metadata without an account and a playable URL when NetEase
 offers one anonymously. It remains available if the account adapter fails
 to initialize.
+The response embeds the server-fetched cover in `track.cover` (an image data URL).
+If a preview image cannot be fetched, the field is empty and the song
+details are still available.
 
 ## Local Run
 
