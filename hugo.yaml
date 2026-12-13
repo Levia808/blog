@@ -11,6 +11,10 @@ markup:
     renderer:
       unsafe: true
 
+# HTML minification collapses the literal spaces that Milkdown stores as paragraph indents.
+minify:
+  disableHTML: true
+
 outputs:
   home:
     - HTML

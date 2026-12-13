@@ -558,3 +558,26 @@ await check(
     assert.match(body, /\n    const a = 42/)
   },
 )
+await check(
+  'paragraph-indent',
+  {
+    file: 'indent',
+    content: example('&#x20;       缩进段落\n\n&#x20;       第二缩进段\n\n正文'),
+  },
+  async (bag) => {
+    const { p, btn, body } = bag
+    const paragraph = body.locator('p').first()
+    const nested = body.locator('p').nth(1)
+    await paragraph.click()
+    await paragraph.press('End')
+    await p.keyboard.type('已修改')
+    await nested.click()
+    await nested.press('End')
+    await p.keyboard.type('亦可修改')
+    await btn('文章设置').click()
+    await p.locator('.wa-panel textarea').fill('更新摘要')
+    const [, savedBody] = await send(bag)
+    assert.match(savedBody, /&#x20;\s+缩进段落已修改/)
+    assert.match(savedBody, /&#x20;\s+第二缩进段亦可修改/)
+  },
+)

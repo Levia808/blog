@@ -1420,16 +1420,13 @@
     });
   }
 
-  function initArticleBottomNav() {
-    var nav = document.querySelector('[data-article-bottom-nav]');
-    var toggles = document.querySelectorAll('[data-article-nav-toggle]');
-    if (!nav || !toggles.length) return;
+  function initArticleTray() {
+    var article = document.querySelector('[data-article-tray]');
+    var toggles = document.querySelectorAll('[data-article-tray-toggle]');
+    if (!article || !toggles.length) return;
     function setVisible(visible) {
-      nav.hidden = !visible;
-      toggles.forEach(function (toggle) {
-        toggle.checked = visible;
-        toggle.setAttribute('aria-checked', String(visible));
-      });
+      article.dataset.articleTray = visible ? 'on' : 'off';
+      toggles.forEach(function (toggle) { toggle.checked = visible; });
     }
     setVisible(false);
     toggles.forEach(function (toggle) {
@@ -2149,7 +2146,7 @@
 
   function boot() {
     initLightbox();
-    initArticleBottomNav();
+    initArticleTray();
     initMobileDockMotion();
     initWelcomeEffects();
     initHomeHero();

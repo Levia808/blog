@@ -38,9 +38,11 @@ export function safeURL(s, temporary = false) {
 }
 export function needsSource(text) {
   const plain = text.replace(/^`{3,}[^\n]*\n[\s\S]*?^`{3,}\s*$/gm, '')
-  return plain.split(/\n\s*\n/).some((block) => {
+  // Milkdown stores leading paragraph indentation as a space entity so Markdown
+  // serializers and HTML minifiers cannot mistake it for code or collapse it.
+  return plain.replace(/&#x20;/gi, ' ').split(/\n\s*\n/).some((block) => {
     if (parseMedia(block.trim())) return false
-    if (/^(?:    |\t)\S/.test(block)) return true
+    if (!/^&#x20;/i.test(block) && /^(?:    |\t)\S/.test(block)) return true
     const supportedFonts = block.replace(/<span data-article-font="(?:sans|serif|display|mono)">[\s\S]*?<\/span>/g, '')
     return /\{\{[<%]|<\/?[a-z][^>]*>|<!--|^\s*\[[^\]]+\]:|^ {0,3}~~~|\$\$|^\s*\[\^/im.test(supportedFonts)
   })

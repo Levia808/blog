@@ -232,7 +232,7 @@
   .site-main .search-results .sr-empty { padding: 18px 0; border: 0; text-align: left; }
   .site-main .search-page .search-status { margin-top: 12px; color: var(--swiss-muted); }
 
-  .site-main .article-page:not(:has(.article-bg)) .article-main {
+  .site-main .article-page:not(:has(.article-bg)) .article-main:not([data-article-tray]) {
     padding: 0;
     border: 0;
     border-radius: 0;

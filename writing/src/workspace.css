@@ -10,6 +10,7 @@
 @import '@milkdown/crepe/theme/common/table.css';
 @import '@milkdown/crepe/theme/common/toolbar.css';
 @import '@milkdown/crepe/theme/classic.css';
+@import '../../static/css/article-prose.css';
 
 body.writing-host #writerServerMedia {
   display: none;
@@ -281,19 +282,7 @@ body.writing-host #writerServerMedia {
   padding: 0;
   min-height: 42vh;
   outline: none;
-  font: 17px/1.85 var(--crepe-font-default);
-  overflow-wrap: anywhere;
 }
-.wa .milkdown .ProseMirror p {
-  font-size: inherit;
-  line-height: 1.85;
-  padding: 0;
-  margin: 0 0 1.1em;
-}
-.wa .milkdown .ProseMirror [data-article-font="sans"] { font-family: "Inter", "Noto Sans SC Variable", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
-.wa .milkdown .ProseMirror [data-article-font="serif"] { font-family: "Playfair Display", Georgia, "Noto Serif SC Variable", "Songti SC", "SimSun", serif; }
-.wa .milkdown .ProseMirror [data-article-font="display"] { font-family: "Space Grotesk", "Noto Sans SC Variable", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
-.wa .milkdown .ProseMirror [data-article-font="mono"] { font-family: "JetBrains Mono", "Noto Sans SC Variable", monospace; }
 .wa .writer-font-menu {
   position: fixed;
   z-index: 120;
@@ -322,26 +311,8 @@ body.writing-host #writerServerMedia {
 .wa .writer-font--serif { font-family: "Playfair Display", Georgia, "Noto Serif SC Variable", "Songti SC", "SimSun", serif; }
 .wa .writer-font--display { font-family: "Space Grotesk", "Noto Sans SC Variable", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
 .wa .writer-font--mono { font-family: "JetBrains Mono", "Noto Sans SC Variable", monospace; }
-.wa .milkdown .ProseMirror li p {
-  margin: 0;
-}
 .wa .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
-  font-size: 21px;
-  line-height: 1.45;
-  letter-spacing: -0.018em;
-  font-weight: 650;
-  margin: 1.8em 0 0.62em;
-  padding: 0;
   scroll-margin-top: 34px;
-}
-.wa .milkdown .ProseMirror h1 {
-  font-size: 30px;
-}
-.wa .milkdown .ProseMirror h2 {
-  font-size: 25px;
-}
-.wa .milkdown .ProseMirror > :first-child {
-  margin-top: 0;
 }
 .wa .milkdown :is(.milkdown-slash-menu, .milkdown-toolbar) {
   max-width: calc(100vw - 32px);
@@ -732,9 +703,6 @@ body.writing-host #writerServerMedia {
   }
   .wa > footer span {
     font-size: 10px;
-  }
-  .wa .milkdown .ProseMirror {
-    font-size: 16px;
   }
   .wa-panel > nav {
     margin-inline: 8px;

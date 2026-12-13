@@ -1,0 +1,172 @@
+/* Shared between the Hugo article and the Milkdown writing workspace. */
+:is(.site-main .article-layout .article-prose, .wa .milkdown .ProseMirror) {
+  --prose-ink: var(--swiss-ink, var(--ink));
+  --prose-text: var(--swiss-text, var(--ink));
+  --prose-line: var(--swiss-line, var(--line));
+  --prose-soft: var(--swiss-soft, var(--hover));
+  --prose-mono: "JetBrains Mono", monospace;
+  --prose-sans: "Inter", "Noto Sans SC", system-ui, -apple-system, var(--font-emoji), sans-serif;
+  max-width: 800px;
+  font: 400 17px/1.85 var(--prose-sans);
+  color: var(--prose-text);
+  letter-spacing: normal;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  :is(.site-main .article-layout .article-prose, .wa .milkdown .ProseMirror) { font-size: 16px; }
+}
+
+/* Goldmark emits soft line endings as newlines; Crepe displays them as spaces. */
+.site-main .article-layout .article-prose :is(p, li, h1, h2, h3, h4, h5, h6, td, th) {
+  white-space: break-spaces;
+  white-space-collapse: preserve-spaces;
+}
+
+:is(.site-main .article-layout .article-prose, .wa .milkdown .ProseMirror) {
+  & p { font: inherit; margin: 0 0 1.1em; padding: 0; }
+
+  & :is(h1, h2, h3, h4, h5, h6) {
+    color: var(--prose-ink);
+    border: 0;
+    font: 650 21px/1.45 var(--prose-sans);
+    letter-spacing: -0.018em;
+    margin: 1.8em 0 0.62em;
+    padding: 0;
+  }
+  & h1 { font-size: 30px; }
+  & h2 { font-size: 25px; }
+  & > :first-child { margin-top: 0; }
+
+  & :is(ul, ol) { margin: 0 0 1.1em; padding-inline-start: 34px; }
+  & li { margin: 0; }
+  & li > p,
+  & li > .children > p,
+  & li :is(ol, ul) { margin: 0; padding-inline-start: 34px; }
+  & li > p + p,
+  & li > .children > p + p { margin-top: .55em; }
+
+  & blockquote {
+    position: relative;
+    padding: 0 0 0 40px;
+    margin: 4px 0 1.1em;
+    box-sizing: border-box;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  & blockquote::before {
+    content: "";
+    width: 4px;
+    position: absolute;
+    inset: 4px auto 4px 0;
+    border-radius: 4px;
+    background: var(--prose-line);
+  }
+  & blockquote > :last-child { margin-bottom: 0; }
+
+  & a { color: inherit; text-decoration: underline; text-underline-offset: .15em; border: 0; padding: 0; }
+  & hr {
+    height: 13px;
+    margin: 0 0 1.1em;
+    padding: 6px 0;
+    border: 0;
+    background: var(--prose-line) content-box;
+  }
+  & :not(pre) > code {
+    font: 87.5%/1.4286 var(--prose-mono);
+    background: var(--prose-soft);
+    color: inherit;
+    border: 0;
+    border-radius: 4px;
+    padding: 0 2px;
+    display: inline-block;
+  }
+  & :is(th, td) {
+    border: 1px solid var(--prose-line);
+    background: transparent;
+    padding: 4px 16px;
+    font: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+    text-align: start;
+  }
+  & th { font-weight: 700; }
+
+  & [data-article-font="sans"] { font-family: "Inter", "Noto Sans SC Variable", var(--prose-sans); }
+  & [data-article-font="serif"] { font-family: "Playfair Display", Georgia, "Noto Serif SC Variable", "Songti SC", "SimSun", var(--font-emoji), serif; }
+  & [data-article-font="display"] { font-family: "Space Grotesk", "Noto Sans SC Variable", var(--prose-sans); }
+  & [data-article-font="mono"] { font-family: "JetBrains Mono", "Noto Sans SC Variable", var(--font-emoji), monospace; }
+}
+
+/* Crepe supplies its own marker and reserves 24px + a 10px gap. */
+.site-main .article-layout .article-prose :is(ul, ol) { padding-inline-start: 34px; }
+.site-main .article-layout .article-prose li:has(> input[type="checkbox"]:first-child, > p:first-child > input[type="checkbox"]:first-child) {
+  list-style: none;
+  position: relative;
+}
+.site-main .article-layout .article-prose li :is(ol, ul) { padding-inline-start: 34px; }
+.site-main .article-layout .article-prose li :is(input[type="checkbox"]:first-child) {
+  position: absolute;
+  inset-inline-start: -24px;
+  inset-block-start: .55em;
+}
+
+:is(.site-main .article-layout .article-prose table, .wa .milkdown .milkdown-table-block) { margin: 4px 0 1.1em; }
+.site-main .article-layout .article-prose table { width: 100%; table-layout: fixed; }
+.wa .milkdown .ProseMirror .milkdown-list-item-block .label-wrapper { height: 1.85em; }
+.wa .milkdown .ProseMirror {
+  --prose-ink: #121212;
+  --prose-text: #282828;
+  --prose-line: rgba(18, 18, 18, .15);
+  --prose-soft: #f0f0f0;
+  color: var(--prose-text);
+}
+.wa[data-scheme="dark"] .milkdown .ProseMirror {
+  --prose-ink: #e8e8e8;
+  --prose-text: #c9c9c9;
+  --prose-line: rgba(232, 232, 232, .12);
+  --prose-soft: #1b1b1b;
+}
+.wa .milkdown { --crepe-font-default: "Inter", "Noto Sans SC", system-ui, -apple-system, var(--font-emoji), sans-serif; }
+.wa .milkdown .milkdown-code-block {
+  margin: 4px 0 1.1em;
+  padding: 8px 20px 20px;
+  border-radius: 4px;
+  background: var(--prose-soft);
+}
+:is(.site-main .article-layout .article-prose a, .wa .milkdown .ProseMirror a) {
+  color: var(--prose-text);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.site-main .article-layout .article-prose pre {
+  font: 14px/1.6 var(--prose-mono);
+  white-space: pre-wrap;
+  margin: 4px 0 1.1em;
+  padding: 8px 20px 20px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--prose-soft);
+}
+.site-main .article-layout .article-prose pre code {
+  color: inherit;
+  background: none;
+  font: inherit;
+  border: 0;
+  padding: 0;
+}
+
+.site-main .article-layout .article-main[data-article-tray] {
+  background: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.site-main .article-layout .article-main[data-article-tray="on"] {
+  background: var(--swiss-surface);
+  border-color: var(--swiss-line);
+}

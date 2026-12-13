@@ -753,7 +753,7 @@ html.js [data-reveal].reveal-visible {
 }
 .article-toc a:hover, .article-toc a.active { color: var(--accent); transform: translateX(3px); }
 .article-toc nav > ul > li > ul { padding-left: 16px; }
-.article-nav-switch {
+.article-tray-switch {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -767,7 +767,7 @@ html.js [data-reveal].reveal-visible {
   line-height: 1.4;
   cursor: pointer;
 }
-.article-nav-switch input {
+.article-tray-switch input {
   appearance: none;
   position: relative;
   flex: 0 0 38px;
@@ -780,7 +780,7 @@ html.js [data-reveal].reveal-visible {
   cursor: pointer;
   transition: background-color var(--dur-fast), border-color var(--dur-fast);
 }
-.article-nav-switch input::after {
+.article-tray-switch input::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -791,17 +791,13 @@ html.js [data-reveal].reveal-visible {
   background: var(--muted);
   transition: transform var(--dur-fast), background-color var(--dur-fast);
 }
-.article-nav-switch input:checked { border-color: var(--swiss-moss, var(--accent)); background: var(--swiss-moss, var(--accent)); }
-.article-nav-switch input:checked::after { transform: translateX(16px); background: var(--bg); }
-.article-nav-switch input:focus-visible { outline: 2px solid var(--swiss-moss, var(--accent)); outline-offset: 3px; }
-.article-nav-switch input:disabled { opacity: .5; cursor: not-allowed; }
-.article-body [data-article-font="sans"] { font-family: "Inter", "Noto Sans SC Variable", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
-.article-body [data-article-font="serif"] { font-family: "Playfair Display", Georgia, "Noto Serif SC Variable", "Songti SC", "SimSun", serif; }
-.article-body [data-article-font="display"] { font-family: "Space Grotesk", "Noto Sans SC Variable", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
-.article-body [data-article-font="mono"] { font-family: "JetBrains Mono", "Noto Sans SC Variable", monospace; }
+.article-tray-switch input:checked { border-color: var(--swiss-moss, var(--accent)); background: var(--swiss-moss, var(--accent)); }
+.article-tray-switch input:checked::after { transform: translateX(16px); background: var(--bg); }
+.article-tray-switch input:focus-visible { outline: 2px solid var(--swiss-moss, var(--accent)); outline-offset: 3px; }
+.article-tray-switch input:disabled { opacity: .5; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
-  .article-nav-switch input,
-  .article-nav-switch input::after { transition: none; }
+  .article-tray-switch input,
+  .article-tray-switch input::after { transition: none; }
 }
 
 /* 上一条/下一条 — 方案 A 双卡 + 丝滑连贯动效链 */
