@@ -1115,9 +1115,10 @@
         var track = payload && payload.track;
         if (!payload || !payload.ok || !track) throw new Error('歌曲信息不可用');
         card.classList.remove('is-loading');
-        var cover = document.createElement(track.cover ? 'img' : 'span');
+        var embeddedCover = /^data:image\/(?:jpeg|png|webp);base64,/.test(track.cover || '');
+        var cover = document.createElement(embeddedCover ? 'img' : 'span');
         cover.className = 'moment-music-cover';
-        if (track.cover) { cover.src = track.cover; cover.alt = ''; cover.loading = 'lazy'; cover.decoding = 'async'; }
+        if (embeddedCover) { cover.src = track.cover; cover.alt = ''; cover.decoding = 'async'; }
         card.replaceChildren(cover);
         var meta = document.createElement('span');
         meta.className = 'moment-music-meta';
