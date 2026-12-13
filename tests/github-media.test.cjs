@@ -3,6 +3,12 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const { createHash, webcrypto } = require('node:crypto');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../static/js/github-media.js'), 'utf8');
+const adminPage = fs.readFileSync(require('node:path').join(__dirname, '../static/admin-cms/index.html'), 'utf8');
+const deployWorkflow = fs.readFileSync(require('node:path').join(__dirname, '../.github/workflows/deploy.yml'), 'utf8');
+assert.match(adminPage, /github-media\.js\?v=__BLOG_BUILD_VERSION__/);
+assert.match(adminPage, /writing\/start\.js\?v=\$\{BLOG_BUILD_VERSION\}/);
+assert.match(deployWorkflow, /BLOG_BUILD_VERSION: \$\{\{ github\.sha \}\}/);
+assert.match(deployWorkflow, /html\.replace\(marker, os\.environ\['BLOG_BUILD_VERSION'\]\)/);
 let credential = 'synthetic-owner', canPush = true, head = 'head-0', refWrites = 0, race = false;
 let tree = [], publishedStatus = 404, publishedType = 'text/html';
 const requests = [], trees = new Map(), commits = new Map(), blobs = new Map(), listeners = {};
@@ -59,6 +65,7 @@ vm.runInNewContext(source, {
 });
 const media = window.GitHubMedia;
 (async () => {
+  assert.equal(typeof media.savePost, 'function', 'the editor API must expose post publishing');
   assert.equal((await media.session()).user.id, 'github:1');
   const storage = media.from('media');
   const file = new File(['synthetic-media'], 'a.webp', { type: 'image/webp' });

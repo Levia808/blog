@@ -9,8 +9,8 @@
   <link href="../fonts/Space_Grotesk.css" rel="stylesheet">
   <link href="../fonts/JetBrains_Mono.css" rel="stylesheet">
   <link href="../fonts/emoji/emoji.css?v=system" rel="stylesheet">
-  <link href="../css/server-media-publish.css" rel="stylesheet">
-  <link href="font-preview.css" rel="stylesheet">
+  <link href="../css/server-media-publish.css?v=__BLOG_BUILD_VERSION__" rel="stylesheet">
+  <link href="font-preview.css?v=__BLOG_BUILD_VERSION__" rel="stylesheet">
   <style>
     html, body { margin: 0; min-height: 100%; font-family: system-ui, var(--font-emoji), sans-serif; }
     #writingRoot[hidden] { display: none; }
@@ -35,10 +35,12 @@
   <button id="writerServerMedia" class="server-media-editor-entry" type="button" data-server-media="https://learning-studio.tailedd842.ts.net:10000/" hidden>服务器媒体</button>
   <script src="../vendor/pinned/supabase-2.120.0.min.js"></script>
   <script src="../js/supabase.js"></script>
-  <script src="font-preview.js?v=writing-2"></script>
-  <script defer src="../js/github-media.js"></script>
-  <script defer src="../js/server-media-publish.js?v=writing-2"></script>
+  <script src="font-preview.js?v=__BLOG_BUILD_VERSION__"></script>
+  <script defer src="../js/github-media.js?v=__BLOG_BUILD_VERSION__"></script>
+  <script defer src="../js/server-media-publish.js?v=__BLOG_BUILD_VERSION__"></script>
   <script>
+    const BLOG_BUILD_VERSION = '__BLOG_BUILD_VERSION__';
+    window.BLOG_ASSET_VERSION = BLOG_BUILD_VERSION;
     window.addEventListener('load', async function () {
       var message = document.getElementById('writingGateMessage');
       var back = document.getElementById('writingGateBack');
@@ -54,7 +56,7 @@
         document.getElementById('writerServerMedia').hidden = false;
         document.getElementById('writingGate').hidden = true;
         document.getElementById('writingRoot').hidden = false;
-        const writing = await import('./writing/start.js');
+        const writing = await import(`./writing/start.js?v=${BLOG_BUILD_VERSION}`);
         await writing.start();
       } catch (error) {
         console.error(error);

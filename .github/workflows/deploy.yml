@@ -43,6 +43,25 @@ jobs:
       - name: Build
         run: hugo --minify
 
+      - name: Version admin editor assets
+        env:
+          BLOG_BUILD_VERSION: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          target = Path('public/admin-cms/index.html')
+          marker = '__BLOG_BUILD_VERSION__'
+          html = target.read_text()
+          if marker not in html:
+              raise SystemExit(f'{marker} is missing from {target}')
+          html = html.replace(marker, os.environ['BLOG_BUILD_VERSION'])
+          if marker in html:
+              raise SystemExit(f'Unexpanded {marker} remains in {target}')
+          target.write_text(html)
+          PY
+
       - name: Check Pages size and file limits
         run: python3 scripts/check-pages-budget.py public
 

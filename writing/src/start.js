@@ -14,7 +14,9 @@ export async function start() {
   window.React = React
   const stylesheet = document.createElement('link')
   stylesheet.rel = 'stylesheet'
-  stylesheet.href = 'writing/workspace.css'
+  const stylesheetUrl = new URL('writing/workspace.css', window.location.href)
+  stylesheetUrl.searchParams.set('v', window.BLOG_ASSET_VERSION || 'dev')
+  stylesheet.href = stylesheetUrl.href
   document.head.append(stylesheet)
   await new Promise((resolve, reject) => {
     stylesheet.onload = resolve
