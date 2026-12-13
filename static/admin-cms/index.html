@@ -54,7 +54,7 @@
         document.getElementById('cmsGate').hidden = true;
         document.getElementById('cmsServerMedia').hidden = false;
         var cms = document.createElement('script');
-        cms.src = 'https://unpkg.com/@sveltia/cms/dist/sveltia-cms.js';
+        cms.src = 'https://unpkg.com/@sveltia/cms@5.7.5/dist/sveltia-cms.js';
         cms.onload = function () {
           registerEditorComponents();
           if (window.FontPreviewWidget && typeof window.FontPreviewWidget.register === 'function') {

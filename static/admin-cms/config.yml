@@ -4,18 +4,24 @@
 # 发布 = 在编辑页把「发布状态」开关取消勾选（draft: false）后保存。
 # 注意: 草稿状态（draft: true）的文章保存后不会出现在站点上。
 
-# 新素材从后台上传到服务器。编辑器仅引用已有的公开媒体 URL。
-
 backend:
   name: github
   repo: Levia808/blog
   branch: main
   base_url: https://sveltia-cms-auth.18013013170.workers.dev
 
-locale: zh-cn
+# 编辑器的公开附件单独存放，服务器媒体仍使用原有链接。
+media_folder: static/media/posts
+public_folder: /media/posts
+media_libraries:
+  default:
+    config:
+      max_file_size: 26214400 # 25 MiB，和 Pages 构建限制一致
+
 site_url: https://l3via.cc.cd/
 display_url: https://l3via.cc.cd/
-logo_url: https://l3via.cc.cd/favicon.svg
+logo:
+  src: https://l3via.cc.cd/favicon.svg
 
 collections:
   - label: 卡片样式
