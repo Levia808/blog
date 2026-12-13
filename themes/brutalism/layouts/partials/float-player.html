@@ -8,7 +8,13 @@
 <script>
 window.__FLOAT_PLAYER_CONFIG = {{ . | jsonify | safeJS }};
 {{- $publishedMusic := slice -}}
+{{- $pagesAudioPrefix := printf "%s/media/user-audio/" (site.Params.pagesMediaOrigin | default "https://blog-go3.pages.dev") -}}
 {{- range hugo.Data.published_music -}}
+  {{- $url := .url -}}
+  {{- if hasPrefix $url $pagesAudioPrefix -}}
+    {{- /* The primary host supports byte ranges for these mirrored audio files. */ -}}
+    {{- $url = printf "media/user-audio/%s" (strings.TrimPrefix $pagesAudioPrefix $url) | absURL -}}
+  {{- end -}}
   {{- $cover := .cover | default "" -}}
   {{- if hasPrefix $cover "data:" -}}
     {{- $format := findRESubmatch `^data:image/(jpeg|png|webp|gif|avif|bmp);base64,([A-Za-z0-9+/]+={0,2})$` $cover -}}
@@ -20,7 +26,7 @@ window.__FLOAT_PLAYER_CONFIG = {{ . | jsonify | safeJS }};
       {{- $cover = (resources.FromString $file (encoding.Base64Decode $encoded)).RelPermalink -}}
     {{- end -}}
   {{- end -}}
-  {{- $publishedMusic = $publishedMusic | append (dict "id" .id "name" .name "artist" .artist "album" .album "cover" $cover "url" .url) -}}
+  {{- $publishedMusic = $publishedMusic | append (dict "id" .id "name" .name "artist" .artist "album" .album "cover" $cover "url" $url) -}}
 {{- end }}
 window.__FLOAT_PLAYER_CONFIG.libraryUrl = {{ (resources.FromString "published-music.json" ($publishedMusic | jsonify)).RelPermalink | jsonify | safeJS }};
 (function () {

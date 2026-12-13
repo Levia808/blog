@@ -167,7 +167,7 @@
       '<div class="fp-song-status" id="fpSongStatus" aria-live="polite" hidden></div>',
       '</div>',
       '<media-controller class="fp-media-controller" audio>',
-      '<media-control-bar class="fp-transport">',
+      '<media-control-bar class="fp-transport" inert>',
       '<span class="fp-transport-cover-shell" id="fpTransportCoverShell" hidden>',
       '<i class="fp-geometric-loader fp-geometric-loader--cover" aria-hidden="true"></i>',
       '<img class="fp-transport-cover" id="fpTransportCover" alt="" loading="eager" fetchpriority="high" decoding="async" draggable="false">',
@@ -178,7 +178,7 @@
       '</div>',
       '<div class="fp-transport-progress">',
       '<media-time-display class="fp-transport-time" showduration></media-time-display>',
-      '<media-time-range class="fp-transport-range"></media-time-range>',
+      '<media-time-range class="fp-transport-range" disabled></media-time-range>',
       '</div>',
       '<media-play-button class="fp-transport-play"></media-play-button>',
       '<media-volume-range class="fp-transport-volume" aria-label="音量"></media-volume-range>',
@@ -197,6 +197,7 @@
   var songWheel = player.querySelector('#fpSongWheel');
   var songStatus = player.querySelector('#fpSongStatus');
   var transport = player.querySelector('.fp-transport');
+  var transportRange = player.querySelector('.fp-transport-range');
   var transportCoverShell = player.querySelector('#fpTransportCoverShell');
   var transportCover = player.querySelector('#fpTransportCover');
   var transportTitle = player.querySelector('#fpTransportTitle');
@@ -210,6 +211,15 @@
     placeholder.replaceWith(audio);
     document.body.appendChild(player);
   }
+
+  function syncSeekControl() {
+    transportRange.toggleAttribute('disabled', !Number.isFinite(audio.duration) || audio.duration <= 0 || Boolean(audio.error));
+  }
+
+  ['loadedmetadata', 'durationchange', 'emptied', 'error'].forEach(function (eventName) {
+    audio.addEventListener(eventName, syncSeekControl);
+  });
+  syncSeekControl();
 
   transportCover.addEventListener('load', function () {
     transportCoverShell.classList.remove('is-loading', 'is-error');
@@ -439,6 +449,7 @@
 
   function syncTransport(activeTrack) {
     var track = activeTrack || tracks[state.current];
+    transport.inert = !state.expanded || !track;
     if (!track) {
       player.classList.remove('has-tracks');
       transportCoverShell.hidden = true;
@@ -692,7 +703,9 @@
     if (state.expanded) return;
     refreshLibrary();
     if (background) audio.watch(true);
+    else audio.preload = 'metadata';
     state.expanded = true;
+    transport.inert = !player.classList.contains('has-tracks');
     lockPageScroll();
     player.classList.add('is-expanded');
     player.classList.remove('is-collapsed');
@@ -710,6 +723,8 @@
     if (background) audio.watch(false);
     if (!state.expanded) return;
     state.expanded = false;
+    if (transport.contains(document.activeElement)) anchor.focus({ preventScroll: true });
+    transport.inert = true;
     restorePageScroll();
     anchor.style.pointerEvents = 'auto';
     player.classList.add('is-collapsed');
@@ -890,7 +905,8 @@
   player.addEventListener('selectstart', function (event) {
     event.preventDefault();
   }, true);
-  ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'click', 'dblclick', 'contextmenu'].forEach(function (eventName) {
+  // Media Chrome tracks slider movement and release on window.
+  ['pointerdown', 'pointercancel', 'click', 'dblclick', 'contextmenu'].forEach(function (eventName) {
     player.addEventListener(eventName, function (event) {
       if (state.expanded) event.stopPropagation();
     });
@@ -954,6 +970,8 @@
 
     if (event.key === 'Escape') {
       collapse();
+    } else if (transport.contains(target)) {
+      return;
     } else if (state.expanded && event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && event.key === 'ArrowLeft') {
       if (event.repeat) return;
       event.preventDefault();
