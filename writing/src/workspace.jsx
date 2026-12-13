@@ -15,12 +15,8 @@ import {
 import { engine } from './editor.js'
 import { safeURL } from './media.js'
 import { stamp, validate, uploadManager } from './storage.js'
-const { React } = window.CMS
-const { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } = React
+import React, { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from 'react'
 const Panel = lazy(() => import('./panel.jsx').then((m) => ({ default: m.Panel })))
-const wait = () =>
-  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-
 function Icon({ glyph }) {
   return (
     <svg
@@ -50,14 +46,15 @@ function preference() {
   const theme = localStorage.getItem('writing-theme') || localStorage.getItem('theme')
   return theme ? theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches
 }
-export function Workspace({ props, activate, schema, fields }) {
+export function Workspace({ post, initialData, initialFiles = [], schema, onSave, onExit, onDraftSave }) {
   const root = useRef(),
     canvas = useRef(),
     source = useRef(),
     file = useRef(),
     scroller = useRef(),
     title = useRef()
-  const [bridge] = useState(() => ({ schema, fields }))
+  const [bridge] = useState(() => ({ schema }))
+  const [data, updateData] = useState(initialData)
   const [dark, theme] = useState(preference),
     [focus, concentrate] = useState(false),
     [raw, mode] = useState(false)
@@ -70,34 +67,25 @@ export function Workspace({ props, activate, schema, fields }) {
     [message, notice] = useState(''),
     [status, state] = useState('')
   const [ready, loaded] = useState(false)
-  const data = useMemo(() => props.entry.get('data').toJS(), [props.entry])
   const body = data.body || ''
   const count = useMemo(() => body.replace(/\s/g, '').length, [body])
   useEffect(() => {
-    if (
-      !ready ||
-      !location.hash.startsWith('#/collections/posts/new') ||
-      data.date ||
-      bridge.dateSet
-    )
-      return
+    if (!ready || data.date || bridge.dateSet) return
     bridge.dateSet = true
-    fields.get('date')?.onChange(stamp())
+    set('date', stamp())
   }, [ready])
   const kind = data.draft ? '草稿' : data.archived ? '归档' : '公开'
   const wide = section >= 0
   const set = (key, value) => {
     if (bridge.closed) return
-    const field = key === 'body' ? bridge.props : fields.get(key)
-    if (!field) {
-      notice('字段还在加载，请稍后重试。')
-      return
-    }
+    bridge.draftSaved = false
     bridge.modified = true
     state('有本地修改')
-    field.onChange(value)
+    if (key === 'image' || key === 'video') {
+      updateData((current) => ({ ...current, cover: { ...(current.cover || {}), [key]: value } }))
+    } else updateData((current) => ({ ...current, [key]: value }))
   }
-  Object.assign(bridge, { props, data, notice, dark: () => dark })
+  Object.assign(bridge, { data, post, onSave, onExit, onDraftSave, notice, dark: () => dark })
   useLayoutEffect(() => {
     if (!title.current) return
     title.current.style.height = 'auto'
@@ -117,25 +105,28 @@ export function Workspace({ props, activate, schema, fields }) {
     const id = setTimeout(() => notice(''), 6000)
     return () => clearTimeout(id)
   }, [message])
+  const [stagedRevision, reviseStaged] = useState(0)
+  useEffect(() => {
+    if (bridge.draftSaved && !bridge.modified) return
+    const id = setTimeout(() => {
+      const body = bridge.editor?.flush() ?? data.body ?? ''
+      Promise.resolve(bridge.onDraftSave?.({ data: { ...data, body }, body, pending: [...(bridge.pending || [])] }))
+        .then(() => state('本地草稿已保存'))
+        .catch(() => notice('本地草稿保存失败，请保持此页面打开。'))
+    }, 750)
+    return () => clearTimeout(id)
+  }, [data, body, stagedRevision])
   useLayoutEffect(() => {
-    activate(bridge)
-    const host = root.current.closest('.content-editor')
-    host.classList.add('writing-open')
-    // Do not put tab stops from the covered toolbar in front of the writing canvas.
-    const disabled = []
-    for (const el of host.querySelectorAll('button,a,input,select,textarea,[tabindex]')) {
-      if (root.current.contains(el)) continue
-      disabled.push([el, el.getAttribute('tabindex')])
-      el.tabIndex = -1
+    bridge.onStage = () => {
+      if (bridge.pending?.size) bridge.draftSaved = false
+      reviseStaged((version) => version + 1)
     }
-    const save = host.querySelector('[aria-keyshortcuts$="+S"]')
-    const back = host.querySelector('[aria-keyshortcuts="Escape"]')
-    bridge.save = save
-    bridge.back = back
-    const uploads = uploadManager(bridge, progress)
+    const uploads = uploadManager(bridge, progress, initialFiles)
     bridge.upload = uploads.upload
     bridge.jobs = uploads.jobs
-    const trigger = document.getElementById('cmsServerMedia')
+    bridge.pending = uploads.pending
+    bridge.savedUploads = uploads.saved
+    const trigger = document.getElementById('writerServerMedia')
     let insert,
       expecting = false
     bridge.pick = (target) => {
@@ -172,73 +163,34 @@ export function Workspace({ props, activate, schema, fields }) {
     editor.mode(false).then(() => {
       if (!bridge.closed) loaded(true)
     })
-    bridge.local = () => {
-      editor.flush()
-      notice('未提交 GitHub。本地备份完成后会在顶部显示。')
+    bridge.local = async () => {
+      const body = editor.flush()
+      await bridge.onDraftSave?.({ data: { ...bridge.data, body }, body, pending: [...uploads.pending] })
+      notice('本地草稿已保存，尚未提交 GitHub。')
     }
-    const backup = (e) => {
-      if (e.detail.collection === 'posts' && !bridge.saving) state('本地草稿已保存')
-    }
-    bridge.preSave = async (values) => {
-      const owner = await window.Auth.user()
-      if (bridge.closed || owner?.id !== window.writingOwner || !(await window.Admin.isAdmin()))
-        throw Error('管理员身份已变化，请重新登录。')
-      const error = validate(values)
-      if (
-        bridge.closed ||
-        !bridge.intent ||
-        values.draft !== bridge.intent.draft ||
-        !!values.archived !== bridge.intent.archived ||
-        uploads.jobs.size ||
-        editor.dirty ||
-        error
-      ) {
-        notice(error || '内容或状态已变化，请重新确认。')
-        throw Error(error || '请从写作工作台确认提交。')
-      }
-      bridge.saving = true
-      state('正在提交 GitHub…')
-    }
-    bridge.postSave = () => {
-      bridge.intent = null
-      bridge.saving = false
-      bridge.modified = false
-      state('GitHub 提交成功，等待部署')
-      const done = document.createElement('output')
-      done.className = 'writing-submitted'
-      done.textContent = 'GitHub 提交成功，等待部署'
-      document.body.append(done)
-      setTimeout(() => done.remove(), 3600)
-    }
-    bridge.leave = () => {
-      editor.flush()
-      if (back) back.click()
-      else location.hash = '/collections/posts'
+    bridge.leave = async () => {
+      const body = editor.flush()
+      await bridge.onDraftSave?.({ data: { ...bridge.data, body }, body, pending: [...uploads.pending] })
+      bridge.onExit?.()
     }
     const blur = () => {
       if (document.hidden) editor.flush()
     }
     const before = (e) => {
-      if (editor.dirty || uploads.jobs.size) {
+      if (editor.dirty || bridge.modified || uploads.jobs.size || uploads.pending.size) {
         e.preventDefault()
         e.returnValue = ''
       }
     }
     trigger.addEventListener('server-media:published', receive)
-    window.addEventListener('writing:backup', backup)
     document.addEventListener('visibilitychange', blur)
     window.addEventListener('beforeunload', before)
     return () => {
       cancelAnimationFrame(bridge.frame)
       bridge.closed = true
-      activate(null)
-      host.classList.remove('writing-open')
       trigger.removeEventListener('server-media:published', receive)
       document.removeEventListener('visibilitychange', blur)
-      window.removeEventListener('writing:backup', backup)
       window.removeEventListener('beforeunload', before)
-      for (const [el, index] of disabled)
-        index === null ? el.removeAttribute('tabindex') : el.setAttribute('tabindex', index)
       uploads.destroy()
       editor.destroy()
     }
@@ -256,6 +208,12 @@ export function Workspace({ props, activate, schema, fields }) {
     if (wide) visit(true)
     const key = (e) => {
       if (e.isComposing || document.querySelector('dialog[open]')) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        bridge.local?.()
+        return
+      }
       if (
         e.key === 'Escape' &&
         root.current.querySelector(
@@ -279,15 +237,16 @@ export function Workspace({ props, activate, schema, fields }) {
     return () => window.removeEventListener('keydown', key, true)
   }, [focus, wide, toc, raw])
   async function submit(publish) {
+    state('正在检查文章…')
     if (
       root.current.querySelector('.fp-root[data-uploading]') ||
       !bridge.editor.ready ||
       bridge.jobs.size ||
       bridge.busy
     )
-      return notice('请等待编辑器和附件处理完成。')
+      return (state('等待处理完成'), notice('请等待编辑器和附件处理完成。'))
     const text = bridge.editor.flush()
-    const draft = !publish && !!data.draft
+    const draft = publish ? false : !!bridge.data.draft
     const action = draft
       ? '保存草稿'
       : data.archived
@@ -295,19 +254,25 @@ export function Workspace({ props, activate, schema, fields }) {
         : publish
           ? '公开发布'
           : '更新已发布文章'
-    if (bridge.fields.size !== Object.keys(schema).length)
-      return notice('部分配置未加载，请稍后重试。')
     const invalid = root.current.querySelector(':invalid')
     if (invalid) {
       open(2)
       invalid.reportValidity()
       return notice('请检查填写的数值或媒体信息。')
     }
-    const error = validate(
-      { ...data, body: text.replace(/blob:https?:\/\/[^/]+\/[a-z0-9-]+/gi, '/pending') },
-      true,
-    )
-    if (error) return notice(error)
+    const sourceData = { ...bridge.data, draft, body: text }
+    const referenced = new Set()
+    const collectTemporary = (value) => {
+      if (typeof value === 'string') {
+        for (const url of value.match(/blob:https?:\/\/[^\s)"']+/gi) || []) referenced.add(url)
+      } else if (Array.isArray(value)) value.forEach(collectTemporary)
+      else if (value && typeof value === 'object') Object.values(value).forEach(collectTemporary)
+    }
+    collectTemporary(sourceData)
+    if ([...referenced].some((url) => !bridge.pending.has(url)))
+      return notice('文章包含未暂存的临时媒体，请重新选择该文件。')
+    const error = validate({ ...sourceData, body: text.replace(/blob:https?:\/\/[^\s)"']+/gi, '/pending') }, true)
+    if (error) return (state('检查未通过'), notice(error))
     if (
       !confirm(
         action +
@@ -318,29 +283,39 @@ export function Workspace({ props, activate, schema, fields }) {
       return
     bridge.busy = true
     try {
-      if (publish) set('draft', false)
-      await wait()
       if (bridge.closed) return
-      const btn = bridge.save
-      if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true')
-        return notice('暂无可提交的修改，或当前文章为只读。')
-      if (bridge.data.body !== text || !!bridge.data.draft !== draft)
-        return notice('内容仍在同步，请稍后重试。')
-      bridge.intent = { draft, archived: !!data.archived }
-      btn.click()
-      await wait()
-      while (
-        !bridge.closed &&
-        bridge.intent &&
-        (btn.disabled ||
-          btn.getAttribute('aria-disabled') === 'true' ||
-          btn.getAttribute('aria-busy') === 'true')
-      )
-        await new Promise((r) => setTimeout(r, 160))
-      if (bridge.intent && !bridge.closed) {
-        bridge.saving = false
-        bridge.intent = null
-        state('提交未完成，请检查冲突或网络提示')
+      const replacements = new Map([...bridge.pending].filter(([url]) => referenced.has(url)).map(([url, item]) => [url, item.publicUrl]))
+      const replaceUrls = (value) => {
+        if (typeof value === 'string') {
+          for (const [from, to] of replacements) value = value.split(from).join(to)
+          return value
+        }
+        if (Array.isArray(value)) return value.map(replaceUrls)
+        if (value && typeof value === 'object')
+          return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceUrls(item)]))
+        return value
+      }
+      const savedData = replaceUrls(sourceData)
+      const savedBody = replaceUrls(text)
+      state('正在提交 GitHub…')
+      const media = [...bridge.pending].filter(([url]) => referenced.has(url)).map(([, item]) => item)
+      const result = await bridge.onSave({ post: bridge.post, data: savedData, body: savedBody, media })
+      if (bridge.closed) return
+      updateData(savedData)
+      bridge.data = savedData
+      bridge.post = result
+      bridge.modified = false
+      bridge.draftSaved = true
+      bridge.last = savedBody
+      await bridge.editor.mode(raw, savedBody)
+      bridge.savedUploads()
+      state('GitHub 提交成功，等待 Pages 部署')
+      notice('GitHub 提交成功，等待 Pages 部署。')
+      window.dispatchEvent(new CustomEvent('writing:saved', { detail: result }))
+    } catch (error) {
+      if (!bridge.closed) {
+        notice(error?.message || '文章提交失败，请检查网络后重试。')
+        state('提交失败，本地草稿仍已保存')
       }
     } finally {
       bridge.busy = false

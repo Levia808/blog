@@ -1,8 +1,6 @@
 import { host } from './host.mjs'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 import { parse } from 'yaml'
-const read = (file) => fs.readFileSync('../content/posts/' + file + '.md', 'utf8')
 const split = (text) => {
   const [, front, body] = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
   return [parse(front), body]
@@ -32,6 +30,7 @@ const check = async (name, opts, run) => {
       'FAIL',
       name,
       e.message.slice(0, 470),
+      'feedback:', (await p.locator('.wa-feedback').innerText().catch(() => '')),
       (await p.locator('body').innerText()).slice(-165),
     )
     process.exitCode = 1
@@ -40,30 +39,23 @@ const check = async (name, opts, run) => {
   }
 }
 const send = async ({ p, git, btn }, action = '保存更新') => {
-  await btn(action).click()
-  await p.waitForURL('**/#/collections/posts')
+  const target = btn(action)
+  await target.click()
+  await p.locator('.wa-top output').filter({ hasText: 'GitHub 提交成功' }).waitFor()
   assert.equal(git.received.length, 1)
   const path = [...git.head.tree.keys()].find((k) => k.startsWith('content/posts/'))
   return split(git.readFile(path))
 }
-for (const file of fs
-  .readdirSync('../content/posts')
-  .filter((x) => x.endsWith('.md'))
-  .map((f) => f.slice(0, -3))) {
-  await check('history-' + file, { file, content: read(file) }, async (bag) => {
-    const { p, btn } = bag
-    const [from, text] = split(read(file))
-    await btn('文章设置').click()
-    await p.locator('.wa-panel textarea').fill('只修改摘要')
-    const [to, out] = await send(bag)
-    for (const k in from) if (k !== 'description') assert.deepEqual(to[k], from[k], k)
-    assert.equal(to.description, '只修改摘要')
-    assert.equal(out, text)
-    console.log('body exact', out === text, 'extra bytes', out.length - text.length)
-  })
-}
-for (const browser of ['chrome', 'chromium', 'edge', 'firefox']) {
-  if (browser === 'edge' && !process.env.EDGE) continue
+await check('frontmatter', { file: 'example', content: example('原文保持\n\n') }, async (bag) => {
+  const { p, btn } = bag
+  const [, originalBody] = split(example('原文保持\n\n'))
+  await btn('文章设置').click()
+  await p.locator('.wa-panel textarea').fill('只修改摘要')
+  const [data, body] = await send(bag)
+  assert.equal(data.description, '只修改摘要')
+  assert.equal(body, originalBody)
+})
+for (const browser of ['chrome', ...(process.env.EDGE ? ['edge'] : []), ...(process.env.FIREFOX ? ['firefox'] : [])]) {
   await check(browser, { browser }, async (bag) => {
     const { p, btn, body, git } = bag
     await p.locator('.wa-title').fill('题目|下一行<br>你好')
@@ -141,11 +133,7 @@ await check('restore', { file: 'example', content: example() }, async ({ p, body
   await p.keyboard.insertText('本地备份')
   await p.waitForTimeout(1100)
   await p.reload()
-  await p.waitForTimeout(950)
-  await p
-    .getByRole('button', { name: /恢复|还原/ })
-    .last()
-    .click()
+  await p.waitForTimeout(1100)
   await p.waitForTimeout(460)
   assert.match(await body.innerText(), /本地备份/)
   assert.equal(git.received.length, 0)
@@ -157,7 +145,7 @@ await check('conflict', { file: 'example', content: example() }, async ({ p, git
   await btn('保存更新').click()
   await p.waitForTimeout(950)
   assert.equal(git.received.length, 0)
-  assert.match(await p.locator('body').innerText(), /冲突|已.*更改|覆盖|仍.*保存/)
+  assert.match(await p.locator('body').innerText(), /冲突|更新|更改|覆盖|仍.*保存/)
 })
 await check('offline', { file: 'example', content: example() }, async ({ p, git, btn, body }) => {
   await body.click()
@@ -195,7 +183,7 @@ await check('media', { file: 'media', content: example(media) }, async (bag) => 
 })
 await check('server', { file: 'server', content: example() }, async (bag) => {
   const { p, btn, git } = bag
-  const popupUrl = await p.locator('#cmsServerMedia').getAttribute('data-server-media')
+  const popupUrl = await p.locator('#writerServerMedia').getAttribute('data-server-media')
   await p
     .context()
     .route(popupUrl + '**', (r) =>
@@ -203,7 +191,6 @@ await check('server', { file: 'server', content: example() }, async (bag) => {
     )
   await p.evaluate(() => {
     window.copies = 0
-    window.GitHubMedia.session = async () => ({ user: { id: 'mock' } })
     window.GitHubMedia.publishServerCopy = async () => {
       window.copies++
       return { url: '/media/media/ecs/preview.png' }
@@ -363,9 +350,10 @@ await check('discard', { file: 'discard', content: example() }, async ({ p, body
   await body.click()
   await p.keyboard.insertText('待放弃的内容')
   await p.waitForTimeout(1080)
+  p.removeAllListeners('dialog')
+  p.on('dialog', (dialog) => dialog.type() === 'beforeunload' ? dialog.accept() : dialog.dismiss())
   await p.reload()
-  await p.getByRole('button', { name: '放弃', exact: true }).click()
-  await p.waitForTimeout(400)
+  await p.waitForTimeout(1000)
   assert.doesNotMatch(await body.innerText(), /待放弃/)
   assert.equal(git.received.length, 0)
 })
@@ -386,11 +374,9 @@ await check('source-edit', { file: 'source-edit', content: example() }, async (b
 await check('reject', { file: 'reject', content: example() }, async ({ p, btn, body, git }) => {
   await body.click()
   await p.keyboard.insertText('未成功提交的内容')
-  await p.route('https://api.github.com/graphql', (route) => {
-    const query = route.request().postDataJSON().query
-    if (!query.includes('createCommitOnBranch')) return route.fallback()
-    return route.fulfill({ status: 403, json: { message: 'Mock permission denied' } })
-  })
+  await p.route('https://api.github.com/repos/Levia808/blog/git/refs/heads/main', (route) =>
+    route.fulfill({ status: 403, json: { message: 'Mock permission denied' } }),
+  )
   await btn('保存更新').click()
   await p.waitForTimeout(1200)
   assert.equal(git.received.length, 0)

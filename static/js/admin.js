@@ -319,9 +319,9 @@
           ? '<span class="admin-status"><span class="status-dot status-draft"></span>草稿</span>'
           : '<span class="admin-status"><span class="status-dot status-published"></span>已发布</span>');
       var date = post.date ? post.date.slice(0, 10) : '—';
-      var cmsBaseEl = document.getElementById('cmsNewPost');
-      var cmsBase = cmsBaseEl ? cmsBaseEl.getAttribute('href') : 'admin-cms/';
-      var cmsEntry = cmsBase + '#/collections/posts/entries/' + encodeURIComponent(post.name.replace(/\.md$/, ''));
+      var writerBaseEl = document.getElementById('cmsNewPost');
+      var writerBase = writerBaseEl ? writerBaseEl.getAttribute('href') : 'admin-cms/';
+      var writerEntry = writerBase + '?path=' + encodeURIComponent('content/posts/' + post.name);
       var actions = showActions
         ? '<div class="admin-action-group">' +
           (post.archived
@@ -331,7 +331,7 @@
               : '<button type="button" class="admin-row-action" data-post-draft="' + escapeHtml(post.name) + '">下架</button>' +
                 '<button type="button" class="admin-row-action" data-post-archive="' + escapeHtml(post.name) + '">归档</button>')) +
           '<button type="button" class="admin-row-action is-danger" data-post-delete="' + escapeHtml(post.name) + '">删除</button>' +
-          '<a class="admin-row-action" href="' + cmsEntry + '">编辑</a>' +
+          '<a class="admin-row-action" href="' + writerEntry + '">编辑</a>' +
           '</div>'
         : '';
       return '<tr>' +

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <title>文章编辑器 - Levia's blog</title>
+  <title>文章 - Levia's blog</title>
   <link href="../fonts/Playfair_Display.css" rel="stylesheet">
   <link href="../fonts/Space_Grotesk.css" rel="stylesheet">
   <link href="../fonts/JetBrains_Mono.css" rel="stylesheet">
@@ -13,144 +13,57 @@
   <link href="font-preview.css" rel="stylesheet">
   <style>
     html, body { margin: 0; min-height: 100%; font-family: system-ui, var(--font-emoji), sans-serif; }
-    /* Sveltia uses these tokens for editable fields and rich text previews. */
-    :root:root {
-      --sui-font-family-default: "Source Sans 3", system-ui, var(--font-emoji), sans-serif;
-      --sui-font-family-monospace: "Noto Sans Mono", ui-monospace, var(--font-emoji), monospace;
-    }
-    .writing-submitted { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1000; background: #252525; color: #fff; padding: 10px 16px; border-radius: 6px; font: 14px system-ui; white-space: nowrap; }
-    .cms-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #1f1f1f; background: #f0f0f0; }
-    .cms-gate[hidden] { display: none; }
-    .cms-gate-card { max-width: 460px; padding: 28px; border: 1px solid #d2d2d2; background: #fff; }
-    .cms-gate-card a { color: inherit; }
-    .cms-gate-card ol { padding-left: 20px; font-size: 13px; line-height: 1.8; color: #3e3e3e; }
-    .cms-gate-card code { background: #f0f0f0; padding: 1px 6px; border-radius: 3px; font-size: 12px; }
+    #writingRoot[hidden] { display: none; }
+    .writing-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; color: #222221; background: #fafaf9; }
+    .writing-gate[hidden] { display: none; }
+    .writing-gate-card { width: min(100%, 460px); padding: 28px; border: 1px solid #dededb; background: #fff; }
+    .writing-gate-card a { color: inherit; }
+    .writing-gate-card ol { padding-left: 20px; font-size: 13px; line-height: 1.8; color: #555550; }
+    .writing-gate-card code { background: #f0f0ed; padding: 1px 6px; border-radius: 3px; font-size: 12px; }
+    #writerServerMedia { display: none !important; }
   </style>
 </head>
-<body>
-  <main class="cms-gate" id="cmsGate">
-    <div class="cms-gate-card">
-      <h1>文章编辑器</h1>
-      <p id="cmsGateMessage">正在验证管理员权限…</p>
-      <a id="cmsGateBack" href="../admin/" hidden>返回管理后台</a>
+<body class="writing-host">
+  <main class="writing-gate" id="writingGate">
+    <div class="writing-gate-card">
+      <h1>文章</h1>
+      <p id="writingGateMessage">正在验证管理员权限…</p>
+      <a id="writingGateBack" href="../admin/" hidden>返回管理后台</a>
     </div>
   </main>
-  <button id="cmsServerMedia" class="server-media-editor-entry" type="button" data-server-media="https://learning-studio.tailedd842.ts.net:10000/" hidden>服务器媒体</button>
+  <main id="writingRoot" hidden></main>
+  <button id="writerServerMedia" class="server-media-editor-entry" type="button" data-server-media="https://learning-studio.tailedd842.ts.net:10000/" hidden>服务器媒体</button>
   <script src="../vendor/pinned/supabase-2.120.0.min.js"></script>
   <script src="../js/supabase.js"></script>
-  <script src="font-preview.js?v=writing-1"></script>
+  <script src="font-preview.js?v=writing-2"></script>
   <script defer src="../js/github-media.js"></script>
-  <script defer src="../js/server-media-publish.js?v=writing-1"></script>
+  <script defer src="../js/server-media-publish.js?v=writing-2"></script>
   <script>
-    (async function () {
-      var message = document.getElementById('cmsGateMessage');
-      var back = document.getElementById('cmsGateBack');
+    window.addEventListener('load', async function () {
+      var message = document.getElementById('writingGateMessage');
+      var back = document.getElementById('writingGateBack');
       try {
-        var allowed = await window.Admin.isAdmin();
-        if (!allowed) {
-          message.innerHTML = '此编辑器仅对管理员开放。请确认：<ol><li>已用 GitHub 账号登录本站（右上角头像）</li><li>该账号为 SUPERADMIN（个人主页可查看角色徽章）</li></ol>';
+        if (!(await window.Admin.isAdmin())) {
+          message.innerHTML = '此页面仅对管理员开放。请确认：<ol><li>已用 GitHub 账号登录本站</li><li>该账号为 SUPERADMIN 且状态正常</li></ol>';
           back.hidden = false;
           return;
         }
-        const classic = new URLSearchParams(location.search).get('editor') === 'classic';
-        if (!classic) {
-          const owner = await window.Auth.user();
-          if (!owner || !owner.id) throw new Error('管理员身份已失效');
-          window.writingOwner = owner.id;
-        }
-        window.CMS_MANUAL_INIT = true;
-        const gate = document.getElementById('cmsGate');
-        const media = document.getElementById('cmsServerMedia');
-        const cms = document.createElement('script');
-        cms.src = classic ? 'https://unpkg.com/@sveltia/cms@5.7.5/dist/sveltia-cms.js' : './writing/cms/sveltia-cms.js';
-        cms.onerror = function () {
-          gate.hidden = false;
-          media.hidden = true;
-          message.textContent = '编辑器加载失败，请检查网络后重试。';
-          if (!classic) {
-            back.href = '?editor=classic' + location.hash;
-            back.textContent = '使用传统编辑器';
-          }
-          back.hidden = false;
-        };
-        cms.onload = async function () {
-          try {
-            registerEditorComponents();
-            window.FontPreviewWidget?.register(classic);
-            gate.hidden = true;
-            media.hidden = false;
-            if (classic) await window.CMS.init();
-            else {
-              const writing = await import('./writing/start.js');
-              await writing.start();
-            }
-          } catch (error) {
-            console.error(error);
-            cms.onerror();
-          }
-        };
-        document.head.appendChild(cms);
+        const owner = await window.Auth.user();
+        if (!owner?.id) throw new Error('管理员身份已失效。');
+        window.writingOwner = owner.id;
+        document.getElementById('writerServerMedia').hidden = false;
+        document.getElementById('writingGate').hidden = true;
+        document.getElementById('writingRoot').hidden = false;
+        const writing = await import('./writing/start.js');
+        await writing.start();
       } catch (error) {
-        message.textContent = '管理员权限验证失败，请返回后台重试。';
+        console.error(error);
+        document.getElementById('writingRoot').hidden = true;
+        document.getElementById('writingGate').hidden = false;
+        message.textContent = error?.message || '文章编辑器加载失败，请检查网络后重试。';
         back.hidden = false;
       }
-    })();
-
-    // 编辑器内嵌组件: 视频 / 音频 (Hugo shortcode, 引用已有文件地址)
-    function registerEditorComponents() {
-      var CMS = window.CMS;
-      if (!CMS || typeof CMS.registerEditorComponent !== 'function') return;
-
-      CMS.registerEditorComponent({
-        id: 'video',
-        label: '视频',
-        icon: 'play_circle',
-        fields: [
-          { name: 'src', label: '视频地址', widget: 'string', required: true },
-          { name: 'poster', label: '封面地址', widget: 'string', required: false },
-          { name: 'caption', label: '说明', required: false }
-        ],
-        pattern: /{{< video src="(?<src>.*?)"(?: poster="(?<poster>.*?)")?(?: caption="(?<caption>.*?)")? >}}/,
-        fromBlock: function (match) {
-          return { src: match.groups.src || '', poster: match.groups.poster || '', caption: match.groups.caption || '' };
-        },
-        toBlock: function (data) {
-          var out = '{{< video src="' + (data.src || '') + '"';
-          if (data.poster) out += ' poster="' + data.poster + '"';
-          if (data.caption) out += ' caption="' + data.caption + '"';
-          return out + ' >}}';
-        },
-        toPreview: function (data) {
-          return '<figure><video src="' + (data.src || '') + '" controls' +
-            (data.poster ? ' poster="' + data.poster + '"' : '') +
-            ' style="width:100%"></video>' +
-            (data.caption ? '<figcaption>' + data.caption + '</figcaption>' : '') + '</figure>';
-        }
-      });
-
-      CMS.registerEditorComponent({
-        id: 'audio',
-        label: '音频',
-        icon: 'music_note',
-        fields: [
-          { name: 'src', label: '音频地址', widget: 'string', required: true },
-          { name: 'caption', label: '说明', required: false }
-        ],
-        pattern: /{{< audio src="(?<src>.*?)"(?: caption="(?<caption>.*?)")? >}}/,
-        fromBlock: function (match) {
-          return { src: match.groups.src || '', caption: match.groups.caption || '' };
-        },
-        toBlock: function (data) {
-          var out = '{{< audio src="' + (data.src || '') + '"';
-          if (data.caption) out += ' caption="' + data.caption + '"';
-          return out + ' >}}';
-        },
-        toPreview: function (data) {
-          return '<figure><audio src="' + (data.src || '') + '" controls style="width:100%"></audio>' +
-            (data.caption ? '<figcaption>' + data.caption + '</figcaption>' : '') + '</figure>';
-        }
-      });
-    }
+    });
   </script>
 </body>
 </html>

@@ -1,7 +1,6 @@
 import { stamp } from './storage.js'
 import { safeURL } from './media.js'
-const { React } = window.CMS
-const { useEffect, useLayoutEffect, useRef, useState } = React
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 function Cover({ data, set, bridge, visible }) {
   const root = useRef()
@@ -351,7 +350,6 @@ export function Panel({ section, open, data, set, bridge }) {
           />
         </label>
         <p>归档后从列表隐藏，已发布的文章保留原链接。更改状态后需在顶部确认提交。</p>
-        <a href={'?editor=classic' + location.hash}>打开传统编辑器</a>
       </section>
     </aside>
   )

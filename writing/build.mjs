@@ -37,29 +37,7 @@ console.log(
   'bytes',
 )
 
-// Sveltia 5.7.5 has no public API for the backup key or completion event.
-// Adapt only the emitted copy. Refuse a version change until this seam is reviewed.
-import { createHash } from 'node:crypto'
-const cms = 'node_modules/@sveltia/cms'
-const bundle = fs.readFileSync(cms + '/dist/sveltia-cms.js', 'utf8')
-if (
-  createHash('sha256').update(bundle).digest('hex') !==
-  '84bb459270eb1004207c830f55efa6129559e74e65b564a42d866f0a7ab3dbc8'
-)
-  throw Error('Review CMS backup adapter')
-const scoped = bundle
-  .replace('new n5(e,`draft-backups`', 'new n5(e+":"+window.writingOwner,`draft-backups`')
-  .replace(
-    'await sY?.put(o)',
-    'await sY?.put(o),window.dispatchEvent(new CustomEvent("writing:backup",{detail:{collection:t,slug:a}}))',
-  )
-fs.mkdirSync(outdir + '/cms', { recursive: true })
-fs.writeFileSync(outdir + '/cms/sveltia-cms.js', scoped)
-fs.copyFileSync(cms + '/LICENSE.txt', outdir + '/cms/LICENSE.txt')
-fs.cpSync(cms + '/dist/chunks', outdir + '/cms/chunks', {
-  recursive: true,
-  filter: (file) => !file.endsWith('.map'),
-})
+fs.rmSync(outdir + '/cms', { recursive: true, force: true })
 
 const packages = new Set()
 for (const output of Object.values(result.metafile.outputs))

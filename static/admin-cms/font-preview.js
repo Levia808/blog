@@ -632,24 +632,9 @@
     updatePreview(root);
   }
 
-  function initDomController() {
-    if (state.observing) return;
-    state.observing = true;
-    ['input', 'change'].forEach(function (eventName) {
-      document.addEventListener(eventName, function (event) {
-        if (event.target.closest('.fp-root')) return;
-        if (event.target.closest('[data-key-path="title"], [data-key-path="description"], [data-key-path="date"], [data-key-path="card_style"], [data-key-path="entry_title_color"], [data-key-path="entry_title_opacity"], [data-key-path="entry_title_size"], [data-key-path="entry_title_effect"], [data-key-path="entry_align"], [data-key-path="entry_hide_title"], [data-key-path="entry_title_font_file"], [data-key-path="entry_title_font_name"]')) {
-          scheduleUpdate();
-        }
-      }, true);
-    });
-
-    new MutationObserver(function () { scheduleUpdate(); }).observe(document.body, { childList: true, subtree: true });
-    scheduleUpdate();
-  }
-
   function FontSelectControl(props) {
-    var R = window.createElement;
+    var R = window.React && window.React.createElement;
+    if (!R) return null;
     var value = props.value || 'display';
     var options = optionValues(value).map(function (optionValue) {
       return R('option', { key: optionValue, value: optionValue }, labelOf(optionValue));
@@ -710,26 +695,10 @@
   }
 
   function FontSelectPreview(props) {
-    return window.createElement('span', null, labelOf(props.value || 'display'));
-  }
-
-  function register(classic) {
-    var CMS = window.CMS;
-    if (!CMS || typeof CMS.registerWidget !== 'function' || !window.createElement) {
-      setTimeout(function () { register(classic); }, 200);
-      return;
-    }
-    if (state.registered) {
-      if (classic !== false) initDomController();
-      return;
-    }
-    CMS.registerWidget('fontPreviewSelect', FontSelectControl, FontSelectPreview);
-    state.registered = true;
-    if (classic !== false) initDomController();
+    return window.React ? window.React.createElement('span', null, labelOf(props.value || 'display')) : null;
   }
 
   window.FontPreviewWidget = {
-    register: register,
     Control: FontSelectControl, bind: bindRoot, update: updatePreview,
     scheduleUpdate: scheduleUpdate
   };

@@ -24,8 +24,15 @@ export function validate(data, pending = false) {
     return '封面地址无效。'
   return checkBody(data.body)
 }
-export function uploadManager(bridge, show) {
+export function uploadManager(bridge, show, restored = []) {
   const jobs = new Set()
+  const pending = new Map()
+  function stage(file, path, publicUrl, url = URL.createObjectURL(file)) {
+    pending.set(url, { file, path, publicUrl })
+    bridge.onStage?.()
+    return url
+  }
+  for (const item of restored) stage(item.file, item.path, item.publicUrl, item.url)
   async function upload(file, kind = 'img') {
     if (!file) return ''
     if (
@@ -53,15 +60,14 @@ export function uploadManager(bridge, show) {
           show([...jobs])
           try {
             const ext = file.type.split('/')[1].replace('quicktime', 'mov')
-            const path = await bridge.props.addFile(file, {
-              name: 'post-' + crypto.randomUUID() + '.' + ext,
-            })
+            const name = 'post-' + crypto.randomUUID() + '.' + ext
+            const path = stage(file, 'static/media/posts/' + name, '/media/posts/' + name)
             if (!jobs.has(job)) return
             if (!safeURL(path, true)) throw Error('无效的附件路径')
             jobs.delete(job)
             show([...jobs])
             resolve(path)
-            bridge.notice('附件已加入草稿，提交文章时一同上传。')
+            bridge.notice('附件已暂存，保存文章时会一同上传。')
           } catch (error) {
             if (jobs.has(job)) {
               job.failed = error.message
@@ -80,8 +86,16 @@ export function uploadManager(bridge, show) {
   return {
     upload,
     jobs,
+    pending,
+    saved() {
+      for (const url of pending.keys()) URL.revokeObjectURL(url)
+      pending.clear()
+      bridge.onStage?.()
+    },
     destroy() {
       for (const job of jobs) job.cancel()
+      for (const url of pending.keys()) URL.revokeObjectURL(url)
+      pending.clear()
     },
   }
 }

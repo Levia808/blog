@@ -65,6 +65,12 @@
     }
     return ROOT + bucket + '/' + name;
   }
+  function postPath(path) {
+    if (typeof path !== 'string' || !/^content\/posts\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.md$/.test(path)) {
+      throw error('无效的文章路径。', 400);
+    }
+    return path;
+  }
   function publicUrl(bucket, name) {
     var value = window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev';
     var parsed = new URL(value);
@@ -88,7 +94,12 @@
     var credential = token();
     var uploadedBytes = 0;
     var totalBytes = entries.reduce(function (sum, item) { return sum + (item.file ? item.file.size : 0); }, 0);
-    entries.forEach(function (item) { if (item.file) validateFile(item.file); });
+    entries.forEach(function (item) {
+      if (!item.file) return;
+      if (/^content\/posts\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.md$/.test(item.path)) {
+        if (item.file.type !== 'text/markdown' || item.file.size > 8 * 1024 * 1024) throw error('文章文件无效或超过 8 MiB。', 413);
+      } else validateFile(item.file);
+    });
     function capacity(tree) {
       if (tree.truncated) throw error('仓库文件清单不完整，发布已停止。', 422);
       var sizes = new Map(tree.tree.filter(function (node) {
@@ -98,7 +109,22 @@
       var total = Array.from(sizes.values()).reduce(function (sum, size) { return sum + size; }, 0);
       if (total >= 800 * 1024 * 1024 || sizes.size >= 18000) throw error('公开站点接近容量上限，未发布。', 413);
     }
-    if (checkCapacity) capacity(await api('/repos/' + REPO + '/git/trees/main?recursive=1', 'GET', null, null, credential));
+    var preflight = null;
+    if (checkCapacity || entries.some(function (item) { return Object.prototype.hasOwnProperty.call(item, 'expectedSha'); })) {
+      preflight = await api('/repos/' + REPO + '/git/trees/main?recursive=1', 'GET', null, null, credential);
+      if (preflight.truncated) throw error('仓库文件清单不完整，保存已停止。', 422);
+      if (checkCapacity) capacity(preflight);
+      checkExpected(preflight);
+    }
+    function checkExpected(tree) {
+      entries.forEach(function (item) {
+        if (!Object.prototype.hasOwnProperty.call(item, 'expectedSha')) return;
+        var existing = tree.tree.find(function (node) { return node.type === 'blob' && node.path === item.path; });
+        if ((existing && existing.sha || null) !== (item.expectedSha || null)) {
+          throw error('这篇文章已在其他窗口更新。请重新载入后再保存，避免覆盖新内容。', 409);
+        }
+      });
+    }
     var blobs = [];
     for (var item of entries) {
       var sha = null;
@@ -118,6 +144,7 @@
       var tree = await api('/repos/' + REPO + '/git/trees/' + parent.tree.sha + '?recursive=1', 'GET', null, null, credential);
       if (tree.truncated) throw error('仓库文件清单不完整，上传已停止。', 422);
       if (checkCapacity) capacity(tree);
+      checkExpected(tree);
       var changed = blobs.filter(function (item) {
         var existing = tree.tree.find(function (node) { return node.path === item.path; });
         if (existing && item.sha && existing.sha !== item.sha && !item.upsert) throw error('同名文件已存在，未覆盖原文件。', 409);
@@ -128,7 +155,7 @@
         base_tree: parent.tree.sha,
         tree: changed.map(function (item) { return { path: item.path, mode: item.mode, type: item.type, sha: item.sha }; })
       }, null, credential);
-      var next = await api('/repos/' + REPO + '/git/commits', 'POST', { message: 'Publish blog media', tree: nextTree.sha, parents: [head.object.sha] }, null, credential);
+      var next = await api('/repos/' + REPO + '/git/commits', 'POST', { message: entries.commitMessage || 'Publish blog media', tree: nextTree.sha, parents: [head.object.sha] }, null, credential);
       try {
         if (assertActive) await assertActive();
         await owner(expectedUserId);
@@ -165,6 +192,44 @@
       var bucket = parts.shift();
       return { name: parts[parts.length - 1], gh_path: item.path, sha: item.sha, size: item.size, url: publicUrl(bucket, parts.join('/')), source: 'github' };
     });
+  }
+  async function listPosts() {
+    await owner();
+    var tree = await api('/repos/' + REPO + '/git/trees/main?recursive=1');
+    if (tree.truncated) throw error('文章清单不完整，已停止加载。', 422);
+    return tree.tree
+      .filter(function (item) { return item.type === 'blob' && /^content\/posts\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.md$/.test(item.path); })
+      .map(function (item) { return { path: item.path, sha: item.sha, size: item.size || 0 }; })
+      .sort(function (a, b) { return b.path.localeCompare(a.path); });
+  }
+  async function readPost(path) {
+    postPath(path);
+    await owner();
+    var tree = await api('/repos/' + REPO + '/git/trees/main?recursive=1');
+    if (tree.truncated) throw error('文章清单不完整，已停止读取。', 422);
+    var item = tree.tree.find(function (node) { return node.type === 'blob' && node.path === path; });
+    if (!item) throw error('文章已不存在，请返回列表刷新。', 404);
+    var blob = await api('/repos/' + REPO + '/git/blobs/' + item.sha);
+    var binary = atob(String(blob.content || '').replace(/\s/g, ''));
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return { path: path, sha: item.sha, content: new TextDecoder().decode(bytes) };
+  }
+  async function savePost(path, content, expectedSha, media, expectedUserId, assertActive) {
+    postPath(path);
+    if (typeof content !== 'string') throw error('文章内容无效。', 400);
+    var article = new File([content], path.split('/').pop(), { type: 'text/markdown' });
+    var entries = [{ path: path, file: article, upsert: true, expectedSha: expectedSha || null }];
+    (media || []).forEach(function (item) {
+      if (!item || !/^static\/media\/posts\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(item.path) || !(item.file instanceof Blob)) {
+        throw error('文章附件无效。', 400);
+      }
+      entries.push({ path: item.path, file: item.file, upsert: false });
+    });
+    entries.commitMessage = 'Write blog post: ' + path.split('/').pop().replace(/\.md$/, '');
+    var result = await commit(entries, expectedUserId, null, assertActive, true);
+    var updated = await readPost(path);
+    return { commit: result.commit, path: path, sha: updated.sha };
   }
   async function upload(file, options) {
     options = options || {};
@@ -247,5 +312,5 @@
       } catch (_) { finishAuth(error('GitHub 授权回包无效。')); }
     }
   });
-  window.GitHubMedia = { from: from, list: list, upload: upload, session: session, authorize: authorize, validateFile: validateFile, published: published, publishServerCopy: publishServerCopy };
+  window.GitHubMedia = { from: from, list: list, listPosts: listPosts, readPost: readPost, savePost: savePost, upload: upload, session: session, authorize: authorize, validateFile: validateFile, published: published, publishServerCopy: publishServerCopy };
 })();
