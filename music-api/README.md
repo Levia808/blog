@@ -28,10 +28,10 @@ require `Authorization: Bearer <PLAYER_ADMIN_TOKEN>`.
 The song endpoint accepts NetEase single-track links from `music.163.com`,
 `www.music.163.com`, and `y.music.163.com`: `/song?id=…`, `/#/song?id=…`,
 `/m/song?id=…`, `/song/…`, and song embeds (`/outchain/player?type=2&id=…`).
-It also accepts `163cn.tv` and `www.163cn.tv` share links. It
-returns public metadata without an account and a playable URL when NetEase
-offers one anonymously. It remains available if the account adapter fails
-to initialize.
+It also accepts `163cn.tv` and `www.163cn.tv` share links. It returns public
+song metadata without an account and does not resolve an audio URL, so card
+rendering does not depend on playback availability. It remains available if
+the account adapter fails to initialize.
 The response embeds the server-fetched cover in `track.cover` (an image data URL).
 If a preview image cannot be fetched, the field is empty and the song
 details are still available.

@@ -1105,7 +1105,7 @@
     var config = window.__FLOAT_PLAYER_RUNTIME_CONFIG || window.__FLOAT_PLAYER_CONFIG || {};
     var base = String(root.dataset.musicApiBase || config.proxyBase || 'https://blog-music-api.onrender.com').replace(/\/$/, '');
     var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 14000);
+    var timer = setTimeout(function () { controller.abort(); }, 30000);
     fetch(base + '/api/netease/song?url=' + encodeURIComponent(url), { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal })
       .then(function (response) {
         if (!response.ok) throw new Error('解析失败');

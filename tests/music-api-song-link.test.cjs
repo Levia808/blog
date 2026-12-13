@@ -17,6 +17,8 @@ assert.equal(extractNeteaseSongId('https://user@music.163.com/song?id=123456'), 
 (async () => {
   const realFetch = global.fetch;
   const requests = [];
+  const detailAttempts = Object.create(null);
+  let audioRequests = 0;
   const jpeg = Buffer.from('ffd8ffe000104a4649460001', 'hex');
   global.fetch = async (input, options) => {
     const url = new URL(input);
@@ -31,6 +33,8 @@ assert.equal(extractNeteaseSongId('https://user@music.163.com/song?id=123456'), 
     }
     if (url.pathname === '/api/song/detail/') {
       const id = Number(url.searchParams.get('id'));
+      detailAttempts[id] = (detailAttempts[id] || 0) + 1;
+      if (id === 123460 && detailAttempts[id] === 1) throw new Error('temporary upstream timeout');
       const picUrl = {
         123457: 'https://untrusted.invalid/cover.jpg',
         123458: 'https://p1.music.126.net/oversized.jpg',
@@ -47,7 +51,10 @@ assert.equal(extractNeteaseSongId('https://user@music.163.com/song?id=123456'), 
         : url.pathname === '/invalid.jpg' ? '<html>unavailable</html>' : jpeg;
       return new Response(image, { headers: { 'content-type': 'image/jpg' } });
     }
-    if (url.pathname === '/api/song/enhance/player/url') throw new Error('Audio upstream timed out');
+    if (url.pathname === '/api/song/enhance/player/url') {
+      audioRequests += 1;
+      throw new Error('The card must not resolve an unused audio URL');
+    }
     throw new Error('Unexpected upstream request: ' + url.href);
   };
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -64,6 +71,7 @@ assert.equal(extractNeteaseSongId('https://user@music.163.com/song?id=123456'), 
       cover: 'data:image/jpeg;base64,' + jpeg.toString('base64'), url: ''
     });
     assert.ok(requests.includes('https://163cn.tv/songLink'));
+    assert.equal(audioRequests, 0, 'song cards do not depend on audio URL resolution');
     const withWww = await lookup('https://www.163cn.tv/songLink?from=app');
     assert.equal(withWww.status, 200);
     assert.equal((await withWww.json()).track.id, 123456);
@@ -73,10 +81,13 @@ assert.equal(extractNeteaseSongId('https://user@music.163.com/song?id=123456'), 
       assert.equal(fallback.status, 200, 'unusable covers do not hide song metadata');
       assert.equal((await fallback.json()).track.cover, '');
     }
+    const retried = await lookup('https://music.163.com/song?id=123460');
+    assert.equal(retried.status, 200, 'transient metadata failures are retried once');
+    assert.equal(detailAttempts[123460], 2);
     assert.ok(!requests.some(r => r.startsWith('https://untrusted.invalid/')));
   } finally {
     global.fetch = realFetch;
     await new Promise((resolve) => server.close(resolve));
   }
-  console.log('NetEase song links, server-fetched cover cache and image fallback passed');
+  console.log('NetEase song metadata retry, cover cache and image fallback passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

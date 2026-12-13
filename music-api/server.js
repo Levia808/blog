@@ -625,23 +625,27 @@ async function handleSong(req, res, url) {
   }
   const endpoint = new URL('https://music.163.com/api/song/detail/');
   endpoint.search = new URLSearchParams({ id, ids: `[${id}]` });
-  const response = await fetch(endpoint, { headers: NETEASE_HEADERS, signal: AbortSignal.timeout(4000), redirect: 'error' });
-  if (!response.ok) throw new Error('NetEase song details are unavailable.');
-  const detail = await response.json();
-  if (detail.code !== 200) throw new Error('NetEase song details are unavailable.');
+  let detail;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(endpoint, { headers: NETEASE_HEADERS, signal: AbortSignal.timeout(6000), redirect: 'error' });
+      if (!response.ok) throw new Error('NetEase song details are unavailable.');
+      detail = await response.json();
+      if (detail.code !== 200) throw new Error('NetEase song details are unavailable.');
+      break;
+    } catch (error) {
+      if (attempt === 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
   const songs = Array.isArray(detail.songs) ? detail.songs : [];
   const song = songs.find((item) => String(item.id) === id);
   if (!song) {
     send(res, 404, { ok: false, error: 'NetEase song was not found.' });
     return;
   }
-  const [cover, stream] = await Promise.all([
-    fetchSongCover(coverUrl(song)),
-    fetchLegacySongUrls([id], 128000, true)
-      .then((result) => (result.data || []).find((item) => String(item.id) === id && item.code === 200 && /^https?:\/\//i.test(item.url)))
-      .catch(() => undefined)
-  ]);
-  const track = normalizeSong(song, { [id]: stream?.url }, 0);
+  const cover = await fetchSongCover(coverUrl(song));
+  const track = normalizeSong(song, {}, 0);
   track.cover = cover;
   const payload = { ok: true, track };
   songCache.set(id, { expiresAt: Date.now() + SONG_CACHE_TTL_MS, payload });
