@@ -15,6 +15,8 @@ class MemoryGitHub {
     this.trees = new Map()
     this.commits = new Map()
     this.received = []
+    this.failReadback = false
+    this.failRefAck = false
     this.commit({
       'data/cards.yaml': 'style: fullscreen\n',
       ...(this.file && { [this.file]: this.content }),
@@ -67,6 +69,7 @@ class MemoryGitHub {
     }
     const blobMatch = /^git\/blobs\/([0-9a-f]+)$/.exec(pathname)
     if (blobMatch && method === 'GET') {
+      if (this.failReadback && this.received.length) return json({ message: 'Mock post-commit readback failure' }, 503)
       const bytes = this.blobs.get(blobMatch[1])
       return bytes ? json({ sha: blobMatch[1], content: bytes.toString('base64'), encoding: 'base64' }) : json({ message: 'Not Found' }, 404)
     }
@@ -102,6 +105,7 @@ class MemoryGitHub {
       this.files = new Map(next.snapshot)
       this.head = { sha: body.sha, tree: this.files }
       this.received.push({ sha: body.sha, message: next.message })
+      if (this.failRefAck) return route.abort()
       return json({ ref: 'refs/heads/main', object: { sha: body.sha } })
     }
     if (pathname.startsWith('contents/')) {

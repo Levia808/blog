@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Workspace } from './workspace.jsx'
 import { articlePath, defaultPost, parsePost, serializePost } from './post.js'
-import { packDraft, readDraft, removeDraft, unpackDraft, writeDraft } from './drafts.js'
+import { findDraft, markDraftsSubmitted, packDraft, unpackDraft, writeDraft } from './drafts.js'
 
 function routeFromLocation() {
   const queryPath = new URLSearchParams(location.search).get('path')
@@ -167,12 +167,20 @@ export function App({ schema }) {
         }
         if (!live) return
         const user = await window.Auth.user()
-        const key = draftKey(user.id, value.post.path, value.post.sha)
-        const local = await readDraft(key)
-        if (local && local.baseSha === value.post.sha && window.confirm('发现这篇文章的本地未提交草稿。是否恢复？')) {
-          const restored = unpackDraft(local)
-          value = { ...value, data: restored.data, body: restored.body, files: restored.files }
-        } else if (local) await removeDraft(key)
+        const local = await findDraft(user.id, value.post.path)
+        if (local) {
+          const changed = local.baseSha !== value.post.sha
+          const prompt = changed
+            ? '发现基于较早 GitHub 版本的本地草稿。恢复后请核对远端改动，再决定是否保存。是否恢复？'
+            : '发现这篇文章的本地未提交草稿。是否恢复？'
+          if (window.confirm(prompt)) {
+            const restored = unpackDraft(local)
+            value = { ...value, data: restored.data, body: restored.body, files: restored.files }
+            if (changed) setMessage('已恢复较早版本的本地草稿；保存前请核对远端改动。')
+          } else {
+            setMessage('未恢复的本地草稿仍保存在此设备。')
+          }
+        }
         if (live) setRecord(value)
       } catch (error) {
         if (live) {
@@ -200,7 +208,7 @@ export function App({ schema }) {
     }
   }
 
-  async function saveArticle({ post, data, body, media }) {
+  async function saveArticle({ post, data, body, media, draftSnapshot }) {
     const user = await window.Auth.user()
     if (!user || user.id !== window.writingOwner || !(await window.Admin.isAdmin()))
       throw new Error('管理员身份已变化，请重新登录。')
@@ -213,7 +221,6 @@ export function App({ schema }) {
         throw new Error('管理员或 GitHub 身份已变化，未提交文章。')
     }
     const path = post?.path || articlePath(data, items)
-    const key = draftKey(user.id, post?.path, post?.sha)
     const result = await window.GitHubMedia.savePost(
       path,
       serializePost(data, body),
@@ -222,7 +229,12 @@ export function App({ schema }) {
       session.user.id,
       assertActive,
     )
-    await removeDraft(key)
+    if (draftSnapshot?.updatedAt) {
+      markDraftsSubmitted(user.id, post?.path, draftSnapshot.updatedAt, {
+        path: result.path,
+        sha: result.sha,
+      }).catch(() => {})
+    }
     const next = { path: result.path, sha: result.sha }
     setRecord((current) => current ? { ...current, post: next, data, body, files: [] } : current)
     setItems((current) => current.some((item) => item.path === path)
@@ -235,7 +247,9 @@ export function App({ schema }) {
   async function saveLocalDraft({ data, body, pending }) {
     const user = await window.Auth.user()
     const key = draftKey(user.id, record?.post.path || (route.type === 'edit' ? route.path : null), record?.post.sha || null)
-    await writeDraft(packDraft(key, record?.post.sha || null, data, body, new Map(pending)))
+    const draft = packDraft(key, record?.post.sha || null, data, body, new Map(pending))
+    await writeDraft(draft)
+    return draft
   }
 
   if (!repoUser) return <AccessScreen busy={authBusy} error={authError} connect={connect} />

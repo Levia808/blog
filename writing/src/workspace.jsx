@@ -282,6 +282,22 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
     )
       return
     bridge.busy = true
+    let draftSnapshot
+    try {
+      draftSnapshot = await bridge.onDraftSave?.({
+        data: sourceData,
+        body: text,
+        pending: [...bridge.pending],
+      })
+    } catch (error) {
+      if (!bridge.closed) {
+        state('本地草稿保存失败')
+        notice('无法将草稿写入此设备；文章仍保留在当前页面，请保持页面打开后重试。')
+      }
+      bridge.busy = false
+      return
+    }
+    let committed = false
     try {
       if (bridge.closed) return
       const replacements = new Map([...bridge.pending].filter(([url]) => referenced.has(url)).map(([url, item]) => [url, item.publicUrl]))
@@ -299,7 +315,14 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
       const savedBody = replaceUrls(text)
       state('正在提交 GitHub…')
       const media = [...bridge.pending].filter(([url]) => referenced.has(url)).map(([, item]) => item)
-      const result = await bridge.onSave({ post: bridge.post, data: savedData, body: savedBody, media })
+      const result = await bridge.onSave({
+        post: bridge.post,
+        data: savedData,
+        body: savedBody,
+        media,
+        draftSnapshot,
+      })
+      committed = true
       if (bridge.closed) return
       updateData(savedData)
       bridge.data = savedData
@@ -314,8 +337,13 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
       window.dispatchEvent(new CustomEvent('writing:saved', { detail: result }))
     } catch (error) {
       if (!bridge.closed) {
-        notice(error?.message || '文章提交失败，请检查网络后重试。')
-        state('提交失败，本地草稿仍已保存')
+        if (committed) {
+          notice('文章已提交到 GitHub，但编辑器未能刷新。请返回列表并重新打开文章。')
+          state('GitHub 已提交，编辑器刷新失败')
+        } else {
+          notice(error?.message || '文章提交失败，请检查网络后重试。')
+          state('提交失败，本地草稿仍已保存')
+        }
       }
     } finally {
       bridge.busy = false

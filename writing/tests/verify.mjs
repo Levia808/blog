@@ -10,6 +10,16 @@ const example = (body = '你好，世界。') =>
   body +
   '\n'
 const edit = '.wa .ProseMirror'
+const localDrafts = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const open = indexedDB.open('levia-writing-drafts', 1)
+  open.onerror = () => reject(open.error)
+  open.onsuccess = () => {
+    const db = open.result
+    const request = db.transaction('drafts', 'readonly').objectStore('drafts').getAll()
+    request.onsuccess = () => { db.close(); resolve(request.result) }
+    request.onerror = () => { db.close(); reject(request.error) }
+  }
+}))
 const check = async (name, opts, run) => {
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return
   const bag = await host(opts)
@@ -137,6 +147,43 @@ await check('restore', { file: 'example', content: example() }, async ({ p, body
   await p.waitForTimeout(460)
   assert.match(await body.innerText(), /本地备份/)
   assert.equal(git.received.length, 0)
+})
+await check('keep-declined-draft', { file: 'declined', content: example() }, async ({ p, body }) => {
+  await body.click()
+  await p.keyboard.insertText('拒绝恢复后仍保留')
+  await p.waitForTimeout(1000)
+  p.removeAllListeners('dialog')
+  let restore = false
+  p.on('dialog', (dialog) => {
+    if (dialog.type() === 'beforeunload') return dialog.accept()
+    return restore ? dialog.accept() : dialog.dismiss()
+  })
+  await p.reload()
+  await body.waitFor()
+  assert.doesNotMatch(await body.innerText(), /拒绝恢复后仍保留/)
+  assert.match(JSON.stringify(await localDrafts(p)), /拒绝恢复后仍保留/)
+  restore = true
+  await p.reload()
+  await body.waitFor()
+  assert.match(await body.innerText(), /拒绝恢复后仍保留/)
+})
+await check('keep-stale-draft', { file: 'stale', content: example() }, async ({ p, body, git }) => {
+  await body.click()
+  await p.keyboard.insertText('远端变化时保留本地内容')
+  await p.waitForTimeout(1000)
+  git.commit({ 'content/posts/stale.md': example('远端新版本') })
+  p.removeAllListeners('dialog')
+  let prompt = ''
+  p.on('dialog', (dialog) => {
+    if (dialog.type() === 'beforeunload') return dialog.accept()
+    prompt = dialog.message()
+    dialog.accept()
+  })
+  await p.reload()
+  await body.waitFor()
+  assert.match(prompt, /较早 GitHub 版本/)
+  assert.match(await body.innerText(), /远端变化时保留本地内容/)
+  assert.match(JSON.stringify(await localDrafts(p)), /远端变化时保留本地内容/)
 })
 await check('conflict', { file: 'example', content: example() }, async ({ p, git, btn, body }) => {
   await body.click()
@@ -381,6 +428,30 @@ await check('reject', { file: 'reject', content: example() }, async ({ p, btn, b
   await p.waitForTimeout(1200)
   assert.equal(git.received.length, 0)
   assert.match(await body.innerText(), /未成功提交/)
+  assert.match(JSON.stringify(await localDrafts(p)), /未成功提交/)
+})
+await check('post-commit-readback', { file: 'post-commit', content: example() }, async ({ p, git, btn, body }) => {
+  await body.click()
+  await p.keyboard.insertText('提交成功但旧回读不可用')
+  await p.waitForTimeout(1000)
+  git.failReadback = true
+  await btn('保存更新').click()
+  await p.locator('.wa-top output').filter({ hasText: 'GitHub 提交成功' }).waitFor()
+  assert.equal(git.received.length, 1)
+  const article = [...git.head.tree.values()].find((item) => item.path === 'content/posts/post-commit.md')
+  assert.ok(article?.sha)
+  const drafts = await localDrafts(p)
+  assert.ok(drafts.some((draft) => draft.submittedAt && draft.body.includes('提交成功但旧回读不可用')))
+})
+await check('lost-commit-ack', { file: 'lost-ack', content: example() }, async ({ p, git, btn, body }) => {
+  await body.click()
+  await p.keyboard.insertText('服务端提交成功但确认响应丢失')
+  await p.waitForTimeout(1000)
+  git.failRefAck = true
+  await btn('保存更新').click()
+  await p.locator('.wa-top output').filter({ hasText: 'GitHub 提交成功' }).waitFor()
+  assert.equal(git.received.length, 1)
+  assert.match(git.readFile('content/posts/lost-ack.md'), /服务端提交成功但确认响应丢失/)
 })
 await check('isolated', { file: 'isolated', content: example() }, async ({ p, body, git }) => {
   await body.click()

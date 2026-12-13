@@ -20,9 +20,38 @@ async function transact(mode, action) {
     tx.onabort = tx.onerror = () => reject(tx.error || request?.error)
   })
 }
-export const readDraft = (key) => transact('readonly', (store) => store.get(key))
 export const writeDraft = (draft) => transact('readwrite', (store) => store.put(draft))
-export const removeDraft = (key) => transact('readwrite', (store) => store.delete(key))
+
+export async function findDraft(userId, path) {
+  const prefix = `blog-writing:${userId}:${path || 'new'}:`
+  const drafts = await transact('readonly', (store) => store.getAll())
+  return drafts
+    .filter((draft) => draft.key?.startsWith(prefix) && !draft.submittedAt)
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0]
+}
+
+export async function markDraftsSubmitted(userId, path, through, target) {
+  const prefix = `blog-writing:${userId}:${path || 'new'}:`
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('drafts', 'readwrite')
+    const store = tx.objectStore('drafts')
+    const request = store.getAll()
+    request.onsuccess = () => {
+      for (const draft of request.result) {
+        if (
+          draft.key?.startsWith(prefix) &&
+          !draft.submittedAt &&
+          draft.updatedAt <= through
+        ) {
+          store.put({ ...draft, submittedAt: Date.now(), submittedTo: target })
+        }
+      }
+    }
+    tx.oncomplete = () => resolve()
+    tx.onabort = tx.onerror = () => reject(tx.error || request.error)
+  })
+}
 
 function replace(value, replacements) {
   if (typeof value === 'string') {

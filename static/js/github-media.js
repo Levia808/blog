@@ -150,7 +150,7 @@
         if (existing && item.sha && existing.sha !== item.sha && !item.upsert) throw error('同名文件已存在，未覆盖原文件。', 409);
         return item.sha ? !existing || existing.sha !== item.sha : !!existing;
       });
-      if (!changed.length) return { commit: head.object.sha, unchanged: true };
+      if (!changed.length) return { commit: head.object.sha, unchanged: true, blobs: blobs.map(function (item) { return { path: item.path, sha: item.sha }; }) };
       var nextTree = await api('/repos/' + REPO + '/git/trees', 'POST', {
         base_tree: parent.tree.sha,
         tree: changed.map(function (item) { return { path: item.path, mode: item.mode, type: item.type, sha: item.sha }; })
@@ -159,8 +159,13 @@
       try {
         if (assertActive) await assertActive();
         await owner(expectedUserId);
-        await api('/repos/' + REPO + '/git/refs/heads/main', 'PATCH', { sha: next.sha, force: false }, null, credential);
-        return { commit: next.sha };
+        try {
+          await api('/repos/' + REPO + '/git/refs/heads/main', 'PATCH', { sha: next.sha, force: false }, null, credential);
+        } catch (e) {
+          e.commitMayHaveSucceeded = !e.status || e.status === 408 || e.status >= 500;
+          throw e;
+        }
+        return { commit: next.sha, blobs: blobs.map(function (item) { return { path: item.path, sha: item.sha }; }) };
       } catch (e) { if ((e.status !== 409 && e.status !== 422) || attempt === 2) throw e; }
     }
   }
@@ -218,8 +223,8 @@
   async function savePost(path, content, expectedSha, media, expectedUserId, assertActive) {
     postPath(path);
     if (typeof content !== 'string') throw error('文章内容无效。', 400);
-    var article = new File([content], path.split('/').pop(), { type: 'text/markdown' });
-    var entries = [{ path: path, file: article, upsert: true, expectedSha: expectedSha || null }];
+    var articleFile = new File([content], path.split('/').pop(), { type: 'text/markdown' });
+    var entries = [{ path: path, file: articleFile, upsert: true, expectedSha: expectedSha || null }];
     (media || []).forEach(function (item) {
       if (!item || !/^static\/media\/posts\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(item.path) || !(item.file instanceof Blob)) {
         throw error('文章附件无效。', 400);
@@ -227,9 +232,19 @@
       entries.push({ path: item.path, file: item.file, upsert: false });
     });
     entries.commitMessage = 'Write blog post: ' + path.split('/').pop().replace(/\.md$/, '');
-    var result = await commit(entries, expectedUserId, null, assertActive, true);
-    var updated = await readPost(path);
-    return { commit: result.commit, path: path, sha: updated.sha };
+    var result;
+    try {
+      result = await commit(entries, expectedUserId, null, assertActive, true);
+    } catch (e) {
+      if (!e.commitMayHaveSucceeded) throw e;
+      try {
+        var current = await readPost(path);
+        if (current.content === content) return { commit: null, path: path, sha: current.sha, reconciled: true };
+      } catch (_) {}
+      throw e;
+    }
+    var articleBlob = result.blobs.find(function (item) { return item.path === path; });
+    return { commit: result.commit, path: path, sha: articleBlob && articleBlob.sha };
   }
   async function upload(file, options) {
     options = options || {};
