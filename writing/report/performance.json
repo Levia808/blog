@@ -1,0 +1,90 @@
+[
+  {
+    "size": 1000,
+    "legacy": true,
+    "init": 1290,
+    "loaded": 2942,
+    "mb": 17.2,
+    "frame": 14.6,
+    "worst": 23,
+    "scroll": 60
+  },
+  {
+    "size": 1000,
+    "legacy": false,
+    "init": 1070,
+    "loaded": 4253,
+    "mb": 20,
+    "frame": 14.7,
+    "worst": 25,
+    "scroll": 60,
+    "switchMs": 238,
+    "pointerToEnd": 196
+  },
+  {
+    "size": 10000,
+    "legacy": true,
+    "init": 1222,
+    "loaded": 2942,
+    "mb": 17.4,
+    "frame": 14.3,
+    "worst": 15,
+    "scroll": 60
+  },
+  {
+    "size": 10000,
+    "legacy": false,
+    "init": 1064,
+    "loaded": 4253,
+    "mb": 20.3,
+    "frame": 14.6,
+    "worst": 25,
+    "scroll": 56,
+    "switchMs": 243,
+    "pointerToEnd": 205
+  },
+  {
+    "size": 50000,
+    "legacy": true,
+    "init": 986,
+    "loaded": 2942,
+    "mb": 18.2,
+    "frame": 14.8,
+    "worst": 26,
+    "scroll": 60
+  },
+  {
+    "size": 50000,
+    "legacy": false,
+    "init": 980,
+    "loaded": 4253,
+    "mb": 20.8,
+    "frame": 14.5,
+    "worst": 17,
+    "scroll": 55,
+    "switchMs": 236,
+    "pointerToEnd": 197
+  },
+  {
+    "size": "media",
+    "legacy": true,
+    "init": 1380,
+    "loaded": 2942,
+    "mb": 19.6,
+    "frame": 12.8,
+    "worst": 26,
+    "scroll": 60
+  },
+  {
+    "size": "media",
+    "legacy": false,
+    "init": 981,
+    "loaded": 4255,
+    "mb": 20.4,
+    "frame": 14.9,
+    "worst": 16,
+    "scroll": 60,
+    "switchMs": 846,
+    "pointerToEnd": 806
+  }
+]

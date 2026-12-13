@@ -336,7 +336,9 @@
       }
       reference.value = type === 'img' ? '![图片说明](' + url + ')' : '{{< ' + type + ' src="' + url + '"' + (poster ? ' poster="' + poster + '"' : '') + ' >}}';
       el('result').hidden = el('copy').hidden = false; el('publish').hidden = true;
-      say('已提交，等待 Pages 部署。复制引用并粘贴到文章的 Markdown 正文即可。');
+      const event = new CustomEvent('server-media:published', {bubbles:true, cancelable:true, detail:{type,url,poster,reference:reference.value}});
+      const inserted = !trigger.dispatchEvent(event);
+      say(inserted ? '已插入文章，公开副本等待 Pages 部署。' : '已提交，等待 Pages 部署。复制引用并粘贴到文章的 Markdown 正文即可。');
       reference.focus(); reference.select();
     } catch (error) {
       if (error.status === 401 || error.status === 403) el('auth').hidden = false;

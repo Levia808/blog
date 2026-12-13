@@ -82,7 +82,14 @@
     return null;
   }
 
+  function writingData() {
+    var root = document.querySelector('.wa .fp-root');
+    return root && root.writingData;
+  }
+
   function readField(keyPath) {
+    var data = writingData();
+    if (data) return String(data[keyPath] == null ? '' : data[keyPath]).trim();
     var root = document.querySelector('[data-key-path="' + keyPath + '"]');
     if (!root) return '';
     var input = root.querySelector('input:not([type="file"]), textarea, select');
@@ -92,12 +99,14 @@
   }
 
   function readBool(keyPath) {
+    if (writingData()) return !!writingData()[keyPath];
     var root = document.querySelector('[data-key-path="' + keyPath + '"]');
     var input = root && root.querySelector('input[type="checkbox"]');
     return !!(input && input.checked);
   }
 
   function readSavedFontFile() {
+    if (writingData()) return readField('entry_title_font_file');
     var root = document.querySelector('[data-key-path="entry_title_font_file"]');
     if (!root) return '';
     var textInput = root.querySelector('input:not([type="file"]), textarea');
@@ -255,7 +264,7 @@
 
     var value = select.value || 'display';
     var path = selectedPath(value);
-    var color = readField('entry_title_color') || '#1f1f1f';
+    var color = readField('entry_title_color') || (root.writingData ? (root.writingData.cover?.image || root.writingData.background ? '#fff' : 'var(--ink)') : '#1f1f1f');
     var opacity = clampOpacity(readField('entry_title_opacity'));
     var titleSize = clampTitleSize(readField('entry_title_size'));
     var titleEffect = readField('entry_title_effect') || 'none';
@@ -482,6 +491,18 @@
       panel.innerHTML = '<div class="fp-empty">没有匹配的字体</div>';
       return;
     }
+    if (root.fontObserver) root.fontObserver.disconnect();
+    var observer = root.fontObserver = new IntersectionObserver(function (items) {
+      items.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var item = entry.target, family = item.dataset.family;
+        observer.unobserve(item);
+        ensureFontFace(item.dataset.url, family).then(function (ok) {
+          var sample = item.querySelector('.fp-lib-sample');
+          if (ok && sample) sample.style.fontFamily = "'" + family + "', var(--font-emoji), serif";
+        });
+      });
+    }, { root: panel });
     filtered.forEach(function (font, index) {
       var item = document.createElement('button');
       var family = 'fpLib_' + hash(font.url);
@@ -491,10 +512,7 @@
       item.dataset.family = family;
       item.innerHTML = '<span class="fp-lib-sample">' + escapeHtml(title) + '</span><small class="fp-lib-name">' + escapeHtml(font.name) + '</small>';
       panel.appendChild(item);
-      ensureFontFace(font.url, family).then(function (ok) {
-        var sample = item.querySelector('.fp-lib-sample');
-        if (ok && sample) sample.style.fontFamily = "'" + family + "', var(--font-emoji), serif";
-      });
+      observer.observe(item);
     });
   }
 
@@ -514,12 +532,14 @@
     var select = root.querySelector('.fp-select');
     var previous = select && select.value;
     if (!file || !select) return;
-    if (!isFontPath(file.name)) {
+    if (file.size > 26214400 || !file.size || /[\\/"<>?#]/.test(file.name) || !isFontPath(file.name)) {
       setState(root, 'error', '格式不支持');
       setNote(root, 'error', '请选择 .ttf、.otf、.woff、.woff2 或 .eot 字体文件');
       return;
     }
 
+    if (!window.confirm('将字体提交到 GitHub 公开资源库，同名文件会被更新。继续上传？')) return;
+    root.dataset.uploading = 'true';
     var path = '/images/' + file.name;
     var url = URL.createObjectURL(file);
     state.localPreviews[path] = { url: url, name: file.name, version: Date.now() };
@@ -532,6 +552,7 @@
     scheduleUpdate();
 
     uploadFontToGitHub(file, function (progress) { setProgress(root, progress); }).then(function (result) {
+      delete root.dataset.uploading;
       state.remoteVersions[result.path] = Date.now();
       setProgress(root, 1);
       setTimeout(function () { setProgress(root, null); }, 450);
@@ -542,6 +563,8 @@
       scheduleUpdate();
     }).catch(function (error) {
       setProgress(root, null);
+      delete root.dataset.uploading;
+      URL.revokeObjectURL(url);
       delete state.localPreviews[path];
       if (previous) commitSelectValue(select, previous);
       setState(root, 'error', '上传失败');
@@ -690,23 +713,24 @@
     return window.createElement('span', null, labelOf(props.value || 'display'));
   }
 
-  function register() {
+  function register(classic) {
     var CMS = window.CMS;
     if (!CMS || typeof CMS.registerWidget !== 'function' || !window.createElement) {
-      setTimeout(register, 200);
+      setTimeout(function () { register(classic); }, 200);
       return;
     }
     if (state.registered) {
-      initDomController();
+      if (classic !== false) initDomController();
       return;
     }
     CMS.registerWidget('fontPreviewSelect', FontSelectControl, FontSelectPreview);
     state.registered = true;
-    initDomController();
+    if (classic !== false) initDomController();
   }
 
   window.FontPreviewWidget = {
     register: register,
+    Control: FontSelectControl, bind: bindRoot, update: updatePreview,
     scheduleUpdate: scheduleUpdate
   };
 })();
