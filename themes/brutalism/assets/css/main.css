@@ -682,6 +682,7 @@ html.js [data-reveal].reveal-visible {
   margin-bottom: 16px;
   letter-spacing: 1px;
 }
+.article-title + .article-meta { margin-top: 18px; }
 .article-title {
   font-size: 32px;
   font-weight: 500;
@@ -752,6 +753,56 @@ html.js [data-reveal].reveal-visible {
 }
 .article-toc a:hover, .article-toc a.active { color: var(--accent); transform: translateX(3px); }
 .article-toc nav > ul > li > ul { padding-left: 16px; }
+.article-nav-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.article-nav-switch input {
+  appearance: none;
+  position: relative;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.article-nav-switch input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform var(--dur-fast), background-color var(--dur-fast);
+}
+.article-nav-switch input:checked { border-color: var(--swiss-moss, var(--accent)); background: var(--swiss-moss, var(--accent)); }
+.article-nav-switch input:checked::after { transform: translateX(16px); background: var(--bg); }
+.article-nav-switch input:focus-visible { outline: 2px solid var(--swiss-moss, var(--accent)); outline-offset: 3px; }
+.article-nav-switch input:disabled { opacity: .5; cursor: not-allowed; }
+.article-body [data-article-font="sans"] { font-family: "Inter", "Noto Sans SC Variable", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.article-body [data-article-font="serif"] { font-family: "Playfair Display", Georgia, "Noto Serif SC Variable", "Songti SC", "SimSun", serif; }
+.article-body [data-article-font="display"] { font-family: "Space Grotesk", "Noto Sans SC Variable", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.article-body [data-article-font="mono"] { font-family: "JetBrains Mono", "Noto Sans SC Variable", monospace; }
+@media (prefers-reduced-motion: reduce) {
+  .article-nav-switch input,
+  .article-nav-switch input::after { transition: none; }
+}
 
 /* 上一条/下一条 — 方案 A 双卡 + 丝滑连贯动效链 */
 .post-nav {

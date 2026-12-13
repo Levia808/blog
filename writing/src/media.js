@@ -41,7 +41,8 @@ export function needsSource(text) {
   return plain.split(/\n\s*\n/).some((block) => {
     if (parseMedia(block.trim())) return false
     if (/^(?:    |\t)\S/.test(block)) return true
-    return /\{\{[<%]|<\/?[a-z][^>]*>|<!--|^\s*\[[^\]]+\]:|^ {0,3}~~~|\$\$|^\s*\[\^/im.test(block)
+    const supportedFonts = block.replace(/<span data-article-font="(?:sans|serif|display|mono)">[\s\S]*?<\/span>/g, '')
+    return /\{\{[<%]|<\/?[a-z][^>]*>|<!--|^\s*\[[^\]]+\]:|^ {0,3}~~~|\$\$|^\s*\[\^/im.test(supportedFonts)
   })
 }
 export function checkBody(text) {

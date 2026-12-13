@@ -1420,6 +1420,23 @@
     });
   }
 
+  function initArticleBottomNav() {
+    var nav = document.querySelector('[data-article-bottom-nav]');
+    var toggles = document.querySelectorAll('[data-article-nav-toggle]');
+    if (!nav || !toggles.length) return;
+    function setVisible(visible) {
+      nav.hidden = !visible;
+      toggles.forEach(function (toggle) {
+        toggle.checked = visible;
+        toggle.setAttribute('aria-checked', String(visible));
+      });
+    }
+    setVisible(false);
+    toggles.forEach(function (toggle) {
+      toggle.addEventListener('change', function () { setVisible(toggle.checked); });
+    });
+  }
+
   /* ── 欢迎页头像: Supabase 个人主页头像 (随更改更新) + 磁性吸附 ── */
   function initWelcomeAvatar() {
     var el = document.getElementById('welcomeAvatar');
@@ -2132,6 +2149,7 @@
 
   function boot() {
     initLightbox();
+    initArticleBottomNav();
     initMobileDockMotion();
     initWelcomeEffects();
     initHomeHero();

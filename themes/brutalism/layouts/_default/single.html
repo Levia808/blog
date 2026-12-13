@@ -2,7 +2,9 @@
 {{- define "main" }}
 {{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}
 {{- $showToc := and (default $P.ShowToc .Params.ShowToc) .TableOfContents }}
+{{- $showPostNav := $P.ShowPostNavLinks }}
 {{- $tocHTML := .TableOfContents }}
+{{- $titleFont := partial "title-font" .Params }}
 {{- $bg := "" }}
 {{- $bgVideo := "" }}
 {{- with .Params.background }}
@@ -35,16 +37,27 @@
         {{- if .Params.archived }}
         <div class="article-archived"><span class="status-dot status-draft"></span>此文章已归档，仅保留原文链接</div>
         {{- end }}
+        <h1 class="article-title pcf-font-{{ $titleFont.class }}"{{ with $titleFont.style }} style="{{ . | safeCSS }}"{{ end }}>{{ .Title | safeHTML }}</h1>
         <div class="mono article-meta">
           {{- if $P.ShowReadingTime }}<span>{{ .ReadingTime }} min read</span>{{ end }}
           {{- if $P.ShowWordCount }}<span>{{ .WordCount }} words</span>{{ end }}
           {{- if .Date }}<time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>{{ end }}
         </div>
       </header>
-      {{- if $showToc }}
+      {{- if or $showToc $showPostNav }}
       <aside class="article-toc article-toc--inline" aria-label="目录">
+        {{- if $showToc }}
         <div class="toc-t">[ 目录 ]</div>
         {{ $tocHTML }}
+        {{- else }}
+        <div class="toc-t">[ 阅读选项 ]</div>
+        {{- end }}
+        {{- if $showPostNav }}
+        <label class="article-nav-switch">
+          <span>显示底部文章导航</span>
+          <input type="checkbox" role="switch" data-article-nav-toggle aria-label="显示底部上一篇和下一篇文章">
+        </label>
+        {{- end }}
       </aside>
       {{- end }}
       <div class="article-body">
@@ -58,16 +71,26 @@
       </footer>
       {{- end }}
     </div>
-    {{- if $showToc }}
+    {{- if or $showToc $showPostNav }}
     <aside class="article-toc article-toc--side" aria-label="目录">
+      {{- if $showToc }}
       <div class="toc-t">[ 目录 ]</div>
       {{ $tocHTML }}
+      {{- else }}
+      <div class="toc-t">[ 阅读选项 ]</div>
+      {{- end }}
+      {{- if $showPostNav }}
+      <label class="article-nav-switch">
+        <span>显示底部文章导航</span>
+        <input type="checkbox" role="switch" data-article-nav-toggle aria-label="显示底部上一篇和下一篇文章">
+      </label>
+      {{- end }}
     </aside>
     {{- end }}
   </div>
 
-  {{- if $P.ShowPostNavLinks }}
-  <nav class="post-nav" aria-label="上一条/下一条">
+  {{- if $showPostNav }}
+  <nav class="post-nav" data-article-bottom-nav aria-label="上一篇/下一篇" hidden>
     {{- with .PrevInSection }}
     <a class="pn-card prev" href="{{ .RelPermalink }}">
       <span class="pn-dir"><span class="pn-arrow" aria-hidden="true">←</span> 上一篇</span>

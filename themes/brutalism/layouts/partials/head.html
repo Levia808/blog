@@ -87,11 +87,15 @@
 <link rel="icon" type="image/svg+xml" href="{{ "favicon.svg" | relURL }}">
 <link rel="preconnect" href="https://pbmmnnlxjzttukhfgcfu.supabase.co" crossorigin>
 <link rel="stylesheet" href="{{ "fonts/Space_Grotesk.css" | relURL }}">
+<link rel="stylesheet" href="{{ "fonts/Playfair_Display.css" | relURL }}">
 <link rel="stylesheet" href="{{ "fonts/title-fonts.css" | relURL }}?v={{ partialCached "asset-version.html" "static/fonts/title-fonts.css" "static/fonts/title-fonts.css" }}">
 <link rel="stylesheet" href="{{ "fonts/JetBrains_Mono.css" | relURL }}">
 <link rel="stylesheet" href="{{ "vendor/pinned/inter-5.3.0.css" | relURL }}" media="print" onload="this.onload=null;this.media='all'">
 <noscript><link rel="stylesheet" href="{{ "vendor/pinned/inter-5.3.0.css" | relURL }}"></noscript>
 <link rel="stylesheet" href="{{ "fonts/emoji/emoji.css" | relURL }}?v=system">
+{{- if and .IsPage (eq .Section "posts") }}
+<link rel="stylesheet" href="{{ "fonts/article-writing/fonts.css" | relURL }}?v=1">
+{{- end }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" fetchpriority="high"{{ if hugo.IsProduction }} integrity="{{ $css.Data.Integrity }}"{{ end }}>
 {{- if eq .Layout "moments" -}}
   {{- $momentCSS := slice (resources.Get "css/vendor/bootstrap-moment-components.css") (resources.Get "css/moment-components.css") | resources.Concat "css/moment-components.bundle.css" -}}
@@ -110,7 +114,6 @@
 <noscript><link rel="stylesheet" href="{{ "vendor/glightbox-3.3.0.min.css" | relURL }}"></noscript>
 <script async src="{{ "vendor/glightbox-3.3.0.min.js" | relURL }}" onload="window.dispatchEvent(new Event('glightbox:ready'))"></script>
 {{- if .IsHome }}
-<link rel="stylesheet" href="{{ "fonts/Playfair_Display.css" | relURL }}">
 <script async src="{{ "vendor/pinned/three-0.160.0.min.js" | relURL }}" onload="window.dispatchEvent(new Event('three:ready'))"></script>
 {{- end }}
 <script defer src="{{ "js/lottie-icons.js" | relURL }}?v=2"></script>

@@ -335,6 +335,67 @@ await check('font', { file: 'font', content: example() }, async (bag) => {
   const [data] = await send(bag)
   assert.match(data.entry_title_font, /AnJingChenYingBiXingShu-2.ttf$/)
 })
+await check('body-font', { file: 'body-font', content: example('Font style persists across the whole post.') }, async (bag) => {
+  const { p, body, btn } = bag
+  const paragraph = body.locator('p').first()
+  await paragraph.dblclick({ position: { x: 10, y: 10 } })
+  const fontButton = p.getByRole('button', { name: '更改所选文字的字体' })
+  await fontButton.waitFor()
+  await fontButton.click()
+  await p.getByRole('menuitem', { name: '衬线', exact: true }).click()
+  assert.equal(await body.locator('[data-article-font="serif"]').textContent(), 'Font')
+
+  const word = await paragraph.evaluate((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let node = walker.nextNode()
+    while (node && !node.textContent.includes('style')) node = walker.nextNode()
+    const start = node.textContent.indexOf('style')
+    const range = document.createRange()
+    range.setStart(node, start)
+    range.setEnd(node, start + 5)
+    const rect = range.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  })
+  await p.mouse.dblclick(word.x, word.y)
+  await p.getByRole('button', { name: '更改所选文字的字体' }).click()
+  await p.getByRole('menuitem', { name: '等宽', exact: true }).click()
+  assert.equal(await body.locator('[data-article-font="mono"]').textContent(), 'style')
+  await p.keyboard.press('Control+z')
+  assert.equal(await body.locator('[data-article-font="mono"]').count(), 0)
+  await p.keyboard.press('Control+Shift+z')
+  assert.equal(await body.locator('[data-article-font="mono"]').textContent(), 'style')
+
+  await btn('源码').click()
+  const source = await p.locator('.wa-source .cm-content').innerText()
+  assert.match(source, /<span data-article-font="serif">Font<\/span>/)
+  assert.match(source, /<span data-article-font="mono">style<\/span>/)
+  await btn('可视化').click()
+  assert.equal(await body.locator('[data-article-font="serif"]').textContent(), 'Font')
+  assert.equal(await body.locator('[data-article-font="mono"]').textContent(), 'style')
+  const [, savedBody] = await send(bag)
+  assert.match(savedBody, /<span data-article-font="serif">Font<\/span>/)
+  assert.match(savedBody, /<span data-article-font="mono">style<\/span>/)
+})
+await check('body-font-load', { file: 'body-font-load', content: example('<span data-article-font="serif">中文 Loaded from Markdown</span>') }, async ({ p, body }) => {
+  await body.locator('[data-article-font="serif"]').waitFor()
+  assert.equal(await body.locator('[data-article-font="serif"]').textContent(), '中文 Loaded from Markdown')
+  assert.equal(await p.locator('.wa-source').isVisible(), false)
+  const fonts = await p.evaluate(async () => {
+    const [sans, serif] = await Promise.all([
+      document.fonts.load('400 16px "Noto Sans SC Variable"', '中文测试'),
+      document.fonts.load('400 16px "Noto Serif SC Variable"', '中文测试'),
+    ])
+    return {
+      sans: sans.length > 0,
+      serif: serif.length > 0,
+      files: performance.getEntriesByType('resource').map((item) => new URL(item.name).pathname),
+    }
+  })
+  assert.equal(fonts.sans, true)
+  assert.equal(fonts.serif, true)
+  assert.ok(fonts.files.some((file) => /noto-sans-sc-.*\.woff2$/.test(file)))
+  assert.ok(fonts.files.some((file) => /noto-serif-sc-.*\.woff2$/.test(file)))
+})
 await check('paste', { file: 'paste', content: example() }, async (bag) => {
   const { p, body } = bag
   await body.click()
