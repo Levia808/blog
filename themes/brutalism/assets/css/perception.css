@@ -152,20 +152,22 @@ body { height: 100dvh; padding-bottom: 0; }
   margin: -200px -230px;
   text-align: left;
   transform-origin: center;
-  transition: transform var(--move), opacity .32s ease;
+  opacity: 0;
+  transition: opacity .32s ease, visibility .32s;
   pointer-events: none;
   visibility: hidden;
 }
 .jewel[data-visible] { visibility: visible; }
-.jewel-body, .jewel-disc {
+.jewel[data-visible] .jewel-body { will-change: transform; pointer-events: auto; }
+.jewel-body, .jewel-face, .jewel-back {
   display: block;
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
 }
 .jewel-body {
+  --shine: 102deg;
   transition: transform var(--move);
-  pointer-events: auto;
   cursor: pointer;
   border-radius: 12px;
 }
@@ -173,10 +175,12 @@ body { height: 100dvh; padding-bottom: 0; }
 .jewel:focus-visible .jewel-body { outline: 2px solid var(--ink); outline-offset: 8px; }
 [data-inspect] .disc-scene, [data-inspect] .jewel-body { cursor: grab; }
 .disc-scene.is-dragging, .disc-scene.is-dragging .jewel-body { cursor: grabbing; }
-.disc-scene.is-dragging * { transition: none; }
+.disc-scene.is-dragging :is(.jewel, .jewel-body) { transition: none; }
+.jewel[data-detail] .jewel-body { --shine: 132deg; }
+.jewel[data-detail] .jewel-back .jewel-hub { display: none; }
 
 /* 460 × 400 × 32, with the printed disc between the tray and the hinged cover. */
-.jewel-body > span, .jewel-body i, .jewel-disc > span { position: absolute; display: block; }
+.jewel-body > span, .jewel-face > span, .jewel-back > span, .jewel-body i { position: absolute; display: block; }
 .jewel-base, .jewel-tray, .jewel-lid {
   inset: 0;
   border-radius: 12px;
@@ -243,9 +247,8 @@ body { height: 100dvh; padding-bottom: 0; }
 }
 .jewel-body b { font-size: 14px; text-transform: uppercase; letter-spacing: .4px; font-weight: 700; }
 .jewel-body em { font-style: normal; position: absolute; bottom: 12px; }
-.jewel-disc { inset: 12px 26px 12px 58px; transform: translateZ(1px); }
-.jewel-disc > span {
-  inset: 0;
+.jewel-print, .jewel-silver {
+  inset: 12px 26px 12px 58px;
   border-radius: 50%;
   backface-visibility: hidden;
   mask-image: radial-gradient(circle closest-side, transparent 24%, #000 24.6%);
@@ -253,7 +256,7 @@ body { height: 100dvh; padding-bottom: 0; }
   background: #bbb;
   box-shadow: inset 0 0 0 2px #fff9;
 }
-.jewel-print { transform: translateZ(1px); }
+.jewel-print { transform: translateZ(2px); }
 .jewel-print img {
   width: 100%;
   height: 100%;
@@ -270,8 +273,8 @@ body { height: 100dvh; padding-bottom: 0; }
     radial-gradient(circle closest-side, transparent 24%, #222 24.6%, #fffd 25%, #4a4e53a1 25.7%, transparent 27% 96%, #fff3 96.5%, #1114 97%, #ddd8 98%, #323334 99%, #fff),
     linear-gradient(var(--shine), #fff1 10%, #fff4 37%, transparent 68%);
 }
-.jewel-disc > .jewel-silver {
-  transform: rotateY(180deg) translateZ(1px);
+.jewel-silver {
+  transform: rotateY(180deg);
   background: conic-gradient(from var(--shine), #646775, #c5cae4, #e4ebfe, #95e2f8, #c0f990, #ffc997, #e698df, #928db8, #252733, #858491, #e0def7, #99d0fa, #95ffd6, #ffde9a, #f69db0, #9593c4, #454658, #646775);
 }
 .jewel-hub {
@@ -319,6 +322,47 @@ body { height: 100dvh; padding-bottom: 0; }
 }
 .jewel-lid i + i { top: auto; bottom: 70px; }
 .disc-archive[data-open] .jewel[aria-current] .jewel-lid { transform: translateZ(16px) rotateY(-173deg); }
+
+/* Composite a closed case once per side. Only the inspected case needs
+   separate moving layers for the disc, tray and hinged lid. */
+.jewel:not([data-detail]) :is(.jewel-face, .jewel-back) {
+  transform-style: flat;
+  backface-visibility: hidden;
+}
+.jewel:not([data-detail]) :is(.jewel-face, .jewel-back) > span {
+  transform: none;
+  backface-visibility: visible;
+  transition: none;
+}
+.jewel:not([data-detail]) :is(.jewel-print, .jewel-silver) {
+  mask-image: none;
+  clip-path: path(evenodd, "M0 0H376V376H0Z M142 188a46 46 0 1 0 92 0a46 46 0 1 0 -92 0");
+}
+[data-view="shelf"] .jewel:not([data-detail]) :is(.jewel-spine, .jewel-edge) { backface-visibility: hidden; }
+[data-view="shelf"] .jewel:not([data-detail]) .jewel-face { transform: translateZ(16px); }
+[data-view="shelf"] .jewel:not([data-detail]) .jewel-back { transform: rotateY(180deg) translateZ(16px); }
+[data-view="shelf"] .jewel:not([data-detail]) .jewel-band-back { left: auto; right: 3px; }
+[data-view="shelf"] .jewel:not([data-detail]) .jewel-silver { inset: 12px 58px 12px 26px; }
+[data-view="shelf"] .jewel:not([data-detail]) .jewel-back .jewel-hub { left: 188px; }
+
+/* In the wave only the front and two rims are visible. Move them together. */
+[data-view="wave"] .jewel:not([data-detail]) .jewel-body { transform-style: flat; }
+[data-view="wave"] .jewel:not([data-detail]) .jewel-face { backface-visibility: visible; }
+[data-view="wave"] .jewel:not([data-detail]) :is(.jewel-back, .jewel-spine, .edge-top) { display: none; }
+[data-view="wave"] .jewel:not([data-detail]) .edge-right {
+  width: 48px;
+  height: 398px;
+  top: 6px;
+  right: -45px;
+  transform: skewY(16deg);
+}
+[data-view="wave"] .jewel:not([data-detail]) .edge-bottom {
+  width: 454px;
+  height: 15px;
+  left: 25px;
+  bottom: -12px;
+  transform: skewX(72deg);
+}
 
 /* Leader, year scale, and album ledger */
 .disc-pointer {

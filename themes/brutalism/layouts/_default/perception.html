@@ -108,18 +108,21 @@
   <template id="disc-case">
     <button type="button" class="jewel" tabindex="-1">
       <span class="jewel-body" aria-hidden="true">
-        <span class="jewel-base"></span>
-        <span class="jewel-tray"><i></i><i></i><i></i><i></i></span>
         <span class="jewel-edge edge-top"></span><span class="jewel-edge edge-bottom"></span>
         <span class="jewel-edge edge-right"></span>
         <span class="jewel-spine"><b></b><em></em></span>
-        <span class="jewel-band"></span>
-        <span class="jewel-disc">
-          <span class="jewel-print"><img alt="" draggable="false" width="376" height="376" data-fallback="{{ ((resources.Get "perception/default.svg") | fingerprint).RelPermalink }}"></span>
+        <span class="jewel-back">
+          <span class="jewel-base"></span>
           <span class="jewel-silver"></span>
+          <span class="jewel-hub"></span>
         </span>
-        <span class="jewel-hub"></span>
-        <span class="jewel-lid"><i></i><i></i></span>
+        <span class="jewel-face">
+          <span class="jewel-tray"><i></i><i></i><i></i><i></i></span>
+          <span class="jewel-band"></span>
+          <span class="jewel-print"><img alt="" draggable="false" width="376" height="376" data-fallback="{{ ((resources.Get "perception/default.svg") | fingerprint).RelPermalink }}"></span>
+          <span class="jewel-hub"></span>
+          <span class="jewel-lid"><i></i><i></i></span>
+        </span>
       </span>
     </button>
   </template>

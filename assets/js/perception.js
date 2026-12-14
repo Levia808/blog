@@ -35,6 +35,11 @@
   let yaw = 0;
   let pitch = 0;
   let drag = null;
+  let dragFrame = 0;
+  let width = stage.clientWidth, stageHeight = stage.clientHeight;
+  let rulerYear, rulerShelf;
+  let firstVisible = 0, lastVisible = -1;
+  let caseHeight, size, center;
   let playRequest = 0;
 
   // The paper strip wraps from the front across the spine.
@@ -52,7 +57,7 @@
     band.append(...Array.from(spine.children, node => node.cloneNode(true)));
     const back = band.cloneNode(true);
     back.classList.add('jewel-band-back');
-    band.after(back);
+    body.querySelector('.jewel-back').append(back);
     const img = body.querySelector('img');
     scene.append(el);
 
@@ -75,6 +80,7 @@
 
   // Key poses in case-height units: x, y, pitch, yaw, roll, scale.
   const wave = [
+    [-2.96, -.82, -15, -81, 41, 1.09],
     [-2.27, -.59, -7, -79, 36, 1.07],
     [-1.58, -.36, 1, -76, 31, 1.05],
     [-.97, -.17, 13, -71, 28, 1.02],
@@ -90,7 +96,8 @@
 
   function pose(d) {
     if (shelf) return [d * .335, 0, 0, 90 + d * 5.3, 0, 1 - Math.min(.22, Math.abs(d) * .032)];
-    const k = Math.min(wave.length - 1, Math.max(0, d + 4));
+    const k = Math.min(wave.length - 1, Math.max(0, d + 5));
+    if (Number.isInteger(k)) return wave[k];
     const start = wave[Math.floor(k)];
     const end = wave[Math.ceil(k)];
     return start.map((v, n) => v + (end[n] - v) * (k % 1));
@@ -99,9 +106,9 @@
   const place = (x, y, scale) => 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + scale + ')';
   const rotate = (rx, ry, rz) => 'perspective(1720px) rotateZ(' + rz + 'deg) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
 
-  function orient(body, rx, ry, rz) {
-    body.style.transform = rotate(rx, ry, rz);
-    body.style.setProperty('--shine', (132 + ry * .65 + rz * .4) + 'deg');
+  function positionDetail() {
+    models[current].body.style.transform = place(open ? size * .47 : 0, center - stageHeight / 2, size / 400)
+      + ' ' + rotate(pitch, yaw, 0);
   }
 
   const arrivals = [];
@@ -128,11 +135,9 @@
       };
       const frames = path.filter(([x]) => x >= stop).map(([x, y, rx, ry, rz, scale]) => ({
         offset: (edge - x) / distance,
-        position: place(x * height, y * height + baseline, scale * height / 400),
-        angle: rotate(rx, ry, rz)
+        transform: place(x * height, y * height + baseline, scale * height / 400) + ' ' + rotate(rx, ry, rz)
       }));
-      arrivals.push(el.animate(frames.map(f => ({offset:f.offset, transform:f.position})), timing));
-      arrivals.push(body.animate(frames.map(f => ({offset:f.offset, transform:f.angle})), timing));
+      arrivals.push(body.animate(frames, timing));
       if (el.hasAttribute('aria-current')) {
         const reveal = {delay: timing.delay + timing.duration * .78, duration: 210, fill: 'backwards'};
         arrivals.push(pointer.animate({opacity:[0, 1]}, reveal));
@@ -142,41 +147,47 @@
     if (arrivals.length) arrivals.at(-1).onfinish = () => { arrivals.length = 0; };
   }
 
-  function layout(position = current, entering = false) {
+  // Keep one extra case on either side ready for the next swipe.
+  function positionCases(position) {
+    const unit = caseHeight * (shelf ? 1.18 : 1);
+    const radius = shelf ? 7 : 5;
+    const start = clamp(Math.floor(position) - radius);
+    const end = clamp(Math.ceil(position) + radius);
+    for (let i = firstVisible; i <= lastVisible; i++) {
+      if (i < start || i > end) models[i].el.removeAttribute('data-visible');
+    }
+    for (let i = start; i <= end; i++) {
+      const {el, body} = models[i];
+      const d = i - position;
+      const detail = inspect && i === current;
+      const opacity = inspect && !detail ? 0 : Math.min(1, Math.max(0, (shelf ? 6.5 : 5) - Math.abs(d)));
+      el.toggleAttribute('data-visible', opacity > 0);
+      el.style.opacity = opacity;
+      const depth = shelf ? Math.round(Math.abs(d)) : i;
+      el.style.zIndex = detail ? albums.length + 1 : albums.length - depth;
+      if (detail) {
+        positionDetail();
+        continue;
+      }
+      const [x, y, rx, ry, rz, scale] = pose(d);
+      const offset = inspect ? Math.sign(d) * width : 0;
+      body.style.transform = place(x * unit + offset, y * unit + center - stageHeight / 2, scale * unit / 400)
+        + ' ' + rotate(rx, ry, rz);
+    }
+    firstVisible = start;
+    lastVisible = end;
+  }
+
+  function layout(entering = false) {
     finishEntrance();
-    const w = stage.clientWidth, h = stage.clientHeight;
+    const w = width, h = stageHeight;
     const phone = mobile.matches;
     const height = phone ? Math.min(w * .5, (h - 220) * .44, h * .30) : Math.min(h * .43, w * .33);
     const cy = phone ? (h - 210) * .49 + 19 : h * .398;
-    const size = Math.min(w * (open ? .418 : .73), h * (open ? .435 : .493));
-    const center = inspect ? h * (phone ? .44 : .49) : shelf ? h * (phone ? .385 : .475) : cy;
-
-    models.forEach(({el, body}, i) => {
-      const d = i - position;
-      const active = i === current;
-      let [x, y, rx, ry, rz, scale] = pose(d);
-      const unit = shelf ? height * 1.18 : height;
-      x *= unit;
-      y *= unit;
-      scale *= unit / 400;
-      const visible = shelf ? Math.abs(d) < 7 : d >= -4 && d <= 6;
-      if (inspect && active) {
-        x = open ? size * .47 : 0;
-        y = 0;
-        rx = pitch;
-        ry = yaw;
-        rz = 0;
-        scale = size / 400;
-      } else if (inspect) {
-        x += Math.sign(d) * w;
-      }
-      el.toggleAttribute('data-visible', visible || active);
-      el.style.opacity = inspect && !active ? 0 : Math.min(1, Math.max(.2, (shelf ? 5.5 : 4.6) - Math.abs(d)));
-      el.style.zIndex = inspect && active ? 100 : shelf ? 40 - Math.round(Math.abs(d)) : albums.length - i;
-      el.style.transform = place(x, y + center - h / 2, scale);
-      orient(body, rx, ry, rz);
-    });
-
+    caseHeight = height;
+    size = Math.min(w * (open ? .418 : .73), h * (open ? .435 : .493));
+    center = inspect ? h * (phone ? .44 : .49) : shelf ? h * (phone ? .385 : .475) : cy;
+    positionCases(drag?.position ?? current);
     const anchor = w / 2 + (inspect ? size * .41 : shelf ? 0 : height * .37);
     const rise = inspect ? size * (phone ? .54 : .38) : shelf ? height * .47 : height * .64;
     if (phone) {
@@ -187,16 +198,20 @@
       pointer.style.left = Math.min(w - 200, anchor + 72) + 'px';
       pointer.style.top = Math.max(64, center - rise) + 'px';
     }
-    const year = albums[Math.round(position)].year;
-    years.forEach((tick, y) => {
-      const d = y - year;
-      const x = shelf ? 1.2 * d * d : 64 * d;
-      const yOffset = shelf ? d * 56 : -.4 * d * d;
-      tick.style.transform = 'translate(' + x + 'px,' + yOffset + 'px) rotate(' + (shelf ? -2.4 : -.72) * d + 'deg)';
-      if (year === y) tick.setAttribute('aria-current', 'true');
-      else tick.removeAttribute('aria-current');
-      tick.tabIndex = y === albums[current].year ? 0 : -1;
-    });
+    const year = albums[current].year;
+    if (year !== rulerYear || shelf !== rulerShelf) {
+      rulerYear = year;
+      rulerShelf = shelf;
+      years.forEach((tick, y) => {
+        const d = y - year;
+        const x = shelf ? 1.2 * d * d : 64 * d;
+        const yOffset = shelf ? d * 56 : -.4 * d * d;
+        tick.style.transform = 'translate(' + x + 'px,' + yOffset + 'px) rotate(' + (shelf ? -2.4 : -.72) * d + 'deg)';
+        if (year === y) tick.setAttribute('aria-current', 'true');
+        else tick.removeAttribute('aria-current');
+        tick.tabIndex = y === albums[current].year ? 0 : -1;
+      });
+    }
     const length = albums[current].title.length;
     const factor = length > 22 ? .72 : length > 17 ? .86 : 1;
     find('.disc-info').style.setProperty('--title-size', Math.min(94, w * (phone ? .091 : .052) * factor, h * .094) + 'px');
@@ -204,7 +219,6 @@
   }
 
   function render() {
-    const album = albums[current];
     root.dataset.view = shelf ? 'shelf' : 'wave';
     root.toggleAttribute('data-inspect', inspect);
     root.toggleAttribute('data-open', open);
@@ -213,6 +227,24 @@
     action('lid').textContent = open ? '合盖' : '开盖';
     action('lid').setAttribute('aria-pressed', open);
     root.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === root.dataset.view));
+    models.forEach((_, i) => updateCase(i));
+    updateCaption();
+    layout();
+  }
+
+  function updateCase(i) {
+    const {el} = models[i];
+    const active = i === current;
+    if (active) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+    el.tabIndex = active ? 0 : -1;
+    el.inert = inspect && !active;
+    const verb = active ? (inspect ? action('lid').textContent : '查看') : '选择';
+    el.setAttribute('aria-label', verb + ' · ' + albums[i].title);
+  }
+
+  function updateCaption() {
+    const album = albums[current];
     pointer.querySelector('span').textContent = inspect ? '拖动旋转 360°' : album.caption || album.artist;
     pointer.querySelector('small').textContent = inspect ? '轻点开盖' : album.year + (album.kind === 'single' ? ' · SINGLE' : ' · 120 MM CD');
     const meta = [pad(current + 1) + ' / ' + pad(albums.length), album.artist, code(current), (album.kind === 'single' ? '单曲' : '选曲 ' + album.tracks.length) + duration(album)];
@@ -220,34 +252,39 @@
     action('inspect').textContent = album.title;
     action('inspect').title = album.title;
     find('.disc-note').textContent = album.note;
-    models.forEach(({el}, i) => {
-      const active = i === current;
-      if (active) el.setAttribute('aria-current', 'true');
-      else el.removeAttribute('aria-current');
-      el.tabIndex = active ? 0 : -1;
-      el.inert = inspect && !active;
-      const verb = active ? (inspect ? action('lid').textContent : '查看') : '选择';
-      el.setAttribute('aria-label', verb + ' · ' + albums[i].title);
-    });
-    layout();
   }
 
   function select(i) {
+    if (clamp(i) === current) return;
+    const previous = current;
     const focus = document.activeElement?.classList.contains('jewel');
     const onYear = ruler.contains(document.activeElement);
     current = clamp(i);
-    render();
+    updateCase(previous);
+    updateCase(current);
+    updateCaption();
+    layout();
     if (focus) models[current].el.focus({preventScroll:true});
     if (onYear) years.get(albums[current].year).focus({preventScroll:true});
   }
 
-  function setInspection(value, album = current) {
-    current = album;
+  function setInspection(value) {
     inspect = value;
+    const {el, body} = models[current];
+    if (inspect) el.setAttribute('data-detail', '');
     open = false;
     yaw = pitch = 0;
     render();
-    models[current].el.focus({preventScroll:true});
+    if (!inspect) {
+      // Keep the back and hinge until the case has turned back into the row.
+      const collapse = () => {
+        if (!inspect || el !== models[current].el) el.removeAttribute('data-detail');
+      };
+      const motion = body.getAnimations?.().find(a => a.transitionProperty === 'transform');
+      if (motion) motion.finished.then(collapse, collapse);
+      else collapse();
+    }
+    el.focus({preventScroll:true});
   }
 
   function stopPreview() {
@@ -401,6 +438,17 @@
     drag = {id: event.pointerId, x: event.clientX, y: event.clientY, yaw, pitch, position: current};
   });
 
+  // Keep only the latest input sample for the next display refresh.
+  function drawDrag() {
+    dragFrame = 0;
+    if (inspect) {
+      root.toggleAttribute('data-rotated', !!(yaw || pitch));
+      positionDetail();
+    } else {
+      positionCases(drag.position);
+    }
+  }
+
   scene.addEventListener('pointermove', event => {
     if (!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
@@ -412,21 +460,26 @@
     if (inspect) {
       yaw = drag.yaw + dx * .65;
       pitch = Math.max(-85, Math.min(85, drag.pitch - dy * .5));
-      root.toggleAttribute('data-rotated', !!(yaw || pitch));
-      orient(models[current].body, pitch, yaw, 0);
     } else if (event.pointerType !== 'mouse') {
-      drag.position = clamp(current - dx / Math.min(145, stage.clientWidth / 4));
-      layout(drag.position);
-    }
+      drag.position = clamp(current - dx / Math.min(145, width / 4));
+    } else return;
+    if (!dragFrame) dragFrame = requestAnimationFrame(drawDrag);
   });
 
   function endDrag(event) {
     if (!drag || drag.id !== event.pointerId) return;
+    if (dragFrame) {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
+      if (inspect) drawDrag();
+    }
     const position = drag.position;
     drag = null;
     scene.classList.remove('is-dragging');
     if (suppressClick && !inspect && event.pointerType !== 'mouse') {
-      select(event.type === 'pointerup' ? Math.round(position) : current);
+      const next = event.type === 'pointerup' ? Math.round(position) : current;
+      if (next === current) positionCases(current);
+      else select(next);
     }
   }
   scene.addEventListener('pointerup', endDrag);
@@ -490,12 +543,18 @@
     }
     root.removeAttribute('data-loading');
     scene.inert = false;
-    layout(current, !reduced.matches && !!scene.animate);
+    layout(!reduced.matches && !!scene.animate);
     setTimeout(() => { loader.hidden = true; }, reduced.matches ? 0 : 280);
   }
 
   render();
-  new ResizeObserver(() => layout()).observe(stage);
+  new ResizeObserver(([entry]) => {
+    const rect = entry.contentRect;
+    if (width === rect.width && stageHeight === rect.height) return;
+    width = rect.width;
+    stageHeight = rect.height;
+    layout();
+  }).observe(stage);
 
   // The blog warms three covers. Prioritize the opening wave on the archive itself.
   const counter = loader.querySelector('strong');
