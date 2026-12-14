@@ -8,6 +8,7 @@ test('import album and single metadata, relay only published audio on demand', a
   const album = { id: 73, name: 'Album', artist: {name:'One'}, publishTime: Date.UTC(2011,11,31,16), picUrl:'https://p1.music.126.net/test.jpg' };
   const songs = [21, 22].map(id => ({ id, artist:'Two', name:'Track '+id, dt:62500, album }));
   let streams = 0;
+  const rates = [];
   global.fetch = async (input, options) => {
     const url = new URL(input);
     assert.equal(options.headers?.Cookie, undefined);
@@ -22,6 +23,10 @@ test('import album and single metadata, relay only published audio on demand', a
     if (url.hostname === 'raw.githubusercontent.com') return Response.json({albums:[{tracks:songs},{hidden:true,tracks:[{id:55}]}]});
     if (url.pathname === '/api/song/enhance/player/url') {
       streams++;
+      if (url.searchParams.get('ids') === '[21]') {
+        rates.push(+url.searchParams.get('br'));
+        if (rates.length === 1) return Response.json({data:[]});
+      }
       return Response.json({data:[{id:21,code:200,url:'https://m10.music.126.net/a.mp3'},{id:22,code:200,url:'https://invalid.example/b'}]});
     }
     assert.equal(url.hostname,'m10.music.126.net');
@@ -51,4 +56,8 @@ test('import album and single metadata, relay only published audio on demand', a
   assert.equal(r.status,206);
   assert.equal(r.headers.get('content-range'),'bytes 0-2/42');
   assert.equal(await r.text(),'abc');
+  assert.deepEqual(rates,[999000,320000]);
+  const again = await request(base+'preview?id=21',{headers:{Range:'bytes=0-2'}});
+  assert.equal(await again.text(),'abc');
+  assert.equal(rates.length,2);
 });

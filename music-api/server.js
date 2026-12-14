@@ -702,6 +702,51 @@ async function publishedTracks() {
   return ids;
 }
 
+// Keep the same encoding for seeks. Only the short-lived upstream URL is cached.
+const previewSources = new Map();
+async function previewStream(id, headers, signal) {
+  const cached = previewSources.get(id);
+  const seek = headers.Range && !headers.Range.startsWith('bytes=0-');
+  const candidates = cached && cached.expires > Date.now() ? [cached] : [];
+  const rates = cached && seek ? [cached.bitrate] : [999000, 320000, 128000];
+  for (const bitrate of rates) candidates.push({ bitrate });
+  for (const candidate of candidates) {
+    if (signal.aborted) return;
+    try {
+      let { source, bitrate } = candidate;
+      if (!source) {
+        const result = await fetchLegacySongUrls([id], bitrate, true);
+        const track = result.data?.find(t => String(t.id) === id && t.code === 200);
+        source = parseShareUrl(track?.url);
+        if (!source || !/^[a-z0-9-]+\.music\.126\.net$/.test(source.hostname)) continue;
+        source.protocol = 'https:';
+        bitrate = Number(track.br) || bitrate;
+        if (seek && cached && cached.bitrate !== bitrate) return;
+      }
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(), 7000);
+      let response;
+      try {
+        response = await fetch(source, {headers, redirect:'error', signal:AbortSignal.any([signal, timeout.signal])});
+      } finally { clearTimeout(timer); }
+      if (response.status === 416) {
+        await response.body?.cancel();
+        return response;
+      }
+      const mime = response.headers.get('content-type') || '';
+      if (![200, 206].includes(response.status) || !response.body || !/^audio\/(mpeg|mp3|aac|mp4|flac|x-flac|ogg)\b/i.test(mime)) {
+        await response.body?.cancel();
+        continue;
+      }
+      if (!candidate.source) {
+        previewSources.set(id, { source, bitrate, expires: Date.now() + 300000 });
+        if (previewSources.size > 256) previewSources.delete(previewSources.keys().next().value);
+      }
+      return response;
+    } catch (_) { /* Try the next quality before sending any bytes to the browser. */ }
+  }
+}
+
 async function handlePreview(req, res, url) {
   const id = url.searchParams.get('id');
   if (!/^\d{1,16}$/.test(id || '') || !(await publishedTracks()).has(id)) {
@@ -714,23 +759,15 @@ async function handlePreview(req, res, url) {
     }
     headers.Range = req.headers.range;
   }
-  const result = await fetchLegacySongUrls([id], 128000, true);
-  const source = parseShareUrl(result.data?.find(t => String(t.id) === id && t.code === 200)?.url);
-  if (!source || !/^[a-z0-9-]+\.music\.126\.net$/.test(source.hostname)) {
-    return send(res, 404, { ok: false, error: '暂无公开试听音源。' });
-  }
-  source.protocol = 'https:';
   const abort = new AbortController();
   res.once('close', () => abort.abort());
   if (res.destroyed) return;
-  const stream = await fetch(source, {
-    headers, redirect: 'error', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(300000)])
-  });
-  const type = stream.headers.get('content-type') || '';
-  if (![200, 206].includes(stream.status) || !stream.body || !/^audio\/(mpeg|mp3|aac|mp4|flac|x-flac|ogg)\b/i.test(type)) {
-    await stream.body?.cancel();
-    return send(res, stream.status === 416 ? 416 : 502, { ok: false, error: '音频暂不可用。' });
+  const stream = await previewStream(id, headers, abort.signal);
+  if (res.destroyed) return;
+  if (!stream || stream.status === 416) {
+    return send(res, stream ? 416 : 404, { ok: false, error: '暂无公开试听音源。' });
   }
+  const type = stream.headers.get('content-type');
   const out = { ...responseHeaders(req), 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' };
   for (const key of ['content-length', 'content-range', 'accept-ranges']) {
     if (stream.headers.has(key)) out[key] = stream.headers.get(key);
