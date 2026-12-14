@@ -100,6 +100,12 @@
   & [data-article-font="serif"] { font-family: "Playfair Display", Georgia, "Noto Serif SC Variable", "Songti SC", "SimSun", var(--font-emoji), serif; }
   & [data-article-font="display"] { font-family: "Space Grotesk", "Noto Sans SC Variable", var(--prose-sans); }
   & [data-article-font="mono"] { font-family: "JetBrains Mono", "Noto Sans SC Variable", var(--font-emoji), monospace; }
+  & [data-article-font="heiti"] { font-family: SimHei, "Heiti SC", "黑体", "Microsoft YaHei", "微软雅黑", "Noto Sans SC Variable", sans-serif; }
+  & [data-article-font="songti"] { font-family: SimSun, "Songti SC", "宋体", STSong, "Noto Serif SC Variable", serif; }
+  & [data-article-font="yahei"] { font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Noto Sans SC Variable", Arial, sans-serif; }
+  & [data-article-font="kaiti"] { font-family: KaiTi, "Kaiti SC", "楷体", STKaiti, "Noto Serif SC Variable", serif; }
+  & [data-article-font="english-sans"] { font-family: Arial, Helvetica, Inter, sans-serif; }
+  & [data-article-font="english-serif"] { font-family: "Times New Roman", Georgia, "Noto Serif SC Variable", serif; }
 }
 
 /* Crepe supplies its own marker and reserves 24px + a 10px gap. */

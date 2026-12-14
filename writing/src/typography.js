@@ -5,9 +5,15 @@ export const ARTICLE_FONTS = {
   serif: "衬线",
   display: "展示",
   mono: "等宽",
+  heiti: "黑体",
+  songti: "宋体",
+  yahei: "微软雅黑",
+  kaiti: "楷体",
+  "english-sans": "英文无衬线 · Arial",
+  "english-serif": "英文衬线 · Times New Roman",
 };
 
-const opening = /^<span data-article-font="(sans|serif|display|mono)">$/;
+const opening = /^<span data-article-font="(sans|serif|display|mono|heiti|songti|yahei|kaiti|english-sans|english-serif)">$/;
 const closing = "</span>";
 
 function transformChildren(children, stopAtClose = false) {

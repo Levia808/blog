@@ -14,10 +14,23 @@ import { isMarkActive } from '@milkdown/kit/prose'
 import { clearTextInCurrentBlockCommand } from '@milkdown/kit/preset/commonmark'
 import { uploadConfig } from '@milkdown/kit/plugin/upload'
 import { Plugin } from '@milkdown/kit/prose/state'
+import { ALargeSmall } from 'lucide'
 import { extensions, insertMedia, needsSource, safeURL } from './media.js'
 import { ARTICLE_FONTS, articleFontRemark, articleFontSchema } from './typography.js'
 
-const fontIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 9 5h2l5 14M6 14h8M16 8h4m-2-2v12m-2-3 2 3 2-3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/></svg>'
+const fontIcon =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  ALargeSmall.map(
+    ([tag, attrs]) =>
+      '<' +
+      tag +
+      ' ' +
+      Object.entries(attrs)
+        .map(([key, value]) => `${key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())}="${value}"`)
+        .join(' ') +
+      '/>',
+  ).join('') +
+  '</svg>'
 
 function menu(ui) {
   const label = (label) => ({ label })

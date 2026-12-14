@@ -396,6 +396,68 @@ await check('body-font-load', { file: 'body-font-load', content: example('<span 
   assert.ok(fonts.files.some((file) => /noto-sans-sc-.*\.woff2$/.test(file)))
   assert.ok(fonts.files.some((file) => /noto-serif-sc-.*\.woff2$/.test(file)))
 })
+await check('body-font-common', { file: 'body-font-common', content: example('黑体 宋体 微软雅黑 楷体 English sans English serif') }, async ({ p, body, btn, git }) => {
+  const options = [
+    ['黑体', '黑体', 'heiti'],
+    ['宋体', '宋体', 'songti'],
+    ['微软雅黑', '微软雅黑', 'yahei'],
+    ['楷体', '楷体', 'kaiti'],
+    ['English sans', '英文无衬线 · Arial', 'english-sans'],
+    ['English serif', '英文衬线 · Times New Roman', 'english-serif'],
+  ]
+  const fontButton = p.getByRole('button', { name: '更改所选文字的字体' })
+  let checkedIcon = false
+  for (const [text, label, key] of options) {
+    await body.evaluate((el, selectedText) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      let node
+      while ((node = walker.nextNode())) {
+        const start = node.textContent.indexOf(selectedText)
+        if (start < 0) continue
+        const range = document.createRange()
+        range.setStart(node, start)
+        range.setEnd(node, start + selectedText.length)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+        return
+      }
+      throw Error('Could not select ' + selectedText)
+    }, text)
+    await fontButton.waitFor()
+    if (!checkedIcon) {
+      assert.ok((await fontButton.locator('svg path').count()) >= 4, 'font control should use the Lucide text icon')
+      checkedIcon = true
+    }
+    await fontButton.click()
+    await p.getByRole('menuitem', { name: label, exact: true }).click()
+    assert.equal(await body.locator(`[data-article-font="${key}"]`).textContent(), text)
+    const family = await body.locator(`[data-article-font="${key}"]`).evaluate((el) => getComputedStyle(el).fontFamily)
+    assert.ok(family.length > 0, `missing font family for ${key}`)
+  }
+  await btn('源码').click()
+  const source = await p.locator('.wa-source .cm-content').innerText()
+  for (const [, , key] of options) assert.match(source, new RegExp(`<span data-article-font="${key}">`))
+  await btn('可视化').click()
+  const [, savedBody] = await send({ p, body, btn, git })
+  for (const [, , key] of options) assert.match(savedBody, new RegExp(`<span data-article-font="${key}">`))
+})
+await check('body-font-common-mobile', { file: 'body-font-common-mobile', content: example('移动端宋体测试。'), width: 390, height: 844 }, async ({ p, body }) => {
+  await body.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el.querySelector('p'))
+    const selection = window.getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+  })
+  await p.getByRole('button', { name: '更改所选文字的字体' }).click()
+  const menu = p.getByRole('menu', { name: '选择正文文字字体' })
+  await menu.waitFor()
+  const box = await menu.boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, `font menu overflowed: ${JSON.stringify(box)}`)
+  await menu.getByRole('menuitem', { name: '宋体', exact: true }).click()
+  assert.equal(await body.locator('[data-article-font="songti"]').textContent(), '移动端宋体测试。')
+})
 await check('paste', { file: 'paste', content: example() }, async (bag) => {
   const { p, body } = bag
   await body.click()
