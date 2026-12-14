@@ -1,0 +1,54 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { server } = require('../music-api/server.js');
+
+test('import album and single metadata, relay only published audio on demand', async t => {
+  const request = global.fetch;
+  const cover = Buffer.from('ffd8ffabcd', 'hex');
+  const album = { id: 73, name: 'Album', artist: {name:'One'}, publishTime: Date.UTC(2011,11,31,16), picUrl:'https://p1.music.126.net/test.jpg' };
+  const songs = [21, 22].map(id => ({ id, artist:'Two', name:'Track '+id, dt:62500, album }));
+  let streams = 0;
+  global.fetch = async (input, options) => {
+    const url = new URL(input);
+    assert.equal(options.headers?.Cookie, undefined);
+    if (url.hostname === '163cn.tv') return Response.redirect('https://y.music.163.com/m/album?id=73');
+    assert.equal(options.redirect, 'error');
+    if (url.pathname === '/api/v1/album/73') return Response.json({ code:200, album, songs });
+    if (url.pathname === '/api/song/detail/') return Response.json({ code:200, songs });
+    if (url.hostname === 'p1.music.126.net') {
+      assert.equal(url.searchParams.get('param'), '720y720');
+      return new Response(cover,{headers:{'Content-Type':'image/jpeg'}});
+    }
+    if (url.hostname === 'raw.githubusercontent.com') return Response.json({albums:[{tracks:songs},{hidden:true,tracks:[{id:55}]}]});
+    if (url.pathname === '/api/song/enhance/player/url') {
+      streams++;
+      return Response.json({data:[{id:21,code:200,url:'https://m10.music.126.net/a.mp3'},{id:22,code:200,url:'https://invalid.example/b'}]});
+    }
+    assert.equal(url.hostname,'m10.music.126.net');
+    assert.equal(options.headers.Range,'bytes=0-2');
+    return new Response(Buffer.from('abc'), {status:206,headers:{'content-type':'audio/mpeg','content-range':'bytes 0-2/42'}});
+  };
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { global.fetch = request; server.close(); });
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/netease/';
+  const find = url => request(base + 'record?url=' + encodeURIComponent(url));
+  for (const url of ['https://163cn.tv/r1','https://music.163.com/#/album?id=73','https://music.163.com/album/73']) {
+    const {record} = await (await find(url)).json();
+    assert.deepEqual(record.tracks.map(t=>t.id), ['21','22']);
+    assert.equal(record.year, 2012);
+    assert.equal(record.artist, 'One');
+    assert.equal(record.cover, 'data:image/jpeg;base64,'+cover.toString('base64'));
+    assert.equal(JSON.stringify(record).includes('126.net'),false);
+  }
+  assert.equal((await find('https://example.com/album?id=73')).status,400);
+  const {record} = await (await find('https://music.163.com/song?id=21')).json();
+  assert.equal(record.kind,'single');
+  assert.equal(record.tracks[0].seconds,63);
+  assert.equal((await request(base+'preview?id=55')).status,404);
+  assert.equal(streams,0);
+  assert.equal((await request(base+'preview?id=22')).status,404);
+  const r=await request(base+'preview?id=21',{headers:{Range:'bytes=0-2'}});
+  assert.equal(r.status,206);
+  assert.equal(r.headers.get('content-range'),'bytes 0-2/42');
+  assert.equal(await r.text(),'abc');
+});

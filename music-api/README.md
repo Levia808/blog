@@ -16,12 +16,21 @@ music-api
 
 ```text
 GET /api/netease/status
+GET /api/netease/record?url=https%3A%2F%2Fmusic.163.com%2Falbum%3Fid%3D1563409
+GET /api/netease/preview?id=16967718
 GET /api/netease/login/qr
 GET /api/netease/login/check?key=...
 GET /api/netease/logout
 GET /api/netease/playlist?id=3778678&limit=30&level=exhigh
 GET /api/netease/song?url=https%3A%2F%2Fmusic.163.com%2Fsong%3Fid%3D...
 ```
+
+The Perception editor uses `record` to resolve shared album or song links and
+retrieve track metadata and one 720px cover. It publishes the cover through the
+blog media library. The `preview` stream accepts only IDs from the public
+Perception collection, checks anonymous availability and forwards byte ranges
+without exposing upstream addresses or sending login cookies. The list of
+published IDs is refreshed on demand every two minutes.
 
 The playlist endpoint is public for visitors. QR login, QR polling, and logout
 require `Authorization: Bearer <PLAYER_ADMIN_TOKEN>`.

@@ -1,6 +1,7 @@
 'use strict';
 
 const http = require('http');
+const { pipeline } = require('node:stream/promises');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -34,7 +35,7 @@ let enhancedApi = null;
 let enhancedStartupFailed = false;
 const playlistCache = new Map();
 const songCache = new Map();
-const NETEASE_SONG_HOSTS = new Set(['music.163.com', 'www.music.163.com', 'y.music.163.com']);
+const NETEASE_MUSIC_HOSTS = new Set(['music.163.com', 'www.music.163.com', 'y.music.163.com']);
 const NETEASE_SHORT_HOSTS = new Set(['163cn.tv', 'www.163cn.tv']);
 const NETEASE_HEADERS = { 'User-Agent': 'Mozilla/5.0', Referer: 'https://music.163.com/' };
 
@@ -44,26 +45,32 @@ function parseShareUrl(value) {
   return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.port ? url : null;
 }
 
-function extractNeteaseSongId(value) {
+function extractRelease(value) {
   const url = parseShareUrl(value);
-  if (!url || !NETEASE_SONG_HOSTS.has(url.hostname)) return '';
-  const song = url.pathname === '/' && url.hash.startsWith('#/')
+  if (!url || !NETEASE_MUSIC_HOSTS.has(url.hostname)) return null;
+  const link = url.pathname === '/' && url.hash.startsWith('#/')
     ? new URL('https://music.163.com' + url.hash.slice(1))
     : url;
-  const songPath = song.pathname.match(/^\/(?:m\/)?song(?:\/(\d{1,16}))?\/?$/);
-  const embed = song.pathname === '/outchain/player' && song.searchParams.get('type') === '2';
-  const id = songPath?.[1] || song.searchParams.get('id');
-  return (songPath || embed) && /^\d{1,16}$/.test(id || '') ? id : '';
+  const match = link.pathname.match(/^\/(?:m\/)?(song|album)(?:\/(\d{1,16}))?\/?$/);
+  const embed = link.pathname === '/outchain/player' && link.searchParams.get('type');
+  const kind = match?.[1] || (embed === '2' ? 'song' : embed === '1' ? 'album' : '');
+  const id = match?.[2] || link.searchParams.get('id');
+  return kind && /^\d{1,16}$/.test(id || '') ? { kind, id } : null;
 }
 
-async function resolveShareSongId(value) {
+function extractNeteaseSongId(value) {
+  const link = extractRelease(value);
+  return link?.kind === 'song' ? link.id : '';
+}
+
+async function resolveShare(value) {
   const signal = AbortSignal.timeout(4000);
   for (let hop = 0; hop < 4; hop++) {
-    const id = extractNeteaseSongId(value);
-    if (id) return id;
+    const link = extractRelease(value);
+    if (link) return link;
     const url = parseShareUrl(value);
     if (!url || !NETEASE_SHORT_HOSTS.has(url.hostname) || !/^\/[A-Za-z0-9_-]{1,64}\/?$/.test(url.pathname)) return '';
-    // Follow only NetEase short links; extract the song ID without fetching the destination page.
+    // Follow only NetEase short links; extract the release ID without fetching the destination page.
     const endpoint = new URL('https://163cn.tv' + url.pathname);
     const response = await fetch(endpoint, { headers: NETEASE_HEADERS, redirect: 'manual', signal });
     if (response.body) await response.body.cancel();
@@ -74,12 +81,11 @@ async function resolveShareSongId(value) {
   return '';
 }
 
-function send(res, status, payload) {
-  const body = JSON.stringify(payload);
-  const requestOrigin = String(res.req && res.req.headers.origin || '');
+function responseHeaders(req) {
+  const requestOrigin = String(req?.headers.origin || '');
   const headers = {
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, Range',
     'Vary': 'Origin',
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8'
@@ -89,7 +95,12 @@ function send(res, status, payload) {
   } else if (requestOrigin && CORS_ORIGINS.has(requestOrigin)) {
     headers['Access-Control-Allow-Origin'] = requestOrigin;
   }
-  res.writeHead(status, headers);
+  return headers;
+}
+
+function send(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, responseHeaders(res.req));
   res.end(body);
 }
 
@@ -236,7 +247,8 @@ async function fetchLegacySongUrls(ids, bitrate, anonymous = false) {
   }
   const response = await fetch(endpoint, {
     headers,
-    signal: AbortSignal.timeout(anonymous ? 4000 : 15000)
+    redirect: 'error',
+    signal: AbortSignal.timeout(anonymous ? 6000 : 15000)
   });
   if (!response.ok) throw new Error(`Legacy Netease URL HTTP ${response.status}`);
   return response.json();
@@ -399,7 +411,7 @@ async function resolveSongUrls(ids, level) {
 function artistName(song) {
   const list = song.ar || song.artists || [];
   if (Array.isArray(list) && list.length) return list.map((item) => item.name).filter(Boolean).join(' / ');
-  return song.artist || song.author || '';
+  return song.artist?.name || song.artist || song.author || '';
 }
 
 function albumName(song) {
@@ -410,11 +422,12 @@ function coverUrl(song) {
   return (song.al && song.al.picUrl) || (song.album && song.album.picUrl) || song.cover || song.picUrl || song.pic || '';
 }
 
-async function fetchSongCover(value) {
+async function fetchSongCover(value, size = 256) {
+  const maxBytes = size === 256 ? MAX_SONG_COVER_BYTES : 2 * 1024 * 1024;
   const url = parseShareUrl(value);
   if (!url || !/^p\d{1,2}\.music\.126\.net$/.test(url.hostname)) return '';
   url.protocol = 'https:';
-  url.searchParams.set('param', '256y256');
+  url.searchParams.set('param', size + 'y' + size);
 
   try {
     const image = await fetch(url, {
@@ -424,19 +437,19 @@ async function fetchSongCover(value) {
     });
     const type = (image.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase().replace(/^image\/jpg$/, 'image/jpeg');
     if (!image.ok || !['image/jpeg', 'image/png', 'image/webp'].includes(type)
-      || Number(image.headers.get('content-length')) > MAX_SONG_COVER_BYTES) {
+      || Number(image.headers.get('content-length')) > maxBytes) {
       await image.body?.cancel();
       return '';
     }
 
     const chunks = [];
-    let size = 0;
+    let length = 0;
     for await (const chunk of image.body) {
-      size += chunk.byteLength;
-      if (size > MAX_SONG_COVER_BYTES) return '';
+      length += chunk.byteLength;
+      if (length > maxBytes) return '';
       chunks.push(chunk);
     }
-    const bytes = Buffer.concat(chunks, size);
+    const bytes = Buffer.concat(chunks, length);
     const valid = type === 'image/jpeg' ? bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
       : type === 'image/png' ? bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
       : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
@@ -611,9 +624,125 @@ async function handlePlaylist(req, res, url) {
   }
 }
 
+async function readSong(id) {
+  const endpoint = new URL('https://music.163.com/api/song/detail/');
+  endpoint.search = new URLSearchParams({ id, ids: `[${id}]` });
+  const detail = await readDetail(endpoint);
+  return detail.songs?.find(item => String(item.id) === id);
+}
+
+async function readDetail(endpoint) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(endpoint, { headers: NETEASE_HEADERS, signal: AbortSignal.timeout(6000), redirect: 'error' });
+      if (!response.ok) throw new Error('网易云暂时无法提供资料，请稍后重试。');
+      const detail = await response.json();
+      if (detail.code !== 200) throw new Error('网易云暂时无法提供资料，请稍后重试。');
+      return detail;
+    } catch (error) {
+      if (attempt === 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+}
+
+function releaseTrack(song) {
+  return {
+    id: String(song.id), name: song.name, artist: artistName(song),
+    seconds: Math.max(0, Math.round(Number(song.dt || song.duration || 0) / 1000))
+  };
+}
+
+async function handleRecord(req, res, url) {
+  const value = url.searchParams.get('url');
+  const share = value ? await resolveShare(value) : { kind: 'song', id: url.searchParams.get('id') };
+  if (!share || !/^\d{1,16}$/.test(share.id || '')) {
+    return send(res, 400, { ok: false, error: '请粘贴网易云专辑或单曲链接。' });
+  }
+  const { kind, id } = share;
+  let album, songs;
+  if (kind === 'album') {
+    const result = await readDetail(new URL('https://music.163.com/api/v1/album/' + id));
+    album = result.album;
+    songs = result.songs || album?.songs;
+    if (String(album?.id) !== id || !songs?.length || album.size > songs.length) {
+      return send(res, 404, { ok: false, error: '未能获取完整专辑，请稍后重试。' });
+    }
+  } else {
+    const song = await readSong(id);
+    if (!song) return send(res, 404, { ok: false, error: '未找到这首单曲。' });
+    album = song.album || song.al;
+    songs = [song];
+  }
+  const single = kind === 'song';
+  const cover = await fetchSongCover(album?.picUrl || coverUrl(songs[0]), 720);
+  if (!cover) return send(res, 502, { ok: false, error: '未能读取专辑封面，请稍后重试。' });
+  const published = album?.publishTime || songs[0].publishTime;
+  const year = published && new Date(Number(published) + 8 * 3600000).getUTCFullYear();
+  const record = {
+    kind: single ? 'single' : 'album', id: String(album?.id || ''),
+    title: single ? songs[0].name : album.name,
+    artist: single ? artistName(songs[0]) : artistName(album) || artistName(songs[0]),
+    year: year || null, cover, tracks: songs.map(releaseTrack)
+  };
+  send(res, 200, { ok: true, record });
+}
+
+// Only public selections may use this stream. No caller-supplied media URL or account cookie.
+let publicTracks;
+async function publishedTracks() {
+  if (publicTracks && publicTracks.expires > Date.now()) return publicTracks.ids;
+  const response = await fetch('https://raw.githubusercontent.com/Levia808/blog/main/data/perception.json', {
+    redirect: 'error', signal: AbortSignal.timeout(6000)
+  });
+  if (!response.ok) throw new Error('唱片清单暂不可用。');
+  const catalog = await response.json();
+  const ids = new Set(catalog.albums.filter(a => !a.hidden).flatMap(a => a.tracks.map(t => String(t.id))));
+  publicTracks = { ids, expires: Date.now() + 120000 };
+  return ids;
+}
+
+async function handlePreview(req, res, url) {
+  const id = url.searchParams.get('id');
+  if (!/^\d{1,16}$/.test(id || '') || !(await publishedTracks()).has(id)) {
+    return send(res, 404, { ok: false, error: '未找到公开曲目。' });
+  }
+  const headers = { ...NETEASE_HEADERS };
+  if (req.headers.range) {
+    if (!/^bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12})$/.test(req.headers.range)) {
+      return send(res, 416, { ok: false, error: '不支持的音频范围。' });
+    }
+    headers.Range = req.headers.range;
+  }
+  const result = await fetchLegacySongUrls([id], 128000, true);
+  const source = parseShareUrl(result.data?.find(t => String(t.id) === id && t.code === 200)?.url);
+  if (!source || !/^[a-z0-9-]+\.music\.126\.net$/.test(source.hostname)) {
+    return send(res, 404, { ok: false, error: '暂无公开试听音源。' });
+  }
+  source.protocol = 'https:';
+  const abort = new AbortController();
+  res.once('close', () => abort.abort());
+  if (res.destroyed) return;
+  const stream = await fetch(source, {
+    headers, redirect: 'error', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(300000)])
+  });
+  const type = stream.headers.get('content-type') || '';
+  if (![200, 206].includes(stream.status) || !stream.body || !/^audio\/(mpeg|mp3|aac|mp4|flac|x-flac|ogg)\b/i.test(type)) {
+    await stream.body?.cancel();
+    return send(res, stream.status === 416 ? 416 : 502, { ok: false, error: '音频暂不可用。' });
+  }
+  const out = { ...responseHeaders(req), 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' };
+  for (const key of ['content-length', 'content-range', 'accept-ranges']) {
+    if (stream.headers.has(key)) out[key] = stream.headers.get(key);
+  }
+  res.writeHead(stream.status, out);
+  await pipeline(stream.body, res);
+}
+
 async function handleSong(req, res, url) {
   const sourceUrl = url.searchParams.get('url');
-  const id = sourceUrl ? await resolveShareSongId(sourceUrl) : url.searchParams.get('id');
+  const share = sourceUrl && await resolveShare(sourceUrl);
+  const id = sourceUrl ? share?.kind === 'song' && share.id : url.searchParams.get('id');
   if (!id || !/^\d{1,16}$/.test(id)) {
     send(res, 400, { ok: false, error: 'A numeric NetEase song id is required.' });
     return;
@@ -623,23 +752,7 @@ async function handleSong(req, res, url) {
     send(res, 200, cached.payload);
     return;
   }
-  const endpoint = new URL('https://music.163.com/api/song/detail/');
-  endpoint.search = new URLSearchParams({ id, ids: `[${id}]` });
-  let detail;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const response = await fetch(endpoint, { headers: NETEASE_HEADERS, signal: AbortSignal.timeout(6000), redirect: 'error' });
-      if (!response.ok) throw new Error('NetEase song details are unavailable.');
-      detail = await response.json();
-      if (detail.code !== 200) throw new Error('NetEase song details are unavailable.');
-      break;
-    } catch (error) {
-      if (attempt === 1) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-  }
-  const songs = Array.isArray(detail.songs) ? detail.songs : [];
-  const song = songs.find((item) => String(item.id) === id);
+  const song = await readSong(id);
   if (!song) {
     send(res, 404, { ok: false, error: 'NetEase song was not found.' });
     return;
@@ -670,6 +783,8 @@ const server = http.createServer((req, res) => {
     '/api/netease/login/check': () => requireAdmin(req, res) && handleQrCheck(req, res, url),
     '/api/netease/logout': () => requireAdmin(req, res) && handleLogout(req, res),
     '/api/netease/playlist': () => handlePlaylist(req, res, url),
+    '/api/netease/preview': () => handlePreview(req, res, url),
+    '/api/netease/record': () => handleRecord(req, res, url),
     '/api/netease/song': () => handleSong(req, res, url)
   };
 
