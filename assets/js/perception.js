@@ -54,7 +54,6 @@
     back.classList.add('jewel-band-back');
     band.after(back);
     const img = body.querySelector('img');
-    img.addEventListener('error', () => { img.hidden = true; });
     scene.append(el);
 
     return { el, body, img };
@@ -97,20 +96,54 @@
     return start.map((v, n) => v + (end[n] - v) * (k % 1));
   }
 
-  function loadCover(i, priority) {
-    const {img} = models[i];
-    if (img.hasAttribute('src')) return;
-    img.fetchPriority = priority;
-    img.decoding = 'async';
-    img.src = albums[i].cover;
-  }
+  const place = (x, y, scale) => 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + scale + ')';
+  const rotate = (rx, ry, rz) => 'perspective(1720px) rotateZ(' + rz + 'deg) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
 
   function orient(body, rx, ry, rz) {
-    body.style.transform = 'perspective(1720px) rotateZ(' + rz + 'deg) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
+    body.style.transform = rotate(rx, ry, rz);
     body.style.setProperty('--shine', (132 + ry * .65 + rz * .4) + 'deg');
   }
 
-  function layout(position = current) {
+  const arrivals = [];
+  function finishEntrance() {
+    for (const animation of arrivals) animation.cancel();
+    arrivals.length = 0;
+  }
+
+  function enterCases(width, height, baseline) {
+    // Follow the same curve as browsing, starting just beyond the right edge.
+    const edge = Math.max(width / (2 * height) + .7, wave.at(-1)[0] + .15);
+    const path = [[edge, 1.1, 30, -72, 30, .86], ...wave.slice().reverse()];
+    const cases = models.filter(({el, body}) => {
+      if (!el.hasAttribute('data-visible')) return false;
+      const bounds = body.getBoundingClientRect();
+      return bounds.right > 0 && bounds.left < width;
+    });
+    cases.forEach(({el, body}, order) => {
+      const stop = pose(Number(el.dataset.album) - current)[0];
+      const distance = edge - stop;
+      const timing = {
+        delay: 70 + order * 110, duration: 470 + Math.min(490, distance * 105),
+        easing: 'cubic-bezier(.22,.55,.26,1)', fill: 'backwards'
+      };
+      const frames = path.filter(([x]) => x >= stop).map(([x, y, rx, ry, rz, scale]) => ({
+        offset: (edge - x) / distance,
+        position: place(x * height, y * height + baseline, scale * height / 400),
+        angle: rotate(rx, ry, rz)
+      }));
+      arrivals.push(el.animate(frames.map(f => ({offset:f.offset, transform:f.position})), timing));
+      arrivals.push(body.animate(frames.map(f => ({offset:f.offset, transform:f.angle})), timing));
+      if (el.hasAttribute('aria-current')) {
+        const reveal = {delay: timing.delay + timing.duration * .78, duration: 210, fill: 'backwards'};
+        arrivals.push(pointer.animate({opacity:[0, 1]}, reveal));
+        arrivals.push(find('.disc-caption').animate({opacity:[0, 1]}, reveal));
+      }
+    });
+    if (arrivals.length) arrivals.at(-1).onfinish = () => { arrivals.length = 0; };
+  }
+
+  function layout(position = current, entering = false) {
+    finishEntrance();
     const w = stage.clientWidth, h = stage.clientHeight;
     const phone = mobile.matches;
     const height = phone ? Math.min(w * .5, (h - 220) * .44, h * .30) : Math.min(h * .43, w * .33);
@@ -127,10 +160,6 @@
       y *= unit;
       scale *= unit / 400;
       const visible = shelf ? Math.abs(d) < 7 : d >= -4 && d <= 6;
-      // Leave one case of overscan for the next notch on narrow screens.
-      if (visible && !root.hasAttribute('data-loading') && Math.abs(x) < w / 2 + unit) {
-        loadCover(i, Math.abs(d) <= 2 ? 'high' : 'low');
-      }
       if (inspect && active) {
         x = open ? size * .47 : 0;
         y = 0;
@@ -144,7 +173,7 @@
       el.toggleAttribute('data-visible', visible || active);
       el.style.opacity = inspect && !active ? 0 : Math.min(1, Math.max(.2, (shelf ? 5.5 : 4.6) - Math.abs(d)));
       el.style.zIndex = inspect && active ? 100 : shelf ? 40 - Math.round(Math.abs(d)) : albums.length - i;
-      el.style.transform = 'translate3d(' + x + 'px,' + (y + center - h / 2) + 'px,0) scale(' + scale + ')';
+      el.style.transform = place(x, y + center - h / 2, scale);
       orient(body, rx, ry, rz);
     });
 
@@ -171,6 +200,7 @@
     const length = albums[current].title.length;
     const factor = length > 22 ? .72 : length > 17 ? .86 : 1;
     find('.disc-info').style.setProperty('--title-size', Math.min(94, w * (phone ? .091 : .052) * factor, h * .094) + 'px');
+    if (entering && height > 0) enterCases(w, height, cy - h / 2);
   }
 
   function render() {
@@ -343,6 +373,8 @@
   }
 
   sheet.addEventListener('close', stopPreview);
+  stage.addEventListener('focusin', finishEntrance);
+  reduced.addEventListener('change', finishEntrance);
   let suppressClick = false;
   root.addEventListener('click', event => {
     if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();
@@ -372,6 +404,7 @@
 
   scene.addEventListener('pointerdown', event => {
     if (event.button !== 0 || !event.isPrimary) return;
+    finishEntrance();
     suppressClick = false;
     // Keep the release on the original case even if it rotates out from under the pointer.
     const target = event.target.closest('.jewel') || scene;
@@ -417,6 +450,7 @@
     if (inspect || drag || event.ctrlKey || event.metaKey || sheet.open || !event.deltaY ||
         Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     event.preventDefault();
+    if (root.hasAttribute('data-loading')) return;
     const delta = event.deltaY;
     const now = event.timeStamp;
     const fresh = now - lastWheel > 155 || lastDelta * delta < 0;
@@ -432,7 +466,6 @@
     if (!notch && Math.abs(accumulated) < 38) return;
     accumulated = 0;
     lastStep = now;
-    finishLoading();
     select(current + Math.sign(delta));
   }, {passive:false});
 
@@ -461,33 +494,47 @@
 
   function finishLoading() {
     if (!root.hasAttribute('data-loading')) return;
+    clearTimeout(deadline);
+    // Keep a stalled request alive so its artwork can replace the stock print.
+    for (const {img} of models) {
+      if (!img.complete) img.style.background = 'url("' + img.dataset.fallback + '") center / cover';
+    }
     root.removeAttribute('data-loading');
     scene.inert = false;
-    layout();
+    layout(current, !reduced.matches && !!scene.animate);
     setTimeout(() => { loader.hidden = true; }, reduced.matches ? 0 : 280);
   }
 
-  // Only the three preloaded covers belong on the critical path.
-  const first = [current, current - 1, current + 1].filter(i => models[i]);
-  let loaded = 0;
-  const covers = first.map(async i => {
-    loadCover(i, 'high');
-    try {
-      await models[i].img.decode();
-    } catch {
-      models[i].img.hidden = true;
-    }
-    loaded++;
-    loader.querySelector('strong').textContent = pad(loaded) + ' / ' + pad(first.length);
-  });
   render();
   new ResizeObserver(() => layout()).observe(stage);
-  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const ready = Promise.all(covers).then(() => {
-    for (const i of [current - 2, current + 2]) {
-      if (models[i]) loadCover(i, 'auto');
+
+  // The blog warms three covers. Prioritize the opening wave on the archive itself.
+  const counter = loader.querySelector('strong');
+  const target = Math.ceil(models.length * .85);
+  const deadline = setTimeout(finishLoading, 6500);
+  let loaded = 0, pendingWave = 0, minimumElapsed = reduced.matches;
+  function checkReady() {
+    if (minimumElapsed && !pendingWave && loaded >= target) finishLoading();
+  }
+  if (!minimumElapsed) setTimeout(() => {
+    minimumElapsed = true;
+    checkReady();
+  }, 1500);
+  models.forEach(async ({el, img}, i) => {
+    const inWave = el.hasAttribute('data-visible');
+    if (inWave) pendingWave++;
+    img.fetchPriority = Math.abs(i - current) <= 2 ? 'high' : inWave ? 'auto' : 'low';
+    img.decoding = 'async';
+    img.src = albums[i].cover;
+    try {
+      await img.decode();
+    } catch {
+      img.src = img.dataset.fallback;
+      try { await img.decode(); } catch { img.hidden = true; }
     }
+    img.style.removeProperty('background');
+    if (inWave) pendingWave--;
+    counter.textContent = pad(++loaded) + ' / ' + pad(models.length);
+    checkReady();
   });
-  Promise.all([ready, wait(reduced.matches ? 0 : 700)]).then(finishLoading);
-  setTimeout(finishLoading, 3500);
 })();

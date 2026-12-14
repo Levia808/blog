@@ -32,7 +32,7 @@
           {{- end }}
         </svg>
       </div>
-      <div class="press-caption"><span>感知</span><span>正在载入唱片</span><strong>00 / 0{{ len $archive.preload }}</strong></div>
+      <div class="press-caption"><span>感知</span><span>正在载入唱片</span><strong>00 / {{ printf "%02d" (len $albums) }}</strong></div>
     </div>
     <header class="disc-bar">
       <div class="disc-modes" role="group" aria-label="陈列方式">
@@ -115,7 +115,7 @@
         <span class="jewel-spine"><b></b><em></em></span>
         <span class="jewel-band"></span>
         <span class="jewel-disc">
-          <span class="jewel-print"><img alt="" draggable="false" width="376" height="376"></span>
+          <span class="jewel-print"><img alt="" draggable="false" width="376" height="376" data-fallback="{{ ((resources.Get "perception/default.svg") | fingerprint).RelPermalink }}"></span>
           <span class="jewel-silver"></span>
         </span>
         <span class="jewel-hub"></span>
