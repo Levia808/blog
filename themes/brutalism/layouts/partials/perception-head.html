@@ -1,0 +1,39 @@
+{{- $archive := partialCached "perception-catalog.html" . -}}
+{{- $style := resources.Get "css/perception.css" | minify | fingerprint -}}
+{{- $script := resources.Get "js/perception.js" | fingerprint -}}
+{{- $covers := $archive.preload -}}
+{{- if eq .Layout "perception" }}
+<link rel="stylesheet" href="{{ $style.RelPermalink }}">
+{{- range $covers }}
+<link rel="preload" as="image" href="{{ . }}" fetchpriority="high">
+{{- end }}
+{{- if $archive.albums }}<script defer src="{{ $script.RelPermalink }}"></script>{{ end }}
+{{- else if $archive.albums }}
+<script>
+  (() => {
+    const connection = navigator.connection;
+    if (connection?.saveData || /^(slow-2g|2g)$/.test(connection?.effectiveType)) return;
+    const destination = {{ "perception/" | relLangURL | jsonify | safeJS }};
+    const assets = {{ $covers | append $style.RelPermalink $script.RelPermalink | jsonify | safeJS }};
+    function warm() {
+      if (document.hidden) return;
+      for (const url of assets.splice(0)) {
+        if (new URL(url, location.href).origin !== location.origin) continue;
+        fetch(url, {priority: 'low', cache: 'force-cache', mode: 'same-origin'}).catch(() => {});
+      }
+    }
+    function intent(event) {
+      if (event.target.closest?.('a[href]')?.pathname === destination) warm();
+    }
+    for (const type of ['pointerover', 'pointerdown', 'focusin']) {
+      document.addEventListener(type, intent, {passive: true});
+    }
+    {{ if .IsHome }}
+    window.addEventListener('load', () => {
+      if (window.requestIdleCallback) requestIdleCallback(warm);
+      else setTimeout(warm, 600);
+    }, {once: true});
+    {{ end }}
+  })();
+</script>
+{{- end }}

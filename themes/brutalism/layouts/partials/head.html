@@ -97,13 +97,16 @@
 <link rel="stylesheet" href="{{ "fonts/article-writing/fonts.css" | relURL }}?v=1">
 {{- end }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" fetchpriority="high"{{ if hugo.IsProduction }} integrity="{{ $css.Data.Integrity }}"{{ end }}>
+{{- if not (in (slice "admin" "admin-old" "login" "profile") .Layout) }}
+{{ partialCached "perception-head.html" . .IsHome (eq .Layout "perception") }}
+{{- end }}
 {{- if eq .Layout "moments" -}}
   {{- $momentCSS := slice (resources.Get "css/vendor/bootstrap-moment-components.css") (resources.Get "css/moment-components.css") | resources.Concat "css/moment-components.bundle.css" -}}
   {{- if hugo.IsProduction }}{{ $momentCSS = $momentCSS | minify | fingerprint }}{{ end }}
   <link rel="stylesheet" href="{{ $momentCSS.RelPermalink }}"{{ if hugo.IsProduction }} integrity="{{ $momentCSS.Data.Integrity }}"{{ end }}>
 {{- end }}
 {{- if eq .Layout "admin" }}
-{{- $adminCSS := resources.Get "css/admin-modern.css" }}
+{{- $adminCSS := slice (resources.Get "css/admin-modern.css") (resources.Get "css/perception-admin.css") | resources.Concat "css/admin-modern.css" }}
 {{- if hugo.IsProduction }}{{ $adminCSS = $adminCSS | minify | fingerprint }}{{ end }}
 <link rel="stylesheet" href="{{ $adminCSS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}"{{ if hugo.IsProduction }} integrity="{{ $adminCSS.Data.Integrity }}"{{ end }}>
 {{- end }}
@@ -118,7 +121,9 @@
 {{- end }}
 <script defer src="{{ "js/lottie-icons.js" | relURL }}?v=2"></script>
 {{- if not (eq .Layout "admin") }}
+{{- if ne .Layout "perception" }}
 <script defer src="{{ "vendor/pinned/lenis-1.3.26.min.js" | relURL }}"></script>
+{{- end }}
 <script defer src="{{ "vendor/motion-mini-14.0.0.min.js" | relURL }}"></script>
 <script defer src="{{ "js/theme.js" | relURL }}?v={{ partialCached "asset-version.html" "themes/brutalism/static/js/theme.js" "themes/brutalism/static/js/theme.js" }}" data-pwa-worker="{{ "sw.js" | relURL }}" data-pwa-scope="{{ "" | relURL }}"></script>
 {{- end }}

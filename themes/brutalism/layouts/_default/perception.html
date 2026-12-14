@@ -1,11 +1,131 @@
-{{- define "main" }}
-<section class="container perception-page">
-  <header class="list-header" data-reveal>
-    <div class="label">PERCEPTION</div>
-    <h1 class="list-title">感知</h1>
-    <p class="mono list-count">喜欢的音乐 · 电影 · 书籍</p>
-  </header>
+{{ define "main" }}
+{{- $archive := partialCached "perception-catalog.html" . -}}
+{{- $albums := $archive.albums -}}
+{{- if $albums }}
+<section class="disc-archive" aria-label="感知 · 唱片档案" data-view="wave" data-start="{{ $archive.startIndex }}" data-loading data-playlist="{{ $archive.playlist }}">
+  <script type="application/json" id="disc-data">{{ $albums | jsonify | safeJS }}</script>
+  <div class="disc-stage">
+    <div class="disc-loading" role="status">
+      <div class="press-art" aria-hidden="true">
+        <svg viewBox="0 0 320 336" fill="none">
+          <defs>
+            <g id="press-disc">
+              <circle cx="160" cy="168" r="128" fill="currentColor"/>
+              <g stroke="var(--paper)" stroke-width=".85" opacity=".7">
+                {{- range seq 25 }}
+                <circle cx="160" cy="168" r="{{ add 48 (mul . 3) }}"/>
+                {{- end }}
+              </g>
+              <circle cx="160" cy="168" r="45" fill="var(--paper)"/>
+              <circle cx="160" cy="168" r="13" stroke="currentColor"/>
+              <circle cx="160" cy="168" r="5" fill="currentColor"/>
+              <path d="M160 127v8m0 66v8M119 168h8m66 0h8" stroke="currentColor"/>
+              <path d="M34 168h76m100 0h76" stroke="var(--paper)" stroke-width="2"/>
+            </g>
+            {{- range seq 0 15 }}
+            <clipPath id="press-slot-{{ . }}"><rect x="{{ add 32 (mul . 16) }}" width="16" height="336"/></clipPath>
+            {{- end }}
+          </defs>
+          <path d="M19 40h14M26 33v14m261-7h14m-7-7v14M19 296h14m-7-7v14m261-7h14m-7-7v14" stroke="currentColor" opacity=".54"/>
+          {{- range seq 0 15 }}
+          <g class="press-strip" style="--slot: {{ . }}"><g clip-path="url(#press-slot-{{ . }})"><use href="#press-disc"/></g></g>
+          {{- end }}
+        </svg>
+      </div>
+      <div class="press-caption"><span>感知</span><span>正在载入唱片</span><strong>00 / 0{{ len $archive.preload }}</strong></div>
+    </div>
+    <header class="disc-bar">
+      <div class="disc-modes" role="group" aria-label="陈列方式">
+        <button type="button" data-mode="wave" aria-pressed="true">Wave</button>
+        <button type="button" data-mode="shelf" aria-pressed="false">Shelf</button>
+      </div>
+      <button type="button" class="disc-theme" id="themeToggle" aria-label="切换主题">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path class="disc-moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>
+          <g class="disc-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+        </svg>
+      </button>
+    </header>
 
-  <div class="perception-body" data-reveal></div>
+    <div class="disc-scene" role="group" aria-label="唱片陈列" inert></div>
+    <div class="disc-pointer" aria-hidden="true">
+      <svg viewBox="0 0 78 56" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M14 43 44 7h28"/><circle cx="10" cy="47" r="7"/><circle cx="10" cy="47" r="3" fill="currentColor" stroke="none"/><rect x="68" y="3" width="8" height="8" fill="currentColor"/>
+      </svg>
+      <span></span><small></small>
+    </div>
+    <div class="disc-ruler" role="group" aria-label="按年份浏览"></div>
+
+    <div class="disc-caption">
+      <div class="disc-info" aria-live="polite" aria-atomic="true">
+        <div class="disc-meta"><span></span><b></b><span></span><span></span></div>
+        <h2><button type="button" data-action="inspect"></button></h2>
+      </div>
+      <p class="disc-note"></p>
+      <div class="disc-controls">
+        <div class="disc-gesture">
+          <svg viewBox="0 0 20 30" width="18" height="27" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <rect x="1" y="1" width="18" height="28" rx="9"/><path d="M10 1v5m0 7v3"/><rect x="8.4" y="6" width="3.2" height="7" rx="1.6" fill="currentColor"/>
+          </svg>
+          <span>滚轮换碟<br>点击查看</span>
+        </div>
+        <button type="button" data-action="tracks" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2m3 0h13M3 12h2m3 0h13M3 18h2m3 0h13"/></svg>曲目
+        </button>
+      </div>
+    </div>
+
+    <div class="disc-tools" hidden>
+      <button type="button" data-action="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>返回</button>
+      <button type="button" data-action="tracks" aria-haspopup="dialog">查看曲目<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m-8-8 8 8 8-8"/></svg></button>
+      <button type="button" data-action="flip">翻面</button>
+      <button type="button" data-action="lid" aria-pressed="false">开盖</button>
+    </div>
+    <noscript><p>开启 JavaScript 即可浏览立体唱片架，也可以直接查看<a href="https://music.163.com/playlist?id={{ $archive.playlist }}">网易云歌单</a>。</p></noscript>
+  </div>
+
+  <dialog class="disc-sheet" aria-labelledby="disc-sheet-title">
+    <header><h2 id="disc-sheet-title">专辑与曲目</h2><button type="button" data-action="close" aria-label="关闭" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button></header>
+    <article class="disc-liner" aria-labelledby="liner-title">
+      <div class="liner-cover"><img alt="" width="720" height="720"></div>
+      <div class="liner-copy">
+        <p class="liner-byline"></p>
+        <h2 id="liner-title"></h2>
+        <p class="liner-note"></p>
+        <a class="liner-album" target="_blank" rel="noopener noreferrer">在网易云音乐查看专辑</a>
+      </div>
+      <div class="liner-list">
+        <h3>曲目</h3>
+        <div class="liner-player">
+          <audio controls preload="none" hidden aria-label="选曲试听"></audio>
+          <p role="status"></p>
+        </div>
+        <ol></ol>
+      </div>
+    </article>
+  </dialog>
+
+  <template id="disc-case">
+    <button type="button" class="jewel" tabindex="-1">
+      <span class="jewel-body" aria-hidden="true">
+        <span class="jewel-base"></span>
+        <span class="jewel-tray"><i></i><i></i><i></i><i></i></span>
+        <span class="jewel-edge edge-top"></span><span class="jewel-edge edge-bottom"></span>
+        <span class="jewel-edge edge-right"></span>
+        <span class="jewel-spine"><b></b><em></em></span>
+        <span class="jewel-band"></span>
+        <span class="jewel-disc">
+          <span class="jewel-print"><img alt="" draggable="false" width="376" height="376"></span>
+          <span class="jewel-silver"></span>
+        </span>
+        <span class="jewel-hub"></span>
+        <span class="jewel-lid"><i></i><i></i></span>
+      </span>
+    </button>
+  </template>
+  <template id="disc-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 19 12 6 20Z"/></svg></template>
 </section>
+{{- else }}
+<section class="disc-empty"><h1>感知</h1><p>暂无公开唱片</p></section>
 {{- end }}
+{{ end }}

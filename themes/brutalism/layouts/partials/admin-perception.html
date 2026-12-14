@@ -1,0 +1,93 @@
+{{- $editor := resources.Get "js/perception-admin.js" | fingerprint -}}
+{{- $covers := dict -}}
+{{- range resources.Match "perception/*.webp" -}}
+  {{- $covers = merge $covers (dict (path.BaseName .Name) (. | fingerprint).RelPermalink) -}}
+{{- end -}}
+<section class="admin-panel record-admin" data-admin-panel="perception" data-editor="{{ $editor.RelPermalink }}" hidden>
+  <script type="application/json" id="recordCovers">{{ $covers | jsonify | safeJS }}</script>
+  <div class="an-head">
+    <div><p class="an-head-sub" id="recordCount">感知</p><h3>感知-专辑</h3></div>
+    <div class="an-actions">
+      <a class="btn" href="{{ "perception/" | relLangURL }}" target="_blank" rel="noopener">查看前台</a>
+      <button class="btn" id="recordAuth" type="button">GitHub 授权</button>
+      <button class="btn" id="recordReload" type="button">重新加载</button>
+      <button class="btn btn-primary" id="recordSave" type="button" disabled>保存并发布</button>
+    </div>
+  </div>
+  <p id="recordStatus" role="status">正在读取唱片…</p>
+  <p class="auth-error" id="perceptionError" role="alert" hidden></p>
+  <fieldset id="recordWorkspace" class="record-workspace" disabled hidden>
+    <div class="record-collection">
+      <div class="record-actions">
+        <button class="btn" type="button" data-new="album">＋ 专辑</button>
+        <button class="btn" type="button" data-new="single">＋ 单曲</button>
+      </div>
+      <input type="search" class="input-modern" id="recordQuery" aria-label="搜索唱片" placeholder="搜索唱片、歌手或曲目">
+      <div id="recordList" aria-label="唱片列表"></div>
+    </div>
+    <div class="record-editor" id="recordEditor">
+      <div class="record-actions record-edit-actions">
+        <label><input type="checkbox" id="recordVisible"> 前台显示</label>
+        <button class="btn" type="button" id="recordStart">设为首张</button>
+        <button class="btn" type="button" data-move="-1">前移</button>
+        <button class="btn" type="button" data-move="1">后移</button>
+        <button class="btn" type="button" id="recordDelete">删除</button>
+      </div>
+      <div class="record-identity">
+        <div>
+          <img id="recordArt" src="{{ ((resources.Get "perception/default.svg") | fingerprint).RelPermalink }}" alt="唱片封面" width="160" height="160" referrerpolicy="no-referrer">
+          <input type="file" hidden accept="image/jpeg,image/png,image/webp" id="recordImage">
+          <button class="btn" type="button" id="recordChoose">更换封面</button>
+        </div>
+        <div class="record-fields">
+          <label class="record-wide">名称<input data-field="title" maxlength="100" required></label>
+          <label class="record-wide">歌手<input data-field="artist" maxlength="100" required></label>
+          <label>类型<select data-field="kind"><option value="album">专辑</option><option value="single">单曲</option></select></label>
+          <label>发行年份<input data-field="year" type="number" min="1800" max="2200" required></label>
+        </div>
+      </div>
+      <div class="record-fields">
+        <label>唱片旁注<input data-field="caption" maxlength="16" placeholder="默认显示歌手"></label>
+        <label>网易云专辑 ID<input data-field="id" inputmode="numeric" maxlength="16" placeholder="可选"></label>
+        <label class="record-wide">列表简介<textarea rows="2" data-field="note" maxlength="180"></textarea></label>
+        <label class="record-wide">展开后的正文<textarea rows="5" data-field="detail" maxlength="8000" placeholder="留空时沿用列表简介，支持换行"></textarea></label>
+      </div>
+      <div class="record-section"><h4>曲目</h4><button class="btn" type="button" id="recordManual">手动添加</button></div>
+      <div class="record-pick">
+        <select aria-label="从已公开的音乐库选择曲目" id="recordLibrary"><option value="">读取公开音乐库…</option></select>
+        <button class="btn" type="button" id="recordAddLibrary">加入曲目</button>
+      </div>
+      <div class="record-pick">
+        <input id="recordSong" placeholder="网易云单曲链接或 ID" aria-label="网易云单曲链接或 ID">
+        <button class="btn" type="button" id="recordImport">导入单曲</button>
+      </div>
+      <p class="hint" id="recordSourceHint">可从已公开的音乐库选歌。网易云曲目保留原曲链接，试听取决于歌单音源。</p>
+      <div id="recordTracks"></div>
+      <label class="record-playlist">网易云试听歌单 ID<input id="recordPlaylist" inputmode="numeric" maxlength="16"></label>
+      <p class="hint">此歌单只用于感知页。调整曲目或删除唱片不会修改音乐库和悬浮播放器。</p>
+      <div class="record-section">
+        <p class="hint">保存会发布全部修改，隐藏的唱片仍会保留在仓库中。</p>
+        <button class="btn btn-primary" type="button" id="recordSaveBottom" disabled>保存并发布</button>
+      </div>
+    </div>
+    <p class="hint" id="recordEmpty" hidden>点击「＋ 专辑」或「＋ 单曲」添加第一张唱片。</p>
+  </fieldset>
+  <template id="recordTrackTemplate">
+    <div class="record-track">
+      <div class="record-section">
+        <strong></strong>
+        <div class="record-actions">
+          <button type="button" class="btn" data-track-action="up">上移</button>
+          <button type="button" class="btn" data-track-action="down">下移</button>
+          <button type="button" class="btn" data-track-action="remove">移除</button>
+        </div>
+      </div>
+      <div class="record-fields">
+        <label>曲名<input data-track="name" maxlength="180" required></label>
+        <label>歌手<input data-track="artist" maxlength="180" required></label>
+        <label>网易云单曲 ID<input data-track="id" inputmode="numeric" maxlength="16" required></label>
+        <label>时长<input data-track="seconds" inputmode="text" placeholder="分:秒，可留空" maxlength="7"></label>
+      </div>
+    </div>
+  </template>
+</section>

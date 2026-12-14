@@ -97,7 +97,24 @@
   }
 
   /* ── 面板切换 ── */
-  var sections = ['dashboard', 'posts', 'archive', 'comments', 'users', 'media', 'music', 'settings', 'platform', 'player'];
+  var sections = ['dashboard', 'posts', 'archive', 'comments', 'users', 'media', 'music', 'perception', 'settings', 'platform', 'player'];
+
+  var perceptionEditor;
+  function openPerceptionEditor() {
+    if (repositoryMode || !adminProfile || adminProfile.role !== 'superadmin' || adminProfile.account_status !== 'active') return;
+    var panel = document.querySelector('[data-admin-panel="perception"]');
+    if (!perceptionEditor) {
+      perceptionEditor = import(panel.dataset.editor).then(function (module) {
+        return module.mount(panel, {
+          path: '/repos/' + GH_REPO + '/contents/data/perception.json',
+          ghFetch, getGhToken, base64Decode, base64Encode, playerProxyGet, updateGhAuthStatus, showToast
+        });
+      }).catch(function (error) {
+        perceptionEditor = null;
+        showError('专辑编辑器加载失败，请重试。' + errorText(error), 'perceptionError');
+      });
+    }
+  }
 
   function switchSection(name) {
     sections.forEach(function (section) {
@@ -109,6 +126,8 @@
     });
 
     if (name === 'media') loadMedia().catch(function (error) { showError(errorText(error), 'adminMediaError'); });
+
+    if (name === 'perception') openPerceptionEditor();
 
     // Load data when switching to music panel
     if (name === 'music' && typeof loadMusicLibrary === 'function') {
@@ -3034,6 +3053,7 @@
         }
 
         await loadDashboard();
+        if (window.location.hash === '#perception') switchSection('perception');
         loadNavBehaviorConfig();
         updateGhAuthStatus();
       } catch (error) {

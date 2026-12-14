@@ -1,0 +1,32 @@
+{{- /* The stage and preload links must use the same visible order and cover URLs. */ -}}
+{{- $data := hugo.Data.perception -}}
+{{- $albums := slice -}}
+{{- $start := 0 -}}
+{{- range $i, $album := $data.albums -}}
+  {{- if not $album.hidden -}}
+    {{- if eq $i (int $data.startIndex) }}{{ $start = len $albums }}{{ end -}}
+    {{- $cover := $album.cover | default "" -}}
+    {{- if hasPrefix $cover "data:" -}}
+      {{- $parts := findRESubmatch `^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$` $cover -}}
+      {{- $cover = "" -}}
+      {{- with $parts -}}
+        {{- $encoded := index . 0 2 -}}
+        {{- $path := printf "perception/%s.%s" (sha256 $encoded) (index . 0 1) -}}
+        {{- $cover = (resources.FromString $path (encoding.Base64Decode $encoded)).RelPermalink -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $cover -}}
+      {{- $art := resources.Get (printf "perception/%s.webp" ($album.asset | default "")) | default (resources.Get "perception/default.svg") -}}
+      {{- $cover = ($art | fingerprint).RelPermalink -}}
+    {{- end -}}
+    {{- $albums = $albums | append (merge $album (dict "cover" $cover)) -}}
+  {{- end -}}
+{{- end -}}
+{{- $covers := slice -}}
+{{- range slice 0 -1 1 -}}
+  {{- $i := add $start . -}}
+  {{- if and (ge $i 0) (lt $i (len $albums)) -}}
+    {{- $covers = $covers | append (index $albums $i).cover -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "albums" $albums "startIndex" $start "preload" $covers "playlist" $data.playlist) -}}

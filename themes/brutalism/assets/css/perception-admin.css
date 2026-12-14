@@ -1,0 +1,73 @@
+/* Album editing shares the admin shell's type, controls and surfaces. */
+.record-admin { container-type: inline-size; }
+.record-admin .an-head { margin-bottom: 12px; }
+#recordStatus { color: var(--admin-text-soft); margin-bottom: 20px; font-size: 13px; }
+.record-workspace {
+  border: 0; padding: 0; min-width: 0; margin: 0;
+  display: grid; grid-template-columns: minmax(205px, 27%) minmax(0, 1fr);
+  align-items: start; gap: clamp(18px, 3cqw, 44px);
+}
+.record-admin [hidden] { display: none !important; }
+.record-admin :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--admin-text); outline-offset: 2px;
+}
+.record-admin .btn { min-height: 38px; padding: 8px 13px; }
+.record-admin .btn:disabled { opacity: .58; }
+.record-admin label { display: grid; gap: 6px; min-width: 0; color: var(--admin-text-soft); font-size: 13px; }
+.record-admin :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%; min-width: 0; min-height: 42px; padding: 9px 12px;
+  border: 1px solid var(--admin-line-strong); border-radius: var(--admin-radius-sm);
+  font: 14px/1.55 var(--font-body, sans-serif); color: var(--admin-text); background: var(--admin-surface);
+}
+.record-admin textarea { resize: vertical; }
+.record-admin .hint { margin: 10px 0 0; color: var(--admin-text-soft); line-height: 1.6; }
+.record-collection { position: sticky; top: 0; min-width: 0; }
+.record-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.record-collection .btn { flex: 1; }
+#recordQuery { margin-block: 12px; }
+#recordList { max-height: max(220px, 100dvh - 325px); overflow-y: auto; scrollbar-width: thin; }
+#recordList button {
+  display: grid; grid-template-columns: 44px minmax(0,1fr); align-items: center;
+  gap: 12px; padding: 10px; width: 100%; border: 0; border-radius: var(--admin-radius-sm);
+  color: var(--admin-text); text-align: left; background: none; font: inherit; cursor: pointer;
+}
+#recordList button:hover { background: var(--admin-surface); }
+#recordList button[aria-current] { background: var(--admin-surface-3); }
+#recordList button:focus-visible { outline-offset: -2px; }
+#recordList img { width: 44px; height: 44px; object-fit: cover; }
+#recordList :is(strong, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#recordList strong { font-size: 14px; font-weight: 550; }
+#recordList small { margin-top: 4px; font-size: 12px; color: var(--admin-text-soft); }
+.record-editor { min-width: 0; max-width: 900px; }
+.record-edit-actions { border-bottom: 1px solid var(--admin-line); padding-bottom: 16px; }
+.record-edit-actions label { display: flex; align-items: center; margin-right: auto; min-height: 40px; }
+.record-edit-actions input { width: 17px; height: 17px; accent-color: var(--admin-accent); }
+.record-identity { display: grid; grid-template-columns: minmax(104px, 26%) 1fr; gap: 22px; margin-block: 20px 16px; }
+#recordArt { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+#recordChoose { width: 100%; margin-top: 8px; }
+.record-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; gap: 14px; align-content: start; }
+.record-wide { grid-column: 1/-1; }
+.record-section { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 28px 0 14px; }
+.record-section h4 { font-size: 19px; }
+.record-pick { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; margin-top: 10px; }
+.record-track { margin-top: 16px; border-top: 1px solid var(--admin-line); }
+.record-track .record-section { margin-top: 16px; }
+.record-track .record-section strong { font-size: 13px; font-weight: 500; }
+.record-track .btn { padding: 6px 10px; }
+.record-playlist { margin-top: 24px; border-top: 1px solid var(--admin-line); padding-top: 20px; }
+@container (max-width: 770px) {
+  .record-workspace { grid-template-columns: minmax(0,1fr); }
+  .record-collection { position: static; }
+  #recordList { max-height: 184px; }
+  .record-admin .an-head { align-items: start; flex-direction: column; }
+  .record-admin .an-actions { justify-content: start; }
+  .record-admin .btn { min-height: 44px; }
+}
+@container (max-width: 480px) {
+  .record-identity { gap: 12px; grid-template-columns: 96px minmax(0,1fr); }
+  .record-identity .record-fields { grid-template-columns: minmax(0,1fr); }
+  .record-admin .btn { padding-inline: 10px; }
+  .record-admin :is(input:not([type="checkbox"]), select, textarea) { font-size: 16px; }
+  .record-fields { gap: 10px; }
+  .record-edit-actions label { flex-basis: 100%; }
+}
