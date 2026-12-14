@@ -1,5 +1,6 @@
 import { $node, $remark, $view } from '@milkdown/kit/utils'
 import { editorViewCtx } from '@milkdown/kit/core'
+import { ARTICLE_FONTS } from './typography.js'
 
 export const LIMIT = 26214400
 const shortcode =
@@ -43,7 +44,9 @@ export function needsSource(text) {
   return plain.replace(/&#x20;/gi, ' ').split(/\n\s*\n/).some((block) => {
     if (parseMedia(block.trim())) return false
     if (!/^&#x20;/i.test(block) && /^(?:    |\t)\S/.test(block)) return true
-    const supportedFonts = block.replace(/<span data-article-font="(?:sans|serif|display|mono)">[\s\S]*?<\/span>/g, '')
+    const supportedFonts = block.replace(/<span data-article-font="([^"]+)">[\s\S]*?<\/span>/g, (span, font) =>
+      ARTICLE_FONTS[font] ? '' : span,
+    )
     return /\{\{[<%]|<\/?[a-z][^>]*>|<!--|^\s*\[[^\]]+\]:|^ {0,3}~~~|\$\$|^\s*\[\^/im.test(supportedFonts)
   })
 }

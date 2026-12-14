@@ -32,6 +32,12 @@ const fontIcon =
   ).join('') +
   '</svg>'
 
+function protectIndentedFontSpans(markdown) {
+  const fonts = Object.keys(ARTICLE_FONTS).join('|')
+  const leadingFontSpan = new RegExp(`^( {4,})(?=<span data-article-font="(?:${fonts})">)`, 'gm')
+  return markdown.replace(leadingFontSpan, (indent) => '&#x20;' + indent.slice(1))
+}
+
 function menu(ui) {
   const label = (label) => ({ label })
   return {
@@ -102,7 +108,7 @@ export function engine(root, sourceRoot, ui) {
   function flush() {
     clearTimeout(timer)
     if (dirty && !composing) {
-      value = cm ? cm.text() : crepe.getMarkdown()
+      value = cm ? cm.text() : protectIndentedFontSpans(crepe.getMarkdown())
       dirty = false
       ui.change(value)
       outline()

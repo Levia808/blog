@@ -396,7 +396,7 @@ await check('body-font-load', { file: 'body-font-load', content: example('<span 
   assert.ok(fonts.files.some((file) => /noto-sans-sc-.*\.woff2$/.test(file)))
   assert.ok(fonts.files.some((file) => /noto-serif-sc-.*\.woff2$/.test(file)))
 })
-await check('body-font-common', { file: 'body-font-common', content: example('黑体 宋体 微软雅黑 楷体 English sans English serif') }, async ({ p, body, btn, git }) => {
+await check('body-font-common', { file: 'body-font-common', content: example('&#x20;       黑体 宋体 微软雅黑 楷体 English sans English serif') }, async ({ p, body, btn, git }) => {
   const options = [
     ['黑体', '黑体', 'heiti'],
     ['宋体', '宋体', 'songti'],
@@ -441,6 +441,12 @@ await check('body-font-common', { file: 'body-font-common', content: example('�
   await btn('可视化').click()
   const [, savedBody] = await send({ p, body, btn, git })
   for (const [, , key] of options) assert.match(savedBody, new RegExp(`<span data-article-font="${key}">`))
+  assert.match(savedBody, /(?:^|\n)&#x20; +<span data-article-font="heiti">/)
+  assert.doesNotMatch(savedBody, /^ {4,}<span data-article-font=/m)
+})
+await check('body-font-marked-load', { file: 'body-font-marked-load', content: example('<span data-article-font="songti">载入宋体标记。</span>') }, async ({ body }) => {
+  await body.locator('[data-article-font="songti"]').waitFor()
+  assert.equal(await body.locator('[data-article-font="songti"]').textContent(), '载入宋体标记。')
 })
 await check('body-font-common-mobile', { file: 'body-font-common-mobile', content: example('移动端宋体测试。'), width: 390, height: 844 }, async ({ p, body }) => {
   await body.evaluate((el) => {
