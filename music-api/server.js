@@ -710,13 +710,16 @@ async function previewStream(id, headers, signal) {
   const candidates = cached && cached.expires > Date.now() ? [cached] : [];
   const rates = cached && seek ? [cached.bitrate] : [999000, 320000, 128000];
   for (const bitrate of rates) candidates.push({ bitrate });
+  let unavailable = 'NO_SOURCE';
   for (const candidate of candidates) {
     if (signal.aborted) return;
     try {
       let { source, bitrate } = candidate;
       if (!source) {
-        const result = await fetchLegacySongUrls([id], bitrate, true);
-        const track = result.data?.find(t => String(t.id) === id && t.code === 200);
+        // Use the same public resolver as the floating player, without a login session.
+        const result = await fetchLegacySongUrls([id], bitrate);
+        const track = result.data?.find(t => String(t.id) === id && (!t.code || t.code === 200));
+        if (result.code !== 200 && !track) unavailable = 'METADATA_UNAVAILABLE';
         source = parseShareUrl(track?.url);
         if (!source || !/^[a-z0-9-]+\.music\.126\.net$/.test(source.hostname)) continue;
         source.protocol = 'https:';
@@ -735,6 +738,7 @@ async function previewStream(id, headers, signal) {
       }
       const mime = response.headers.get('content-type') || '';
       if (![200, 206].includes(response.status) || !response.body || !/^audio\/(mpeg|mp3|aac|mp4|flac|x-flac|ogg)\b/i.test(mime)) {
+        unavailable = response.ok ? 'AUDIO_TYPE' : 'AUDIO_HTTP_' + response.status;
         await response.body?.cancel();
         continue;
       }
@@ -743,8 +747,11 @@ async function previewStream(id, headers, signal) {
         if (previewSources.size > 256) previewSources.delete(previewSources.keys().next().value);
       }
       return response;
-    } catch (_) { /* Try the next quality before sending any bytes to the browser. */ }
+    } catch (err) {
+      unavailable = safeUpstreamError(err);
+    }
   }
+  return { unavailable };
 }
 
 async function handlePreview(req, res, url) {
@@ -764,9 +771,12 @@ async function handlePreview(req, res, url) {
   if (res.destroyed) return;
   const stream = await previewStream(id, headers, abort.signal);
   if (res.destroyed) return;
-  if (!stream || stream.status === 416) {
-    return send(res, stream ? 416 : 404, { ok: false, error: '暂无公开试听音源。' });
+  if (stream?.unavailable) {
+    return send(res, stream.unavailable === 'NO_SOURCE' ? 404 : 502, {
+      ok: false, error: '暂无公开试听音源。', reason: stream.unavailable
+    });
   }
+  if (!stream || stream.status === 416) return send(res, 416, { ok: false, error: '请重新开始播放。' });
   const type = stream.headers.get('content-type');
   const out = { ...responseHeaders(req), 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' };
   for (const key of ['content-length', 'content-range', 'accept-ranges']) {
