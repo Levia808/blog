@@ -409,6 +409,25 @@
       ],
       "asset": "35904021",
       "kind": "album"
+    },
+    {
+      "kind": "single",
+      "id": "376798712",
+      "title": "玻璃",
+      "artist": "Gareth.T",
+      "year": 2026,
+      "cover": "/media/media/perception/59aa35178b48efa4a39a0b78cb23377c06d4c9be63049b4ccac233e46c0e863c.webp",
+      "tracks": [
+        {
+          "id": "3382908505",
+          "name": "玻璃",
+          "artist": "Gareth.T",
+          "seconds": 185
+        }
+      ],
+      "caption": "",
+      "note": "",
+      "detail": ""
     }
   ]
 }
