@@ -1085,19 +1085,9 @@
   }
 
   function createNeteaseCard(url) {
-    var source = new URL(url);
-    if (source.hostname === '163cn.tv' || source.hostname === 'www.163cn.tv') {
-      if (!/^\/[A-Za-z0-9_-]{1,64}\/?$/.test(source.pathname)) return null;
-    } else {
-      var song = source.pathname === '/' && source.hash.startsWith('#/')
-        ? new URL(source.origin + source.hash.slice(1)) : source;
-      var songPath = song.pathname.match(/^\/(?:m\/)?song(?:\/(\d{1,16}))?\/?$/);
-      var embed = song.pathname === '/outchain/player' && song.searchParams.get('type') === '2';
-      if (!(songPath || embed) || !/^\d{1,16}$/.test((songPath && songPath[1]) || song.searchParams.get('id') || '')) return null;
-    }
     var card = document.createElement('a');
     card.className = 'moment-music-card is-loading';
-    card.href = source.href;
+    card.href = url;
     card.target = '_blank';
     card.rel = 'noopener noreferrer';
     card.setAttribute('aria-label', '在网易云音乐打开歌曲');
@@ -1140,7 +1130,7 @@
   }
 
   function transformNeteaseLinks(container) {
-    if (!container) return;
+    if (!container || !window.NeteaseLinks) return;
     var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
     var nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -1148,18 +1138,14 @@
       if (!node.parentElement || node.parentElement.closest('a, code, .moment-music-card')) return;
       var text = node.nodeValue;
       if (!text) return;
-      var links = text.matchAll(/(^|[^\w@./%?&=#-])((?:https?:\/\/|\/\/)?(?:(?:www\.|y\.)?music\.163\.com|(?:www\.)?163cn\.tv)\/[-A-Za-z0-9_~./:?#@!$&*+,;=%]+)/gi);
       var fragment = document.createDocumentFragment();
       var offset = 0;
-      for (var match of links) {
-        var raw = match[2];
-        if (match[1] === ':' && raw.startsWith('//')) continue;
-        var cleanUrl = raw.replace(/[.,!?;:]+$/, '');
-        var url = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : 'https:' + (cleanUrl.startsWith('//') ? '' : '//') + cleanUrl;
-        var card = createNeteaseCard(url);
+      for (var link of window.NeteaseLinks.find(text)) {
+        if (link.kind === 'album') continue;
+        var card = createNeteaseCard(link.url);
         if (!card) continue;
-        var start = match.index + match[1].length;
-        var end = start + raw.length;
+        var start = link.start;
+        var end = start + link.length;
         var before = text.slice(offset, start);
         var markdown = before.match(/\[[^\]\r\n]+\]\([ \t]*(<)?$/);
         var closing = markdown && text.slice(end).match(markdown[1] ? /^>[ \t]*\)/ : /^[ \t]*\)/);
@@ -1169,8 +1155,6 @@
         } else if (before.endsWith('<') && text[end] === '>') {
           before = before.slice(0, -1);
           end += 1;
-        } else {
-          end -= raw.length - cleanUrl.length;
         }
         if (before) fragment.appendChild(document.createTextNode(before));
         fragment.appendChild(card);

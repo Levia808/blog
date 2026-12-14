@@ -1,3 +1,6 @@
+{{- if or (eq .Layout "moments") (eq .Layout "admin") }}
+<script defer src="{{ "js/netease-links.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/netease-links.js" "static/js/netease-links.js" }}"></script>
+{{- end }}
 
 {{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}<div class="site-scroll-indicator" data-scroll-indicator aria-hidden="true" hidden></div>
 <script defer src="{{ "js/scroll-indicator.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/scroll-indicator.js" "static/js/scroll-indicator.js" }}"></script>

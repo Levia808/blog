@@ -17,6 +17,14 @@
   <p id="recordStatus" role="status">正在读取唱片…</p>
   <p class="auth-error" id="perceptionError" role="alert" hidden></p>
   <fieldset id="recordWorkspace" class="record-workspace" disabled hidden>
+    <div class="record-wide record-share">
+      <label for="recordShare">从网易云音乐导入</label>
+      <div class="record-pick">
+        <input type="text" id="recordShare" placeholder="粘贴专辑或单曲分享链接" maxlength="2048" autocomplete="off" aria-describedby="recordShareHint">
+        <button type="button" class="btn" id="recordCreate">导入唱片</button>
+      </div>
+      <p class="hint" id="recordShareHint">支持分享文案和短链。导入会新建唱片，保存并发布时将封面存入媒体库。</p>
+    </div>
     <div class="record-collection">
       <div class="record-actions">
         <button class="btn" type="button" data-new="album">＋ 专辑</button>
@@ -61,10 +69,8 @@
         <input id="recordSong" placeholder="网易云单曲链接或 ID" aria-label="网易云单曲链接或 ID">
         <button class="btn" type="button" id="recordImport">导入单曲</button>
       </div>
-      <p class="hint" id="recordSourceHint">可从已公开的音乐库选歌。网易云曲目保留原曲链接，试听取决于歌单音源。</p>
+      <p class="hint" id="recordSourceHint">这里添加的单曲会加入当前唱片。访客点击试听时，博客才会请求可用音源。</p>
       <div id="recordTracks"></div>
-      <label class="record-playlist">网易云试听歌单 ID<input id="recordPlaylist" inputmode="numeric" maxlength="16"></label>
-      <p class="hint">此歌单只用于感知页。调整曲目或删除唱片不会修改音乐库和悬浮播放器。</p>
       <div class="record-section">
         <p class="hint">保存会发布全部修改，隐藏的唱片仍会保留在仓库中。</p>
         <button class="btn btn-primary" type="button" id="recordSaveBottom" disabled>保存并发布</button>

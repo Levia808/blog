@@ -297,8 +297,7 @@
     });
   }
 
-  // The archive can use a different playlist from the site's floating player.
-  let playlistRequest;
+  // Resolve local music from the published library. NetEase previews stay behind the blog relay.
   async function findSource(id) {
     const cfg = window.__FLOAT_PLAYER_CONFIG || {};
     if (id.startsWith('library:')) {
@@ -306,19 +305,9 @@
       if (!response.ok) return;
       return (await response.json()).find(track => track.id === id);
     }
-    const playlist = root.dataset.playlist;
-    if (!playlist || !cfg.proxyBase) return;
-    if (!playlistRequest) {
-      const url = new URL('/api/netease/playlist', cfg.proxyBase);
-      url.search = new URLSearchParams({id:playlist, limit:200, level:cfg.level || 'higher'});
-      playlistRequest = fetch(url, {credentials:'omit', signal:AbortSignal.timeout(65000)})
-        .then(response => {
-          if (!response.ok) throw new Error('Playlist unavailable');
-          return response.json();
-        }).catch(error => { playlistRequest = null; throw error; });
-      setTimeout(() => { playlistRequest = null; }, 5 * 60 * 1000);
-    }
-    return (await playlistRequest).tracks.find(track => String(track.id) === id);
+    const base = String(cfg.proxyBase || '').replace(/\/$/, '');
+    if (!base || !/^https?:\/\//i.test(base)) return;
+    return {url: base + '/api/netease/preview?id=' + encodeURIComponent(id)};
   }
 
   function unavailable() {

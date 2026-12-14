@@ -5,7 +5,7 @@
 .record-workspace {
   border: 0; padding: 0; min-width: 0; margin: 0;
   display: grid; grid-template-columns: minmax(205px, 27%) minmax(0, 1fr);
-  align-items: start; gap: clamp(18px, 3cqw, 44px);
+  align-items: start; gap: 22px clamp(18px, 3cqw, 44px);
 }
 .record-admin [hidden] { display: none !important; }
 .record-admin :is(button, a, input, select, textarea):focus-visible {
@@ -25,7 +25,7 @@
 .record-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .record-collection .btn { flex: 1; }
 #recordQuery { margin-block: 12px; }
-#recordList { max-height: max(220px, 100dvh - 325px); overflow-y: auto; scrollbar-width: thin; }
+#recordList { max-height: max(220px, 100dvh - 454px); overflow-y: auto; scrollbar-width: thin; }
 #recordList button {
   display: grid; grid-template-columns: 44px minmax(0,1fr); align-items: center;
   gap: 12px; padding: 10px; width: 100%; border: 0; border-radius: var(--admin-radius-sm);
@@ -54,7 +54,8 @@
 .record-track .record-section { margin-top: 16px; }
 .record-track .record-section strong { font-size: 13px; font-weight: 500; }
 .record-track .btn { padding: 6px 10px; }
-.record-playlist { margin-top: 24px; border-top: 1px solid var(--admin-line); padding-top: 20px; }
+.record-share { border-bottom: 1px solid var(--admin-line); padding-bottom: 18px; }
+.record-share .record-pick { margin-top: 6px; }
 @container (max-width: 770px) {
   .record-workspace { grid-template-columns: minmax(0,1fr); }
   .record-collection { position: static; }

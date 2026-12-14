@@ -98,6 +98,8 @@
       if (!item.file) return;
       if (/^content\/posts\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.md$/.test(item.path)) {
         if (item.file.type !== 'text/markdown' || item.file.size > 8 * 1024 * 1024) throw error('文章文件无效或超过 8 MiB。', 413);
+      } else if (item.path === 'data/perception.json') {
+        if (item.file.type !== 'application/json' || item.file.size > 950000) throw error('唱片资料过大，请减少曲目或文字后再保存。', 413);
       } else validateFile(item.file);
     });
     function capacity(tree) {
@@ -121,7 +123,7 @@
         if (!Object.prototype.hasOwnProperty.call(item, 'expectedSha')) return;
         var existing = tree.tree.find(function (node) { return node.type === 'blob' && node.path === item.path; });
         if ((existing && existing.sha || null) !== (item.expectedSha || null)) {
-          throw error('这篇文章已在其他窗口更新。请重新载入后再保存，避免覆盖新内容。', 409);
+          throw error(item.path === 'data/perception.json' ? '唱片已在其他窗口更新，请重新加载。' : '这篇文章已在其他窗口更新。请重新载入后再保存，避免覆盖新内容。', 409);
         }
       });
     }
@@ -135,7 +137,7 @@
         sha = blob.sha;
         uploadedBytes += item.file.size;
       }
-      blobs.push({ path: item.path, mode: '100644', type: 'blob', sha: sha, upsert: item.upsert });
+      blobs.push({ path: item.path, mode: '100644', type: 'blob', sha: sha, upsert: item.upsert, expectedSha: item.expectedSha });
     }
     for (var attempt = 0; attempt < 3; attempt++) {
       await owner(expectedUserId);
@@ -147,6 +149,7 @@
       checkExpected(tree);
       var changed = blobs.filter(function (item) {
         var existing = tree.tree.find(function (node) { return node.path === item.path; });
+        if (item.expectedSha && (!existing || existing.sha !== item.expectedSha)) throw error('仓库唱片资料已更新，请重新加载后再保存。', 409);
         if (existing && item.sha && existing.sha !== item.sha && !item.upsert) throw error('同名文件已存在，未覆盖原文件。', 409);
         return item.sha ? !existing || existing.sha !== item.sha : !!existing;
       });
@@ -261,11 +264,44 @@
     if (result.error) throw result.error;
     return { public_url: publicUrl('media', path), commit: result.data.commit, file_name: original.name };
   }
+  async function contentName(copy, ext) {
+    var hash = new Uint8Array(await window.crypto.subtle.digest('SHA-256', await copy.arrayBuffer()));
+    return Array.from(hash, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('') + '.' + ext;
+  }
+
+  // Publish the catalog and new covers together. A stale editor must not leave orphan images.
+  async function savePerception(catalog, expectedSha) {
+    if (!/^[a-f0-9]{40}$/i.test(expectedSha || '') || !Array.isArray(catalog.albums)) throw error('请重新加载唱片资料。', 400);
+    var user = await owner();
+    var files = new Map();
+    var albums = [];
+    for (var record of catalog.albums) {
+      var album = Object.assign({}, record);
+      if (album.cover && album.cover.startsWith('data:')) {
+        var match = /^data:image\/(jpeg|png|webp);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(album.cover);
+        if (!match || match[2].length > 3500000) throw error('封面格式或大小不符合要求。', 400);
+        var bytes = Uint8Array.from(atob(match[2]), function (c) { return c.charCodeAt(0); });
+        var file = new Blob([bytes], {type:'image/' + match[1]});
+        var name = await contentName(file, match[1]);
+        var path = pathFor('media', 'perception/' + name);
+        files.set(path, {path: path, file: file});
+        album.cover = path.slice(6);
+        delete album.asset;
+      }
+      albums.push(album);
+    }
+    var json = JSON.stringify(Object.assign({}, catalog, {albums: albums}), null, 2) + '\n';
+    var data = new File([json], 'perception.json', {type:'application/json'});
+    var entries = [{path:'data/perception.json', file:data, expectedSha:expectedSha, upsert:true}].concat(Array.from(files.values()));
+    entries.commitMessage = '更新感知页唱片与封面';
+    var result = await commit(entries, user.id, null, null, true);
+    return {commit:result.commit, sha:result.blobs[0].sha, albums:albums};
+  }
+
   async function publishServerCopy(blob, onProgress, poster, assertActive) {
     async function entry(copy, ext) {
       if (!(copy instanceof Blob) || !ext || !copy.size || copy.size > MAX_BYTES) throw error('公开副本无效或超过 25 MiB。', 413);
-      var hash = new Uint8Array(await window.crypto.subtle.digest('SHA-256', await copy.arrayBuffer()));
-      var name = Array.from(hash, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('') + '.' + ext;
+      var name = await contentName(copy, ext);
       return { path: pathFor('media', 'ecs/' + name), file: new File([copy], name, { type: copy.type }) };
     }
     var ext = { 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3' }[blob && blob.type];
@@ -327,5 +363,5 @@
       } catch (_) { finishAuth(error('GitHub 授权回包无效。')); }
     }
   });
-  window.GitHubMedia = { from: from, list: list, listPosts: listPosts, readPost: readPost, savePost: savePost, upload: upload, session: session, authorize: authorize, validateFile: validateFile, published: published, publishServerCopy: publishServerCopy };
+  window.GitHubMedia = { from: from, list: list, listPosts: listPosts, readPost: readPost, savePost: savePost, upload: upload, session: session, authorize: authorize, validateFile: validateFile, published: published, publishServerCopy: publishServerCopy, savePerception: savePerception };
 })();

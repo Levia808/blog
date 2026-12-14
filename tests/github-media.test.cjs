@@ -58,7 +58,7 @@ const window = {
   addEventListener(name, callback) { listeners[name] = callback; }, dispatchEvent() {}, open() { popup.closed = false; return popup; }
 };
 vm.runInNewContext(source, {
-  window, XMLHttpRequest: XHR, URL, Blob, File, Uint8Array, btoa,
+  window, XMLHttpRequest: XHR, URL, Blob, File, Uint8Array, btoa, atob: (value) => Buffer.from(value, 'base64').toString('binary'),
   location: { hostname: 'blog.test' }, CustomEvent: class {},
   setInterval: () => 1, clearInterval() {},
   fetch: async (url) => ({ status: publishedStatus, headers: { get: () => publishedAssets.get(url) || publishedType } })
@@ -151,6 +151,22 @@ const media = window.GitHubMedia;
   assert.equal((await music.upload('user/over-budget.mp3', audio)).error.status, 413);
   assert.ok(!requests.slice(beforeOverBudgetMusic).some((r) => r.method === 'POST'), 'over-budget music is blocked before GitHub receives the audio');
   tree = tree.filter((entry) => entry.path !== 'static/too-large');
+  const catalogPath = 'data/perception.json';
+  const originalCatalogSha = 'a'.repeat(40);
+  tree.push({ type: 'blob', path: catalogPath, sha: originalCatalogSha, size: 12 });
+  const coverBytes = Buffer.from('synthetic-cover');
+  const catalog = { playlist: 'keep-me', startIndex: 0, albums: [{ title: 'Imported', artist: 'Artist', year: 2026, kind: 'single', cover: 'data:image/webp;base64,' + coverBytes.toString('base64'), tracks: [{ id: '123', name: 'Song', artist: 'Artist', seconds: 60 }] }] };
+  const catalogCommitStart = refWrites;
+  const catalogResult = await media.savePerception(catalog, originalCatalogSha);
+  assert.equal(refWrites, catalogCommitStart + 1, 'catalog and cover are published by one ref update');
+  assert.ok(tree.some((entry) => entry.path === 'static/media/media/perception/' + createHash('sha256').update(coverBytes).digest('hex') + '.webp'));
+  assert.ok(tree.some((entry) => entry.path === catalogPath));
+  assert.equal(catalogResult.albums[0].cover, '/media/media/perception/' + createHash('sha256').update(coverBytes).digest('hex') + '.webp');
+  assert.match(catalogResult.sha, /^[a-f0-9]{40}$/i, 'editor receives the committed catalog SHA');
+  assert.equal(catalog.playlist, 'keep-me', 'existing catalog fields are preserved');
+  const beforeStaleCatalog = refWrites;
+  await assert.rejects(media.savePerception(catalog, originalCatalogSha), (e) => e.status === 409, 'stale catalog SHA prevents overwriting newer edits');
+  assert.equal(refWrites, beforeStaleCatalog);
   credential = 'synthetic-reader'; canPush = false;
   const beforeDenied = refWrites;
   await assert.rejects(media.publishServerCopy(file), (e) => e.status === 403);

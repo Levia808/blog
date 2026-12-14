@@ -2,6 +2,8 @@ const songId = /^\d{1,16}$/;
 const libraryId = /^library:[\da-f-]{36}$/i;
 const coverData = /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i;
 const coverFile = /^\/music-covers\/[a-f0-9]{64}\.(jpeg|png|webp|gif|avif|bmp)$/i;
+const mediaCover = /^\/media\/media\/perception\/[a-f0-9]{64}\.(jpeg|png|webp)$/;
+const staticCover = /^\/perception\/[a-z0-9_-]+\.[a-f0-9]{64}\.(?:webp|png|jpe?g)$/i;
 const isLibrary = track => libraryId.test(track.id);
 const clock = seconds => seconds ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : '';
 
@@ -15,7 +17,7 @@ function validate(album) {
   if (!album.title.trim() || !album.artist.trim()) return '请填写名称和歌手。';
   if (!Number.isInteger(album.year) || album.year < 1800 || album.year > 2200) return '请填写正确的发行年份。';
   if (album.id && !songId.test(album.id)) return '网易云专辑 ID 只能填写数字。';
-  if (album.cover && !coverData.test(album.cover) && !coverFile.test(album.cover)) return '请重新选择有效的封面。';
+  if (album.cover && !coverData.test(album.cover) && !coverFile.test(album.cover) && !mediaCover.test(album.cover) && !staticCover.test(album.cover)) return '请重新选择有效的封面。';
   if (!album.tracks.length) return '请至少添加一首曲目。';
   if (album.kind === 'single' && album.tracks.length !== 1) return '单曲只保留一首歌，多首请改为专辑。';
   const ids = new Set();
@@ -37,9 +39,9 @@ async function resizeCover(file) {
   try {
     const edge = Math.min(image.width, image.height);
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = Math.min(640, edge);
+    canvas.width = canvas.height = Math.min(720, edge);
     canvas.getContext('2d').drawImage(image, (image.width-edge)/2, (image.height-edge)/2, edge, edge, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/webp', .82);
+    return canvas.toDataURL('image/webp', .9);
   } finally {
     image.close();
   }
@@ -53,7 +55,8 @@ export function mount(panel, api) {
   const workspace = ui('Workspace');
   const error = $('#perceptionError');
   let albums = [], current, first, sha, dirty = false, busy = false;
-  let library = [];
+  let library = [], playlist;
+  const previews = new Map();
 
   function message(text) { ui('Status').textContent = text; }
   function problem(text = '') {
@@ -72,7 +75,7 @@ export function mount(panel, api) {
     ui('Save').disabled = ui('SaveBottom').disabled = busy;
     message('有未发布的修改。保存后将自动重新构建博客。');
   }
-  function art(album) { return album.cover || covers[album.asset] || fallback; }
+  function art(album) { return previews.get(album.cover) || album.cover || covers[album.asset] || fallback; }
 
   function list() {
     const query = ui('Query').value.trim().toLowerCase();
@@ -237,7 +240,7 @@ export function mount(panel, api) {
     if (!current.title) current.title = (single ? source.name : source.album) || source.name || '';
     if (!current.artist) current.artist = source.artist || '';
     if (!current.cover && !current.asset && (coverData.test(source.cover) || coverFile.test(source.cover))) current.cover = source.cover;
-    current.tracks.push({id:String(source.id || ''), name:source.name || '', artist:source.artist || current.artist, seconds:0});
+    current.tracks.push({id:String(source.id || ''), name:source.name || '', artist:source.artist || current.artist, seconds:source.seconds || 0});
     changed();
     render();
     if (!source.name) $('#recordTracks .record-track:last-child input').focus();
@@ -247,20 +250,64 @@ export function mount(panel, api) {
     const source = library.find(track => track.id === ui('Library').value);
     if (source) addTrack(source);
   };
-  ui('Import').onclick = async () => {
-    const raw = ui('Song').value.trim();
-    const url = raw.match(/https?:\/\/[^\s]+/i)?.[0];
-    if (!songId.test(raw) && !url) return problem('请粘贴网易云单曲链接或填写数字 ID。');
+  async function importShare(asRecord) {
+    if (busy) return;
+    const input = ui(asRecord ? 'Share' : 'Song');
+    const button = ui(asRecord ? 'Create' : 'Import');
+    const raw = input.value.trim();
+    const links = [...window.NeteaseLinks.find(raw)];
+    if (links.length > 1) return problem('每次请粘贴一条分享链接。');
+    if (!links.length && !songId.test(raw)) return problem('请粘贴网易云分享链接或填写单曲 ID。');
+    const params = links.length ? {url:links[0].url} : {id:raw};
+    const label = button.textContent;
     lock(true);
     problem();
-    ui('Import').textContent = '读取中…';
+    button.textContent = '读取中…';
+    message('正在读取网易云曲目和封面…');
     try {
-      const result = await api.playerProxyGet('/api/netease/song', url ? {url} : {id:raw});
-      if (!result.track?.name || !songId.test(result.track.id)) throw new Error('没有找到这首歌。');
-      addTrack(result.track);
-    } catch (e) { problem('导入失败，可手动添加。' + e.message); }
-    finally { ui('Import').textContent = '导入单曲'; lock(false); }
-  };
+      const {record} = await api.playerProxyGet('/api/netease/record', params);
+      if (!record?.title || !record.tracks?.length || !coverData.test(record.cover) ||
+          !record.tracks.every(t => songId.test(t.id) && t.name)) throw new Error('未取到完整的唱片资料。');
+      const single = record.kind === 'single';
+      if (!asRecord && !single) throw new Error('这是专辑链接，请用上方的「导入唱片」。');
+      const image = await (await fetch(record.cover)).blob();
+      const cover = await resizeCover(image);
+      if (!asRecord) {
+        const song = record.tracks[0];
+        if (current.tracks.some(t => t.id === song.id)) throw new Error('这首歌已在当前唱片中。');
+        if (!current.title && !current.tracks.length) {
+          current.id = record.id;
+          current.year = record.year || '';
+        }
+        addTrack({...song, cover});
+      } else {
+        const duplicate = albums.some(a => single ? a.kind === 'single' && a.tracks[0]?.id === record.tracks[0].id
+          : a.kind !== 'single' && a.id === record.id);
+        if (duplicate && !confirm('「' + record.title + '」已收录，仍要新建一张吗？已有唱片会保留。')) {
+          message('已取消导入。');
+          return;
+        }
+        current = {...record, cover, caption:'', note:'', detail:''};
+        albums.push(current);
+        updateCollection();
+        ui('Editor').scrollIntoView({block:'nearest'});
+      }
+      input.value = '';
+      message('已导入「' + record.title + '」共 ' + record.tracks.length + ' 首。保存时会将新封面上传到媒体库。');
+    } catch (e) {
+      message('本次导入未完成，原有内容已保留。');
+      problem(e.message);
+    } finally { button.textContent = label; lock(false); }
+  }
+  for (const [name, action] of [['Share','Create'], ['Song','Import']]) {
+    ui(action).onclick = () => importShare(name === 'Share');
+    ui(name).onkeydown = event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        ui(action).click();
+      }
+    };
+  }
 
   async function loadLibrary() {
     const select = ui('Library');
@@ -290,7 +337,7 @@ export function mount(panel, api) {
       first = albums[data.startIndex];
       if (!first || first.hidden) first = albums.find(album => !album.hidden);
       current = first || albums[0];
-      ui('Playlist').value = data.playlist || '';
+      playlist = data.playlist;
       ui('Query').value = '';
       dirty = false;
       render();
@@ -304,7 +351,6 @@ export function mount(panel, api) {
     } finally { lock(false); }
   }
 
-  ui('Playlist').oninput = changed;
   ui('Reload').onclick = load;
   ui('Auth').onclick = async () => {
     lock(true);
@@ -328,23 +374,25 @@ export function mount(panel, api) {
       render();
       return problem((album.title || '未命名') + ' · ' + issue);
     }
-    const playlist = ui('Playlist').value.trim();
-    if (playlist && !songId.test(playlist)) return problem('歌单 ID 只能填写数字。');
     if (!first && !confirm('目前没有公开唱片，发布后感知页将显示空状态。继续发布吗？')) return;
-    const json = JSON.stringify({playlist, startIndex:Math.max(0, albums.indexOf(first)), albums}, null, 2) + '\n';
-    if (new TextEncoder().encode(json).length > 950000) return problem('唱片资料接近 1 MB，请缩小封面后再保存。');
     problem();
     lock(true);
-    message('正在提交到 GitHub…');
+    message('正在保存唱片资料和媒体库封面…');
     try {
-      const saved = await api.ghFetch(api.path, {
-        method:'PUT', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({message:'更新感知页唱片与曲目', content:api.base64Encode(json), sha})
+      const saved = await window.GitHubMedia.savePerception({
+        playlist, startIndex:Math.max(0, albums.indexOf(first)), albums
+      }, sha);
+      if (!saved.sha) throw new Error('未取得新版本，请核对仓库后重新加载。');
+      sha = saved.sha;
+      saved.albums.forEach((entry, i) => {
+        if (entry.cover !== albums[i].cover) {
+          previews.set(entry.cover, albums[i].cover);
+          albums[i].cover = entry.cover;
+          delete albums[i].asset;
+        }
       });
-      if (!saved.content?.sha) throw new Error('未取得新版本，请核对仓库后重新加载。');
-      sha = saved.content.sha;
       dirty = false;
-      message('已提交 ' + saved.commit.sha.slice(0, 7) + '，站点构建完成后生效。');
+      message('已提交 ' + saved.commit.slice(0, 7) + '，站点构建完成后生效。');
       api.showToast('感知页已提交发布', 'success');
     } catch (e) {
       message('修改仍保留在本页。');
