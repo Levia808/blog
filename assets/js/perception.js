@@ -2,6 +2,9 @@
   'use strict';
 
   const root = document.querySelector('.disc-archive');
+  if (!root) return;
+  const {place, wave, rotate, reduced, mobile, light, dragDistance} = perceptionSpace;
+  const pose = d => perceptionSpace.pose(d, shelf);
   const find = selector => root.querySelector(selector);
   const action = name => find('[data-action="' + name + '"]');
   const albums = JSON.parse(find('#disc-data').textContent);
@@ -14,8 +17,9 @@
   const linerCover = find('.liner-cover img');
   const audio = find('audio');
   const status = find('.liner-player p');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const mobile = matchMedia('(max-width: 768px) and (min-height: 541px)');
+  const {changeTitle, changeNote, clearTitleMotion} = perceptionSpace.lettering(titleButton, noteElement);
+  const years = perceptionSpace.yearScale(ruler, albums, () => current, select);
+  const wheelStep = perceptionSpace.wheelSteps();
   const loader = find('.disc-loading');
   const pad = n => String(n).padStart(2, '0');
   const time = s => Math.floor(s / 60) + ':' + pad(s % 60);
@@ -37,7 +41,6 @@
   let drag = null;
   let dragFrame = 0;
   let width = stage.clientWidth, stageHeight = stage.clientHeight;
-  let rulerYear, rulerShelf;
   let firstVisible = 0, lastVisible = -1;
   let caseHeight, size, center;
   let playRequest = 0;
@@ -64,54 +67,11 @@
     return { el, body, img, disc: body.querySelector('.jewel-disc'), lid: body.querySelector('.jewel-lid') };
   });
 
-  const years = new Map();
-  const dates = albums.map(album => album.year);
-  for (let y = Math.min(...dates) - 16; y <= Math.max(...dates) + 16; y++) {
-    const tick = text(ruler, 'button', y);
-    const choices = albums.flatMap((a, i) => a.year === y ? [i] : []);
-    tick.disabled = !choices.length;
-    tick.tabIndex = -1;
-    if (choices.length) {
-      tick.title = choices.map(i => albums[i].title).join(' / ');
-      tick.addEventListener('click', () => select(choices[(choices.indexOf(current) + 1) % choices.length]));
-    }
-    years.set(y, tick);
-  }
-
-  // Key poses in case-height units: x, y, pitch, yaw, roll, scale.
-  const wave = [
-    [-2.96, -.82, -15, -81, 41, 1.09],
-    [-2.27, -.59, -7, -79, 36, 1.07],
-    [-1.58, -.36, 1, -76, 31, 1.05],
-    [-.97, -.17, 13, -71, 28, 1.02],
-    [-.45, -.02, 23, -66, 19, 1],
-    [0, 0, 36, -48, 0, 1],
-    [.38, .39, 25, -51, -24, .98],
-    [.77, .61, 18, -54, -37, .95],
-    [1.12, .71, 21, -62, -25, .93],
-    [1.46, .8, 26, -61, -8, .91],
-    [1.78, .88, 28, -65, 13, .89],
-    [2.12, 1.05, 33, -68, 24, .88],
-    [2.46, 1.22, 38, -71, 32, .87]
-  ];
-
-  function pose(d) {
-    if (shelf) return [d * .335, 0, 0, 90 + d * 5.3, 0, 1 - Math.min(.22, Math.abs(d) * .032)];
-    const k = Math.min(wave.length - 1, Math.max(0, d + 5));
-    if (Number.isInteger(k)) return wave[k];
-    const start = wave[Math.floor(k)];
-    const end = wave[Math.ceil(k)];
-    return start.map((v, n) => v + (end[n] - v) * (k % 1));
-  }
-
-  const place = (x, y, scale) => 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + scale + ')';
-  const rotate = (rx, ry, rz) => 'perspective(1720px) rotateZ(' + rz + 'deg) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
-
   // Only these surfaces use the light angle. Small changes can wait while
   // browsing, but inspection and the resting pose always use the exact angle.
   let scrollTimer;
   function reflect(model, ry, rz, moving = false) {
-    const degrees = 132 + ry * .65 + rz * .4;
+    const degrees = light(ry, rz);
     if (model.shine === degrees || (moving && Math.abs(model.shine - degrees) < 10)) return;
     model.shine = degrees;
     model.lid.style.setProperty('--shine', degrees + 'deg');
@@ -213,20 +173,7 @@
     size = Math.min(w * (open ? .418 : .73), h * (open ? .435 : .493));
     center = inspect ? h * (phone ? .44 : .49) : shelf ? h * (phone ? .385 : .475) : cy;
     positionCases(drag?.position ?? current);
-    const year = albums[current].year;
-    if (year !== rulerYear || shelf !== rulerShelf) {
-      rulerYear = year;
-      rulerShelf = shelf;
-      years.forEach((tick, y) => {
-        const d = y - year;
-        const x = shelf ? 1.2 * d * d : 64 * d;
-        const yOffset = shelf ? d * 56 : -.4 * d * d;
-        tick.style.transform = 'translate(' + x + 'px,' + yOffset + 'px) rotate(' + (shelf ? -2.4 : -.72) * d + 'deg)';
-        if (year === y) tick.setAttribute('aria-current', 'true');
-        else tick.removeAttribute('aria-current');
-        tick.tabIndex = y === albums[current].year ? 0 : -1;
-      });
-    }
+    years.update(albums[current].year, shelf);
     const length = albums[current].title.length;
     const factor = length > 22 ? .72 : length > 17 ? .86 : 1;
     find('.disc-info').style.setProperty('--title-size', Math.min(94, w * (phone ? .091 : .052) * factor, h * .094) + 'px');
@@ -258,90 +205,6 @@
     el.setAttribute('aria-label', verb + ' · ' + albums[i].title);
   }
 
-  let outgoing, focusIn, noteMotion, noteTarget = '';
-  let noteSequence = 0;
-  function clearTitleMotion() {
-    outgoing?.remove();
-    outgoing = null;
-    focusIn?.cancel();
-    focusIn = null;
-  }
-
-  function changeTitle(title) {
-    if (titleButton.textContent === title) return;
-    // While both titles are defocused, retarget the incoming text in place.
-    if (titleButton.textContent && !outgoing && !reduced.matches && titleButton.animate) {
-      const style = getComputedStyle(titleButton);
-      const old = document.createElement('span');
-      old.className = 'disc-title-out';
-      old.setAttribute('aria-hidden', 'true');
-      old.textContent = titleButton.textContent;
-      old.style.fontSize = style.fontSize;
-      old.style.letterSpacing = style.letterSpacing;
-      old.style.width = style.width;
-      const start = {filter: style.filter, opacity: style.opacity};
-      outgoing = old;
-      titleButton.after(old);
-      const fade = old.animate([
-        start,
-        {filter: 'blur(.095em)', opacity: Math.min(.84, +start.opacity), offset: .52},
-        {filter: 'blur(.18em)', opacity: 0}
-      ], {duration: 260, easing: 'cubic-bezier(.42,0,.65,1)', fill: 'forwards'});
-      fade.onfinish = () => {
-        old.remove();
-        if (outgoing === old) outgoing = null;
-      };
-      focusIn?.cancel();
-      focusIn = titleButton.animate([
-        {filter: 'blur(.18em)', opacity: 0},
-        {filter: 'blur(.085em)', opacity: .85, offset: .38},
-        {filter: 'blur(0)', opacity: 1}
-      ], {delay: 108, duration: 387, easing: 'cubic-bezier(.32,0,.2,1)', fill: 'backwards'});
-    }
-    titleButton.textContent = title;
-    titleButton.title = title;
-  }
-
-  function changeNote(note) {
-    if (note === noteTarget && note === noteElement.textContent) return;
-    noteTarget = note;
-    const sequence = ++noteSequence;
-    noteMotion?.cancel();
-    noteMotion = null;
-    if (reduced.matches || !noteElement.animate || !noteElement.textContent || !noteElement.offsetWidth) {
-      noteElement.textContent = note;
-      return;
-    }
-    const fade = noteElement.animate([
-      {filter:'blur(0)', opacity:1},
-      {filter:'blur(.06em)', opacity:.78, offset:.48},
-      {filter:'blur(.16em)', opacity:0}
-    ], {duration:180, easing:'cubic-bezier(.42,0,.65,1)', fill:'forwards'});
-    noteMotion = fade;
-    fade.onfinish = () => {
-      if (sequence !== noteSequence) return;
-      fade.cancel();
-      noteElement.textContent = note;
-      const reveal = noteElement.animate([
-        {filter:'blur(.14em)', opacity:0},
-        {filter:'blur(.07em)', opacity:.82, offset:.36},
-        {filter:'blur(0)', opacity:1}
-      ], {duration:360, easing:'cubic-bezier(.32,0,.2,1)'});
-      noteMotion = reveal;
-      reveal.onfinish = () => {
-        reveal.cancel();
-        if (sequence === noteSequence) noteMotion = null;
-      };
-    };
-  }
-
-  function clearNoteMotion() {
-    noteSequence++;
-    noteMotion?.cancel();
-    noteMotion = null;
-    noteElement.textContent = noteTarget;
-  }
-
   function updateCaption() {
     const album = albums[current];
     changeTitle(album.title);
@@ -359,7 +222,7 @@
     updateCaption();
     layout();
     if (focus) models[current].el.focus({preventScroll:true});
-    if (onYear) years.get(albums[current].year).focus({preventScroll:true});
+    if (onYear) years.focus(albums[current].year);
   }
 
   function setInspection(value) {
@@ -493,11 +356,27 @@
     render();
   }
 
-  sheet.addEventListener('close', stopPreview);
+  // Switching sections dismisses the modal layer only. Keep the live audio node.
+  let suspended = false, sectionClose = false;
+  sheet.addEventListener('close', () => {
+    if (!sectionClose) stopPreview();
+    sectionClose = false;
+  });
+  root.addEventListener('collectionleave', () => {
+    if (drag) endDrag({pointerId:drag.id, pointerType:'touch', type:'pointercancel'});
+    if (sheet.open) {
+      suspended = sectionClose = true;
+      sheet.close();
+    }
+  });
+  root.addEventListener('collectionenter', () => {
+    if (suspended) {
+      suspended = false;
+      sheet.showModal();
+    }
+  });
   stage.addEventListener('focusin', finishEntrance);
   reduced.addEventListener('change', finishEntrance);
-  reduced.addEventListener('change', clearTitleMotion);
-  reduced.addEventListener('change', clearNoteMotion);
   let suppressClick = false;
   root.addEventListener('click', event => {
     if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();
@@ -563,7 +442,10 @@
       yaw = drag.yaw + dx * .65;
       pitch = Math.max(-85, Math.min(85, drag.pitch - dy * .5));
     } else if (event.pointerType !== 'mouse') {
-      drag.position = clamp(current - dx / Math.min(145, width / 4));
+      // An upward swipe belongs to collection navigation, even if it drifts.
+      drag.axis ||= Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      if (drag.axis === 'y') return;
+      drag.position = clamp(current - dx / dragDistance(width));
     } else return;
     if (!dragFrame) dragFrame = requestAnimationFrame(drawDrag);
   });
@@ -588,29 +470,15 @@
   scene.addEventListener('pointercancel', endDrag);
   scene.addEventListener('lostpointercapture', endDrag);
 
-  // Separate mouse notches from small, decaying trackpad deltas.
-  let accumulated = 0, lastWheel = -Infinity, lastStep = -Infinity, lastDelta = 0;
   stage.addEventListener('wheel', event => {
     if (inspect || drag || event.ctrlKey || event.metaKey || sheet.open || !event.deltaY ||
         Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    if (!event.target.closest?.('.jewel[data-visible]')) return;
     event.preventDefault();
     if (root.hasAttribute('data-loading')) return;
-    const delta = event.deltaY;
-    const now = event.timeStamp;
-    const fresh = now - lastWheel > 155 || lastDelta * delta < 0;
-    const notch = event.deltaMode !== 0 || Math.abs(delta) >= 80;
-    const tail = now - lastWheel < 45 && Math.abs(delta) < Math.abs(lastDelta);
-    lastWheel = now;
-    lastDelta = delta;
-    if (fresh) {
-      accumulated = 0;
-      lastStep = -Infinity;
-    } else if (now - lastStep < (notch ? 45 : 230) || (tail && !accumulated)) return;
-    accumulated += delta;
-    if (!notch && Math.abs(accumulated) < 38) return;
-    accumulated = 0;
-    lastStep = now;
-    const next = clamp(current + Math.sign(delta));
+    const step = wheelStep(event, event.deltaY);
+    if (!step) return;
+    const next = clamp(current + step);
     if (next === current) return;
     clearTimeout(scrollTimer);
     scrollTimer = reduced.matches ? 0 : setTimeout(settleLight, 165);
@@ -618,8 +486,8 @@
   }, {passive:false});
 
   document.addEventListener('keydown', event => {
-    if (root.hasAttribute('data-loading') || sheet.open || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || drag) return;
-    if (event.target !== document.body && !root.contains(event.target)) return;
+    if (root.inert || root.hasAttribute('data-loading') || sheet.open || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || drag) return;
+    if (event.target !== document.body && !root.contains(event.target) && !event.target.closest('.collection-switch')) return;
     if (event.target.closest('audio, input, textarea, [contenteditable]')) return;
     if (event.key === 'Escape' && inspect) setInspection(false);
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -632,13 +500,6 @@
     } else return;
     event.preventDefault();
   });
-
-  // A fling on the stage can otherwise swallow the next tap on a control.
-  stage.addEventListener('touchmove', event => {
-    if (event.cancelable && event.touches.length === 1 && scene.contains(event.target)) {
-      event.preventDefault();
-    }
-  }, {passive:false});
 
   function finishLoading() {
     if (!root.hasAttribute('data-loading')) return;

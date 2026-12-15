@@ -97,7 +97,7 @@
   }
 
   /* ── 面板切换 ── */
-  var sections = ['dashboard', 'posts', 'archive', 'comments', 'users', 'media', 'music', 'perception', 'settings', 'platform', 'player'];
+  var sections = ['dashboard', 'posts', 'archive', 'comments', 'users', 'media', 'music', 'perception', 'perception-films', 'settings', 'platform', 'player'];
 
   var perceptionEditor;
   function openPerceptionEditor() {
@@ -116,6 +116,23 @@
     }
   }
 
+  var perceptionFilmsEditor;
+  function openPerceptionFilmsEditor() {
+    if (repositoryMode || !adminProfile || adminProfile.role !== 'superadmin' || adminProfile.account_status !== 'active') return;
+    var panel = document.querySelector('[data-admin-panel="perception-films"]');
+    if (!perceptionFilmsEditor) {
+      perceptionFilmsEditor = import(panel.dataset.editor).then(function (module) {
+        return module.mount(panel, {
+          path: '/repos/' + GH_REPO + '/contents/data/perception-films.json',
+          ghFetch, getGhToken, base64Decode, base64Encode, updateGhAuthStatus, showToast
+        });
+      }).catch(function (error) {
+        perceptionFilmsEditor = null;
+        showError('影视编辑器加载失败，请重试。' + errorText(error), 'filmAdminError');
+      });
+    }
+  }
+
   function switchSection(name) {
     sections.forEach(function (section) {
       var panel = document.querySelector('[data-admin-panel="' + section + '"]');
@@ -128,6 +145,7 @@
     if (name === 'media') loadMedia().catch(function (error) { showError(errorText(error), 'adminMediaError'); });
 
     if (name === 'perception') openPerceptionEditor();
+    if (name === 'perception-films') openPerceptionFilmsEditor();
 
     // Load data when switching to music panel
     if (name === 'music' && typeof loadMusicLibrary === 'function') {
@@ -3054,6 +3072,7 @@
 
         await loadDashboard();
         if (window.location.hash === '#perception') switchSection('perception');
+        if (window.location.hash === '#perception-films') switchSection('perception-films');
         loadNavBehaviorConfig();
         updateGhAuthStatus();
       } catch (error) {

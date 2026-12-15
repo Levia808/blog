@@ -1,0 +1,86 @@
+{{- $script := resources.Get "js/perception-films.js" | fingerprint -}}
+{{- $style := resources.Get "css/perception-films.css" | minify | fingerprint -}}
+<section id="film-collection" class="film-archive collection-surface" aria-label="感知 · 影视收藏" data-view="wave" inert
+  data-start="{{ .startIndex }}" data-module="{{ $script.RelPermalink }}" data-sheet="{{ $style.RelPermalink }}">
+  <script type="application/json" id="film-data">{{ .films | jsonify | safeJS }}</script>
+  {{- if .films }}
+  <div class="disc-stage film-stage">
+    <header class="disc-bar">
+      <div class="disc-modes" role="group" aria-label="录像带陈列方式">
+        <button type="button" data-mode="wave" aria-pressed="true">Wave</button>
+        <button type="button" data-mode="shelf" aria-pressed="false">Shelf</button>
+      </div>
+    </header>
+    <div class="disc-scene film-rack" role="group" aria-label="录像带陈列"></div>
+    <div class="disc-ruler" role="group" aria-label="按上映年份浏览"></div>
+    <div class="disc-caption">
+      <div class="disc-info" aria-live="polite" aria-atomic="true">
+        <h2><button type="button" data-film-action="details" data-film-title></button></h2>
+        <p class="film-meta"></p>
+      </div>
+      <p class="disc-note"></p>
+      <div class="disc-controls">
+        <button type="button" data-film-action="previous" aria-label="上一部影片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+        <button type="button" data-film-action="next" aria-label="下一部影片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        <button type="button" data-film-action="details" aria-expanded="false" aria-controls="film-detail">影片资料</button>
+      </div>
+    </div>
+    <article class="film-detail" id="film-detail" aria-labelledby="film-detail-title" inert>
+      <button type="button" data-film-action="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>返回</button>
+      <button type="button" data-film-action="flip" aria-pressed="false">翻面</button>
+      <h2 id="film-detail-title"></h2>
+      <p class="film-byline"></p>
+      <dl class="film-facts"></dl>
+      <p class="film-note"></p>
+      <div class="film-backdrops"></div>
+      <nav class="film-links" aria-label="相关资料"></nav>
+      <small data-poster-credit hidden></small>
+      {{- with and hugo.IsServer (resources.Get "perception/films/preview/tmdb.svg") }}
+      <footer class="film-credit" hidden>
+        <a href="https://www.themoviedb.org" rel="noopener noreferrer" target="_blank">
+          <img data-src="{{ (. | fingerprint).RelPermalink }}" alt="TMDB" width="80" height="11">
+        </a>
+        <p>海报来源 · TMDB<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      </footer>
+      {{- end }}
+    </article>
+  </div>
+  <template id="film-object-template">
+    <button type="button" class="film-object" tabindex="-1">
+      <span class="vhs" aria-hidden="true">
+        <span class="vhs-tape">
+          <span class="tape-face">
+            <span class="tape-guard"></span>
+            <span class="tape-bed">
+              {{- range seq 2 }}
+              <span class="tape-window"><i class="tape-reel"></i></span>
+              {{- end }}
+              <span class="tape-label"><small>VHS</small><b data-title></b><em></em><small data-code></small></span>
+            </span>
+            <i></i><i></i><i></i><i></i>
+          </span>
+          <span class="tape-back"><i></i><i></i><b>VHS</b></span>
+          <span class="tape-edge"></span><span class="tape-edge tape-end"></span>
+          <span class="tape-top"></span><span class="tape-top tape-bottom"></span>
+        </span>
+        <span class="vhs-back"></span>
+        <span class="vhs-lip"></span><span class="vhs-cap"></span><span class="vhs-cap vhs-bottom"></span>
+        <span class="vhs-spine"><b>VHS</b><strong data-title></strong><small data-year></small></span>
+        <span class="vhs-print">
+          <span class="vhs-leader"><b>VHS</b><small data-code></small></span>
+          <span class="vhs-art"><strong data-title></strong><img alt="" draggable="false" hidden></span>
+          <span class="vhs-footer"><span data-credit></span><b data-year></b></span>
+        </span>
+        <span class="vhs-shell"><i></i><i></i></span>
+      </span>
+    </button>
+  </template>
+  {{- else }}
+  <p class="disc-empty">暂无公开影片</p>
+  {{- end }}
+</section>
+<noscript>
+  <section class="film-static"><h2>影视收藏</h2>
+    {{- range .films }}<p>{{ .title }} · {{ .year }} · {{ delimit .director " / " }}</p>{{ end -}}
+  </section>
+</noscript>

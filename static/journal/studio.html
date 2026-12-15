@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' http://127.0.0.1:4197; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"
+    />
+    <title>影视杂志 · 编辑</title>
+    <link rel="stylesheet" href="/fonts/Space_Grotesk.css" />
+    <link rel="stylesheet" href="studio.css" />
+    <script src="studio.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <button id="exit">影视管理</button>
+      <select aria-label="当前电影" id="films"></select>
+      <span id="status" role="status">正在校验身份…</span>
+      <button id="undo">撤销</button><button id="redo">重做</button> <button id="save">保存草稿</button
+      ><button id="preview">整页预览</button><button id="review" class="primary">发布审核</button>
+    </header>
+    <main hidden>
+      <aside id="left">
+        <div class="row"><strong>内容目录</strong><span id="count"></span></div>
+        <div id="outline"></div>
+        <div class="row">
+          <select id="newType" aria-label="新增类型"></select
+          ><button id="add" class="primary">添加</button>
+        </div>
+        <button id="templates">模板与历史</button>
+      </aside>
+      <section id="desk">
+        <nav>
+          <button id="contents">目录</button><button id="desktop">桌面</button><button id="mobile">手机</button
+          ><button id="properties">属性</button>
+        </nav>
+        <div class="paper"><iframe id="page" title="杂志实时预览" sandbox="allow-same-origin"></iframe></div>
+      </section>
+      <aside id="right">
+        <nav id="tabs">
+          <button data-tab="block">编辑</button><button data-tab="layout">版式</button
+          ><button data-tab="theme">主题</button><button data-tab="media">图片</button><button data-tab="sources">来源</button
+          ><button data-tab="jobs">AI 任务</button>
+        </nav>
+        <div id="panel"></div>
+      </aside>
+    </main>
+    <dialog id="drawer">
+      <div class="row">
+        <h2></h2>
+        <button id="dismiss">关闭</button>
+      </div>
+      <div id="sheet"></div>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,137 @@
+{{- $source := index hugo.Data "perception-films" -}}
+{{- if not $source -}}
+  {{- $source = dict "startIndex" 0 "films" (slice) -}}
+{{- end -}}
+{{- $films := slice -}}
+{{- $sourceStart := int ($source.startIndex | default 0) -}}
+{{- $selectedID := "" -}}
+{{- if and (ge $sourceStart 0) (lt $sourceStart (len $source.films)) -}}
+  {{- $selectedID = string (index $source.films $sourceStart).id -}}
+{{- end -}}
+{{- $startIndex := 0 -}}
+{{- $seen := dict -}}
+{{- $mediaOrigin := site.Params.pagesMediaOrigin | default "https://blog-go3.pages.dev" -}}
+{{- range $index, $film := $source.films -}}
+  {{- $id := string ($film.id | default "") -}}
+  {{- $title := string ($film.title | default "") -}}
+  {{- $kind := string ($film.kind | default "movie") -}}
+  {{- $year := int ($film.year | default 0) -}}
+  {{- if and (ne $id "") (ne $title "") (not (index $seen $id)) (ge $year 1800) (le $year 2200) (in (slice "movie" "series" "animation" "documentary" "short") $kind) -}}
+    {{- $seen = merge $seen (dict $id true) -}}
+    {{- if not $film.hidden -}}
+      {{- $cover := "" -}}
+      {{- $visual := $film.visual | default dict -}}
+      {{- $posters := $visual.posters | default dict -}}
+      {{- $public := dict -}}
+      {{- $legacy := $film.cover | default "" -}}
+      {{- if and (not $legacy) $film.asset -}}
+        {{- if reflect.IsMap $film.asset -}}{{- $legacy = $film.asset.url -}}
+        {{- else if in $film.asset "/media/" -}}{{- $legacy = $film.asset -}}{{- end -}}
+      {{- end -}}
+      {{- range $side := slice "front" "back" -}}
+        {{- $entry := index $posters $side | default dict -}}
+        {{- $url := $entry.url | default "" -}}
+        {{- if and (not $url) (eq $side "back") -}}{{- $url = or $film.backCover $film.backPoster $visual.backCover "" -}}{{- end -}}
+        {{- $path := strings.TrimPrefix $mediaOrigin $url -}}
+        {{- $approved := or (not $entry.assetId) (and (eq $entry.reviewed true) (findRE "^[a-f0-9]{64}$" $entry.assetId) (hasSuffix $url (printf "/%s.webp" $entry.assetId))) -}}
+        {{- if and $approved (findRE "^/media/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+$" $path) -}}
+          {{- if eq $side "front" }}{{ $legacy = $url }}{{ end -}}
+          {{- $focus := $entry.focalPoint | default dict -}}
+          {{- $public = merge $public (dict $side (dict "url" $url "fit" (cond (eq $entry.fit "cover") "cover" "contain") "focalPoint" (dict "x" $focus.x "y" $focus.y) "credit" ($entry.credit | default ""))) -}}
+        {{- else if and (eq $side "front") $entry.assetId (eq $legacy $url) -}}{{ $legacy = "" }}
+        {{- end -}}
+      {{- end -}}
+      {{- with $legacy -}}
+        {{- if hasPrefix . "/" -}}
+          {{- if hasPrefix . "/media/" }}{{ $cover = . }}{{ end -}}
+        {{- else -}}
+          {{- $parsed := urls.Parse . -}}
+          {{- $origin := urls.Parse $mediaOrigin -}}
+          {{- if and (eq $parsed.Scheme "https") (eq $parsed.Host $origin.Host) (hasPrefix $parsed.Path "/media/") (not $parsed.User) -}}
+            {{- $cover = . -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $preview := false -}}
+      {{- $thumb := "" -}}
+      {{- $print := slice -}}
+      {{- $settings := (default dict $film.visual).paperWear | default dict -}}
+      {{- if and $cover $film.collectionPoster (eq $film.posterDerivatives true) (eq $settings.enabled true) (eq $settings.algorithmVersion 1) -}}
+        {{- $asset := $film.collectionPoster -}}
+        {{- if and (eq $asset.source $cover) (eq $asset.configHash (crypto.SHA256 ($settings | jsonify))) -}}
+          {{- range slice $asset.full $asset.thumb -}}
+            {{- $path := strings.TrimPrefix $mediaOrigin . -}}
+            {{- if findRE "^/media/([a-zA-Z0-9_-]+/)+[a-f0-9]{64}-(full|thumb)[.]webp$" $path -}}
+              {{- $print = $print | append . -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if and (not $cover) (findRE `^[a-z0-9][a-z0-9-]{0,79}$` $id) -}}
+        {{- $art := resources.Get (printf "perception/films/covers/%s.webp" $id) -}}
+        {{- /* Test art belongs to the local preview only. Never ship it with the site. */ -}}
+        {{- if and (not $art) hugo.IsServer -}}
+          {{- $art = resources.Get (printf "perception/films/preview/%s.jpg" $id) -}}
+          {{- if $art }}{{ $preview = true }}{{ end -}}
+        {{- end -}}
+        {{- with $art -}}
+          {{- $cover = (.Fit "960x1440 webp q88" | fingerprint).RelPermalink -}}
+          {{- $thumb = (.Fit "400x600 webp q87" | fingerprint).RelPermalink -}}
+          {{- if and hugo.IsServer $preview -}}
+            {{- with resources.Get (printf "perception/films/preview/paper/%s.json" $id) -}}
+              {{- with (try (transform.Unmarshal .)).Value -}}
+                {{- if and .config.enabled (eq .config.algorithmVersion 1) (eq .sourceHash (crypto.SHA256 $art.Content)) (eq .inputHash (crypto.SHA256 ($settings | jsonify))) -}}
+                  {{- range slice .full .thumb -}}
+                    {{- if and . (findRE "^[a-f0-9]{64}-(full|thumb)[.]webp$" .) -}}
+                      {{- with resources.Get (printf "perception/films/preview/paper/%s" .) -}}
+                        {{- $print = $print | append .RelPermalink -}}
+                      {{- end -}}
+                    {{- end -}}
+                  {{- end -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $backdrops := slice -}}
+      {{- range $film.backdrops -}}
+        {{- if hasPrefix . "/media/" -}}
+          {{- $backdrops = $backdrops | append . -}}
+        {{- else -}}
+          {{- $parsed := urls.Parse . -}}
+          {{- $origin := urls.Parse $mediaOrigin -}}
+          {{- if and (eq $parsed.Scheme "https") (eq $parsed.Host $origin.Host) (hasPrefix $parsed.Path "/media/") (not $parsed.User) -}}
+            {{- $backdrops = $backdrops | append . -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- $directors := slice -}}
+      {{- if reflect.IsSlice $film.director -}}
+        {{- $directors = $film.director -}}
+      {{- else if $film.director -}}
+        {{- $directors = slice $film.director -}}
+      {{- end -}}
+      {{- $style := dict "medium" "vhs" "spineColor" $visual.spineColor "textColor" $visual.textColor "wearIntensity" $visual.wearIntensity "posters" $public -}}
+      {{- $clean := dict "id" $id "title" $title "kind" $kind "year" $year "director" $directors "cover" $cover "thumb" $thumb "previewPoster" $preview "backdrops" $backdrops "visual" $style -}}
+      {{- range $field := slice "originalTitle" "runtime" "tmdbId" "tmdbType" "genres" "note" "caption" "watchedAt" "favorite" "detail" "relatedArticles" "relatedArticleTitles" -}}
+        {{- with index $film $field -}}{{- $clean = merge $clean (dict $field .) -}}{{- end -}}
+      {{- end -}}
+      {{- $links := slice -}}
+      {{- range $film.links -}}{{- $links = $links | append (dict "label" .label "url" .url) -}}{{- end -}}
+      {{- $clean = merge $clean (dict "links" $links) -}}
+      {{- if eq (len $print) 2 -}}
+        {{- $clean = merge $clean (dict "originalPoster" $cover "originalThumb" $thumb "cover" (index $print 0) "thumb" (index $print 1)) -}}
+      {{- end -}}
+      {{- if eq $id $selectedID }}{{ $startIndex = len $films }}{{ end -}}
+      {{- if and (findRE "^[a-z0-9][a-z0-9-]{0,79}$" $id) (or (resources.Get (printf "film-journal/editions/%s/index.json" $id)) (and hugo.IsServer (resources.Get (printf "film-journal/proof/%s/index.json" $id)))) -}}
+        {{- $clean = merge $clean (dict "journal" (printf "/journal/%s/" $id)) -}}
+      {{- end -}}
+      {{- $films = $films | append $clean -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if ge $startIndex (len $films) -}}
+  {{- $startIndex = 0 -}}
+{{- end -}}
+{{- return (dict "films" $films "startIndex" $startIndex) -}}

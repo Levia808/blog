@@ -813,7 +813,15 @@ async function handleSong(req, res, url) {
   send(res, 200, payload);
 }
 
+// Opt-in only on a host with private persistent storage and the journal dependencies.
+const journal = process.env.JOURNAL_ENABLED === 'yes' ? require('./journal/service.cjs') : null;
+const editorial = journal && journal.create(journal.configuration(process.env));
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/api/journal/')) {
+    if (editorial) return editorial.handle(req, res);
+    res.writeHead(404);
+    return res.end();
+  }
   const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
   if (req.method === 'OPTIONS') {
     send(res, 204, {});

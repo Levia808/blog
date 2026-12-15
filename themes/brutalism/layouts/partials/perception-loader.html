@@ -1,0 +1,43 @@
+    <div class="disc-loading{{ if .film }} film-loading{{ end }}" role="status"{{ if .film }} hidden{{ end }}>
+      <div class="press-art" aria-hidden="true">
+        <svg viewBox="0 0 320 336" fill="none">
+          <defs>
+            <g id="press-{{ .id }}">
+              {{- if .film }}
+              <rect x="32" y="97" width="256" height="142" rx="7" fill="currentColor"/>
+              <g stroke="var(--paper)">
+                <path d="M33 119H287M46 107h110m100 0h17" stroke-width="2"/>
+                <rect x="48" y="138" width="224" height="72" rx="6"/>
+                {{- range slice 94 226 }}
+                <circle cx="{{ . }}" cy="174" r="26" stroke-width="8" stroke-dasharray="2 2"/>
+                <circle cx="{{ . }}" cy="174" r="17" stroke-width="3"/>
+                <circle cx="{{ . }}" cy="174" r="6" fill="var(--paper)"/>
+                {{- end }}
+                <path d="M135 153h50v42h-50zM142 162h36m-36 8h36m-36 8h18M46 223h110m100 0h17"/>
+              </g>
+              {{- else }}
+              <circle cx="160" cy="168" r="128" fill="currentColor"/>
+              <g stroke="var(--paper)" stroke-width=".85" opacity=".7">
+                {{- range seq 25 }}
+                <circle cx="160" cy="168" r="{{ add 48 (mul . 3) }}"/>
+                {{- end }}
+              </g>
+              <circle cx="160" cy="168" r="45" fill="var(--paper)"/>
+              <circle cx="160" cy="168" r="13" stroke="currentColor"/>
+              <circle cx="160" cy="168" r="5" fill="currentColor"/>
+              <path d="M160 127v8m0 66v8M119 168h8m66 0h8" stroke="currentColor"/>
+              <path d="M34 168h76m100 0h76" stroke="var(--paper)" stroke-width="2"/>
+              {{- end }}
+            </g>
+            {{- range seq 0 15 }}
+            <clipPath id="press-{{ $.id }}-slot-{{ . }}"><rect x="{{ add 32 (mul . 16) }}" width="16" height="336"/></clipPath>
+            {{- end }}
+          </defs>
+          <path d="M19 40h14M26 33v14m261-7h14m-7-7v14M19 296h14m-7-7v14m261-7h14m-7-7v14" stroke="currentColor" opacity=".54"/>
+          {{- range seq 0 15 }}
+          <g class="press-strip" style="--slot: {{ . }}"><g clip-path="url(#press-{{ $.id }}-slot-{{ . }})"><use href="#press-{{ $.id }}"/></g></g>
+          {{- end }}
+        </svg>
+      </div>
+      <div class="press-caption"><span>感知</span><span>正在载入{{ if .film }}录像带{{ else }}唱片{{ end }}</span><strong>00 / {{ printf "%02d" .count }}</strong></div>
+    </div>

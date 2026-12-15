@@ -24,9 +24,10 @@
       <a href="#" data-admin-section="media"><span class="dm-idx">06</span>媒体库<span class="dm-arr">››</span></a>
       <a href="#" data-admin-section="music"><span class="dm-idx">07</span>音乐库<span class="dm-arr">››</span></a>
       <a href="#" data-admin-section="perception"><span class="dm-idx">08</span>感知-专辑<span class="dm-arr">››</span></a>
-      <a href="#" data-admin-section="settings"><span class="dm-idx">09</span>系统设置<span class="dm-arr">››</span></a>
-      <a href="#" data-admin-section="platform"><span class="dm-idx">10</span>平台管理<span class="dm-arr">›››</span></a>
-      <a href="#" data-admin-section="player"><span class="dm-idx">11</span>播放器配置<span class="dm-arr">››</span></a>
+      <a href="#" data-admin-section="perception-films"><span class="dm-idx">09</span>感知-影视<span class="dm-arr">››</span></a>
+      <a href="#" data-admin-section="settings"><span class="dm-idx">10</span>系统设置<span class="dm-arr">››</span></a>
+      <a href="#" data-admin-section="platform"><span class="dm-idx">11</span>平台管理<span class="dm-arr">›››</span></a>
+      <a href="#" data-admin-section="player"><span class="dm-idx">12</span>播放器配置<span class="dm-arr">››</span></a>
     </nav>
     <div class="drawer-user">
       <a href="{{ "profile/" | relLangURL }}"><span class="dm-idx">•</span>个人主页</a>
@@ -53,6 +54,7 @@
           <a href="#" class="an-item" data-admin-section="media"><span class="an-dot"></span>媒体库</a>
           <a href="#" class="an-item" data-admin-section="music"><span class="an-dot"></span>音乐库</a>
           <a href="#" class="an-item" data-admin-section="perception"><span class="an-dot"></span>感知-专辑</a>
+          <a href="#" class="an-item" data-admin-section="perception-films"><span class="an-dot"></span>感知-影视</a>
           <a href="#" class="an-item" data-admin-section="settings"><span class="an-dot"></span>系统设置</a>
           <a href="#" class="an-item" data-admin-section="platform"><span class="an-dot"></span>平台管理</a>
           <a href="#" class="an-item" data-admin-section="player"><span class="an-dot"></span>播放器配置</a>
@@ -236,6 +238,7 @@
         </section>
 
         {{ partial "admin-perception.html" . }}
+        {{ partial "admin-perception-films.html" . }}
 
         <section class="admin-panel" data-admin-panel="settings" hidden>
           <div class="an-head">

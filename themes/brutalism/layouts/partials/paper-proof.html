@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>封套校样 · 感知</title>
+  <link rel="stylesheet" href="/css/admin-modern.css">
+</head>
+<body class="admin-modern-dark paper-proof">
+  <main class="film-admin">
+    <div class="film-admin-section">
+      <h1>封套校样</h1>
+      <a href="/perception/#film-collection" target="_blank" rel="noopener">查看录像带</a>
+    </div>
+    <label>本地测试片单
+      <select id="paper-films">
+        {{- range (partialCached "perception-film-catalog.html" .).films }}
+          {{- if .previewPoster }}<option value="{{ .id }}" data-image="{{ .originalPoster | default .cover }}">{{ .title }}</option>{{ end }}
+        {{- end }}
+      </select>
+    </label>
+    <fieldset id="paper-workspace" disabled>
+      {{ partial "admin-paper-wear.html" (dict "proof" true) }}
+    </fieldset>
+    <div class="film-admin-section">
+      <p class="hint" id="proof-status" role="status">仅保存到本机，切换影片前请保存改动。</p>
+      <button class="btn btn-primary" type="button" id="paper-save" disabled>保存本地校样</button>
+    </div>
+    <p class="hint">测试海报来源 · TMDB<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  </main>
+  <script src="/js/perception-films-data.js"></script>
+  <script type="module" src="{{ (resources.Get "js/perception-paper-proof.js" | fingerprint).RelPermalink }}"></script>
+</body>
+</html>

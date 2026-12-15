@@ -45,5 +45,6 @@
 <script defer src="{{ "js/profile.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/profile.js" "static/js/profile.js" }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "admin") }}
+<script defer src="{{ "js/perception-films-data.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/perception-films-data.js" "static/js/perception-films-data.js" }}"></script>
 {{- if fileExists "static/js/admin.js" }}<script defer src="{{ "js/admin.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/admin.js" "static/js/admin.js" }}"></script>{{ end }}
 {{- end }}

@@ -1,0 +1,105 @@
+{{- $editor := resources.Get "js/perception-films-admin.js" | fingerprint -}}
+{{- $connected := or hugo.IsServer site.Params.journalEnabled -}}
+<section class="admin-panel film-admin"{{ if not $connected }} data-journal-offline{{ end }} data-admin-panel="perception-films" data-editor="{{ $editor.RelPermalink }}" hidden>
+  <div class="an-head">
+    <div><p class="an-head-sub" id="filmAdminCount">影视档案</p><h3>感知-影视</h3></div>
+    <div class="an-actions">
+      <a class="btn" href="{{ "perception/#film-collection" | relLangURL }}" target="_blank" rel="noopener">查看前台</a>
+      <button class="btn" id="filmAdminAuth" type="button">GitHub 授权</button>
+      <button class="btn" id="filmAdminReload" type="button">重新加载</button>
+      <button class="btn btn-primary" id="filmAdminSave" type="button" disabled>保存并发布</button>
+    </div>
+  </div>
+  <p id="filmAdminStatus" role="status">正在读取影视资料…</p>
+  <p class="auth-error" id="filmAdminError" role="alert" hidden></p>
+  <fieldset id="filmAdminWorkspace" class="film-admin-workspace" disabled hidden>
+    <div class="film-admin-collection">
+      <div class="film-admin-actions">
+        <button class="btn btn-primary" type="button" data-film-new>＋ 添加影片</button>
+        <button class="btn" type="button" data-film-new-kind="series">＋ 添加剧集</button>
+      </div>
+      <input class="input-modern" type="search" id="filmAdminQuery" placeholder="搜索影片、导演或类型" aria-label="搜索影视作品">
+      <div id="filmAdminList" aria-label="影视作品列表"></div>
+    </div>
+
+    <div class="film-admin-editor" id="filmAdminEditor" hidden>
+      <div class="film-admin-actions film-admin-edit-actions">
+        <label><input type="checkbox" data-film-field="visible"> 前台显示</label>
+        <button class="btn" type="button" id="filmAdminJournal"{{ if not $connected }} disabled{{ end }}>编辑电影专题</button>
+        <button class="btn" type="button" id="filmAdminStart" data-film-action="start">设为默认影片</button>
+        <button class="btn" type="button" data-film-action="move-up">前移</button>
+        <button class="btn" type="button" data-film-action="move-down">后移</button>
+        <button class="btn" type="button" data-film-action="delete">删除</button>
+      </div>
+
+      <div class="film-admin-media">
+        <div class="film-admin-cover-preview">
+          <img id="filmAdminCoverPreview" alt="影片封面预览" width="180" height="270" hidden>
+          <div id="filmAdminCoverPlaceholder" aria-hidden="true"><span>VHS</span></div>
+          <input type="file" id="filmAdminCoverInput" accept="image/jpeg,image/png,image/webp" hidden>
+          <button class="btn" type="button" id="filmAdminCoverChoose">上传 / 替换封面</button>
+        </div>
+        <div class="film-admin-fields">
+          <label>影片名称<input data-film-field="title" maxlength="160" required></label>
+          <label>原始名称<input data-film-field="originalTitle" maxlength="200"></label>
+          <label>稳定 ID<input data-film-field="id" maxlength="80" required></label>
+          <label>TMDB ID<input data-film-field="tmdbId" inputmode="numeric" maxlength="16"></label>
+          <label>年份<input data-film-field="year" type="number" min="1800" max="2200" required></label>
+          <label>类型<select data-film-field="kind"><option value="movie">电影</option><option value="series">剧集</option><option value="animation">动画</option><option value="documentary">纪录片</option><option value="short">短片</option></select></label>
+          <label>片长（分钟）<input data-film-field="runtime" type="number" min="0" max="1200"></label>
+          <label>导演 / 主创<textarea data-film-field="director" rows="2" placeholder="每行一位主创"></textarea></label>
+          <label class="film-admin-wide">类型标签<input data-film-field="genres" placeholder="科幻、剧情"></label>
+          <label class="film-admin-wide">列表短文案<textarea data-film-field="note" rows="2" maxlength="1000"></textarea></label>
+          <label class="film-admin-wide">公开观影手记<textarea data-film-field="detail" rows="6" maxlength="20000"></textarea></label>
+          <label>观影日期<input data-film-field="watchedAt" type="date"></label>
+          <label class="film-admin-check"><input type="checkbox" data-film-field="favorite"> 标记为收藏</label>
+          <label>侧脊颜色<input data-film-visual="spineColor" type="color" value="#454545"></label>
+          <label>文字颜色<input data-film-visual="textColor" type="color" value="#e3e0d8"></label>
+          <label>盒面细纹<input data-film-visual="wearIntensity" type="number" min="0" max="0.4" step="0.01"></label>
+          <label class="film-admin-wide">相关博客文章<textarea data-film-field="relatedArticles" rows="2" placeholder="每行一条站内路径，例如 /posts/example/"></textarea></label>
+          <label class="film-admin-wide">外部资料链接<textarea data-film-field="links" rows="3" placeholder="豆瓣 | https://…&#10;IMDb | https://…"></textarea></label>
+        </div>
+      </div>
+
+      {{ if not $connected }}
+      <p class="hint">影视私有服务待配置。可以编辑片单、上传已授权的封面和剧照。双面海报检索、封套处理与专题编辑暂未启用。</p>
+      {{ end }}
+      <div data-posters>
+        <h4>双面海报</h4>
+        {{ if $connected }}<p class="hint">新增电影填好原名、导演和年份后自动查找。手动替换前请先解锁。</p>{{ end }}
+        <div class="film-admin-actions">
+          <button class="btn" type="button" data-search>补全本片</button>
+          <button class="btn" type="button" data-swap>交换正反面</button>
+          <button class="btn" type="button" data-fill>批量补全缺图</button>
+          <label>并发 <input type="number" min="1" max="6" value="2" data-parallel></label>
+          <button class="btn" type="button" data-cancel disabled>取消任务</button>
+        </div>
+        <p role="status" data-progress></p><span data-batch></span>
+        <div class="film-admin-fields">
+          <label>图片署名<input data-credit maxlength="320"></label>
+          <label>授权依据<input data-license maxlength="1000"></label>
+          <label class="film-admin-wide">图片链接<input data-url type="url" placeholder="已获授权的 HTTPS 图片地址"></label>
+          <label class="film-admin-wide"><input type="checkbox" data-allowed> 已确认手动素材属于本片，允许存储和公开展示</label>
+        </div>
+        <div data-faces></div>
+        <div data-candidates></div>
+      </div>
+      {{ partial "admin-paper-wear.html" (dict "proof" false) }}
+      <div class="film-admin-section">
+        <div><h4>剧照</h4><p class="hint">上传图片会按比例转为 WebP 并存入博客媒体库。</p></div>
+        <input type="file" id="filmAdminBackdropInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        <button class="btn" type="button" id="filmAdminBackdropChoose">添加剧照</button>
+      </div>
+      <div class="film-admin-backdrop-list" id="filmAdminBackdrops"></div>
+      <p class="hint">保存后影片资料和图片会写入博客仓库。隐藏仅影响前台展示，请勿填写私密内容。</p>
+      <div class="film-admin-footer">
+        <button class="btn btn-primary" type="button" id="filmAdminSaveBottom" disabled>保存并发布</button>
+      </div>
+    </div>
+    <p class="hint" id="filmAdminEmpty" hidden>目录目前为空，可以添加第一部影片。</p>
+  </fieldset>
+</section>
+{{- if hugo.IsServer -}}
+  {{- $proof := resources.FromString "perception/paper/index.html" (partial "paper-proof.html" . | string) -}}
+  {{- $proof.Publish -}}
+{{- end -}}

@@ -1,39 +1,14 @@
 {{ define "main" }}
 {{- $archive := partialCached "perception-catalog.html" . -}}
 {{- $albums := $archive.albums -}}
+{{- $filmArchive := partialCached "perception-film-catalog.html" . -}}
+<div class="perception-page" data-active="cd">
+<div class="collection-track">
 {{- if $albums }}
-<section class="disc-archive" aria-label="感知 · 唱片档案" data-view="wave" data-start="{{ $archive.startIndex }}" data-loading data-playlist="{{ $archive.playlist }}">
+<section class="disc-archive collection-surface" id="record-collection" aria-label="感知 · 唱片档案" data-view="wave" data-start="{{ $archive.startIndex }}" data-loading data-playlist="{{ $archive.playlist }}">
   <script type="application/json" id="disc-data">{{ $albums | jsonify | safeJS }}</script>
   <div class="disc-stage">
-    <div class="disc-loading" role="status">
-      <div class="press-art" aria-hidden="true">
-        <svg viewBox="0 0 320 336" fill="none">
-          <defs>
-            <g id="press-disc">
-              <circle cx="160" cy="168" r="128" fill="currentColor"/>
-              <g stroke="var(--paper)" stroke-width=".85" opacity=".7">
-                {{- range seq 25 }}
-                <circle cx="160" cy="168" r="{{ add 48 (mul . 3) }}"/>
-                {{- end }}
-              </g>
-              <circle cx="160" cy="168" r="45" fill="var(--paper)"/>
-              <circle cx="160" cy="168" r="13" stroke="currentColor"/>
-              <circle cx="160" cy="168" r="5" fill="currentColor"/>
-              <path d="M160 127v8m0 66v8M119 168h8m66 0h8" stroke="currentColor"/>
-              <path d="M34 168h76m100 0h76" stroke="var(--paper)" stroke-width="2"/>
-            </g>
-            {{- range seq 0 15 }}
-            <clipPath id="press-slot-{{ . }}"><rect x="{{ add 32 (mul . 16) }}" width="16" height="336"/></clipPath>
-            {{- end }}
-          </defs>
-          <path d="M19 40h14M26 33v14m261-7h14m-7-7v14M19 296h14m-7-7v14m261-7h14m-7-7v14" stroke="currentColor" opacity=".54"/>
-          {{- range seq 0 15 }}
-          <g class="press-strip" style="--slot: {{ . }}"><g clip-path="url(#press-slot-{{ . }})"><use href="#press-disc"/></g></g>
-          {{- end }}
-        </svg>
-      </div>
-      <div class="press-caption"><span>感知</span><span>正在载入唱片</span><strong>00 / {{ printf "%02d" (len $albums) }}</strong></div>
-    </div>
+    {{ partial "perception-loader.html" (dict "id" "disc" "count" (len $albums)) }}
     <header class="disc-bar">
       <div class="disc-modes" role="group" aria-label="陈列方式">
         <button type="button" data-mode="wave" aria-pressed="true">Wave</button>
@@ -78,7 +53,7 @@
   </div>
 
   <dialog class="disc-sheet" aria-labelledby="disc-sheet-title">
-    <header><h2 id="disc-sheet-title">专辑与曲目</h2><button type="button" data-action="close" aria-label="关闭" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button></header>
+    <header><h2 id="disc-sheet-title">专辑与曲目</h2><button class="sheet-switch" type="button" data-section="vhs" aria-label="切换至影视收藏，保留试听">VHS</button><button type="button" data-action="close" aria-label="关闭" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button></header>
     <article class="disc-liner" aria-labelledby="liner-title">
       <div class="liner-cover"><img alt="" width="720" height="720"></div>
       <div class="liner-copy">
@@ -119,6 +94,19 @@
   <template id="disc-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 19 12 6 20Z"/></svg></template>
 </section>
 {{- else }}
-<section class="disc-empty"><h1>感知</h1><p>暂无公开唱片</p></section>
+<section class="disc-empty" id="record-collection"><h1>感知</h1><p>暂无公开唱片</p></section>
 {{- end }}
+{{ partial "perception-film-collection.html" $filmArchive }}
+</div>
+{{ partial "perception-loader.html" (dict "id" "vhs" "count" (len $filmArchive.films) "film" true) }}
+<nav class="collection-switch" aria-label="切换收藏">
+  <button type="button" data-section="cd" aria-label="CD 唱片收藏" aria-pressed="true" aria-controls="record-collection" title="唱片收藏">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2"/><path d="M5.6 11A6.5 6.5 0 0111 5.6M18.4 13a6.5 6.5 0 01-5.4 5.4"/></svg>
+  </button>
+  <button type="button" data-section="vhs" aria-label="VHS 影视收藏" aria-pressed="false" aria-controls="film-collection" title="影视收藏">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="1.5"/><path d="M2 8h20M10 13h4"/><circle cx="6.5" cy="13" r="2"/><circle cx="17.5" cy="13" r="2"/></svg>
+  </button>
+</nav>
+<p class="collection-error" role="alert" hidden>影视收藏未能载入，请再次选择影视收藏重试。</p>
+</div>
 {{ end }}

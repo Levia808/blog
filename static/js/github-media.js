@@ -98,8 +98,8 @@
       if (!item.file) return;
       if (/^content\/posts\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.md$/.test(item.path)) {
         if (item.file.type !== 'text/markdown' || item.file.size > 8 * 1024 * 1024) throw error('文章文件无效或超过 8 MiB。', 413);
-      } else if (item.path === 'data/perception.json') {
-        if (item.file.type !== 'application/json' || item.file.size > 950000) throw error('唱片资料过大，请减少曲目或文字后再保存。', 413);
+      } else if (item.path === 'data/perception.json' || item.path === 'data/perception-films.json') {
+        if (item.file.type !== 'application/json' || item.file.size > 950000) throw error('收藏资料过大，请精简内容后再保存。', 413);
       } else validateFile(item.file);
     });
     function capacity(tree) {
@@ -123,7 +123,7 @@
         if (!Object.prototype.hasOwnProperty.call(item, 'expectedSha')) return;
         var existing = tree.tree.find(function (node) { return node.type === 'blob' && node.path === item.path; });
         if ((existing && existing.sha || null) !== (item.expectedSha || null)) {
-          throw error(item.path === 'data/perception.json' ? '唱片已在其他窗口更新，请重新加载。' : '这篇文章已在其他窗口更新。请重新载入后再保存，避免覆盖新内容。', 409);
+          throw error(item.path === 'data/perception-films.json' ? '影片资料已更新，请重新加载。' : item.path === 'data/perception.json' ? '唱片已在其他窗口更新，请重新加载。' : '这篇文章已在其他窗口更新。请重新载入后再保存，避免覆盖新内容。', 409);
         }
       });
     }
@@ -270,6 +270,22 @@
   }
 
   // Publish the catalog and new covers together. A stale editor must not leave orphan images.
+  async function saveFilms(json, batch, expectedSha) {
+    if (!/^[a-f0-9]{40}$/i.test(expectedSha || '')) throw error('请重新加载影片资料。', 400);
+    var source = JSON.parse(json);
+    var problem = window.PerceptionFilmsData.validateCatalog(source, window.BLOG_PAGES_MEDIA_ORIGIN);
+    if (problem) throw error(problem, 400);
+    var user = await owner();
+    var entries = [{path:'data/perception-films.json', file:new File([json],'perception-films.json',{type:'application/json'}), expectedSha:expectedSha, upsert:true}];
+    for (var item of batch) {
+      if (!/^perception-films\/[a-z0-9-]+\/[a-zA-Z0-9_-]+\.webp$/.test(item.path) || item.file.type !== 'image/webp') throw error('影视媒体路径或格式无效。',400);
+      entries.push({path:pathFor('media',item.path),file:item.file,upsert:false});
+    }
+    entries.commitMessage = '更新感知页影视收藏和已审核海报';
+    var result = await commit(entries, user.id, null, null, true);
+    return {content:{sha:result.blobs[0].sha},commit:{sha:result.commit}};
+  }
+
   async function savePerception(catalog, expectedSha) {
     if (!/^[a-f0-9]{40}$/i.test(expectedSha || '') || !Array.isArray(catalog.albums)) throw error('请重新加载唱片资料。', 400);
     var user = await owner();
@@ -363,5 +379,5 @@
       } catch (_) { finishAuth(error('GitHub 授权回包无效。')); }
     }
   });
-  window.GitHubMedia = { from: from, list: list, listPosts: listPosts, readPost: readPost, savePost: savePost, upload: upload, session: session, authorize: authorize, validateFile: validateFile, published: published, publishServerCopy: publishServerCopy, savePerception: savePerception };
+  window.GitHubMedia = { from: from, list: list, listPosts: listPosts, readPost: readPost, savePost: savePost, upload: upload, session: session, authorize: authorize, validateFile: validateFile, published: published, publishServerCopy: publishServerCopy, savePerception: savePerception, saveFilms: saveFilms };
 })();

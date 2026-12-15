@@ -1,0 +1,19 @@
+{
+  "name": "blog-film-journal",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "preview": "node preview.cjs",
+    "test": "node --test test/*.test.cjs"
+  },
+  "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "ajv": "8.20.0",
+    "ipaddr.js": "2.5.0",
+    "jsdom": "26.1.0",
+    "markdown-it": "15.1.0",
+    "sharp": "0.35.6"
+  }
+}

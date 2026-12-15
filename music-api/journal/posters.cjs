@@ -1,0 +1,311 @@
+// Only runs behind the journal administrator boundary. Never send candidate records to Hugo.
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),sharp=require('sharp');
+const {setTimeout:pause}=require('node:timers/promises');
+const {request,search,inspect}=require('./network.cjs');
+const {digest,processImage}=require('./media.cjs');
+const {check,uid,web}=require('./schema.cjs');
+const data=require('../../static/js/perception-films-data.js');
+const imageTypes=['image/jpeg','image/png','image/webp'];
+const sides=['front','back'];
+const norm=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const identity=f=>digest(JSON.stringify([f.id,String(f.tmdbId||''),f.kind,norm(f.originalTitle||f.title),f.year,f.director.map(norm)]));
+const version=f=>digest(JSON.stringify([identity(f),data.posters(f)]));
+function validate(f,origin) {
+  check(f && /^[a-z0-9][a-z0-9-]{0,79}$/.test(f.id)&&typeof f.title==='string'&&f.title.trim()&&
+    Array.isArray(f.director)&&f.director.every(d=>typeof d==='string')&&Number.isInteger(f.year)&&f.year>=1800&&f.year<=2200,'请先填写影片 ID、片名、年份与主创');
+  const error=data.posterError(data.posters(f),origin);
+  check(!error,error);
+}
+function matches(f,d) {
+  if(!d||f.kind==='series'||f.tmdbType==='tv'||!d.original_title||d.first_air_date||
+    f.tmdbId&&String(d.id)!==String(f.tmdbId)||+d.release_date?.slice(0,4)!==f.year)return false;
+  if(f.originalTitle && norm(d.original_title)!==norm(f.originalTitle))return false;
+  const directors=(d.credits?.crew||[]).filter(x=>x.job==='Director');
+  const match=f.director.some(v=>directors.some(x=>[x.name,x.original_name,...(x.also_known_as||[])].some(name=>norm(name)===norm(v))));
+  return (!f.director.length||match)&&!!(f.tmdbId||f.originalTitle&&match);
+}
+const uniquePath=url=>{const u=new URL(url);return u.origin+u.pathname.replace(/\/t\/p\/(w\d+|original)\//,'/t/p/');};
+function score(a,langs) {
+  const votes=Math.max(0,a.vote_count||0),rank=langs.indexOf(a.iso_639_1||'null');
+  return (a.provider==='tmdb'?12:7)+(a.primary?9:0)+(rank===-1?0:5-rank)+Math.min(7,a.width/200)
+    -Math.abs(a.width/a.height-2/3)*22+Math.min(10,a.vote_average||0)*votes/(votes+25);
+}
+// Compare tonal structure over the whole frame and the inner illustration. The
+// central crop ignores most translated billing blocks. Compare mirrored coordinates too.
+async function signature(bytes){
+  const img=sharp(bytes,{limitInputPixels:30000000,failOn:'warning'});
+  const info=await img.metadata();
+  check(['png','webp','jpeg'].includes(info.format)&&!(info.pages>1)&&Math.min(info.width,info.height)>=60&&
+    info.width/info.height>=.38&&info.width/info.height<=.94,'需要清晰的竖版静态海报');
+  const pix=await img.rotate().greyscale().resize(24,36,{fit:'fill'}).raw().toBuffer();
+  const thumb=await sharp(pix,{raw:{width:24,height:36,channels:1}}).resize(9,8,{fit:'fill'}).greyscale().raw().toBuffer();
+  const hash=[...thumb].flatMap((v,i)=>i%9===8?[]:[+(v>thumb[i+1])]).join('');
+  return {hash,pixels:pix.toString('base64'),width:info.width,height:info.height};
+}
+function similarity(a,b) {
+  if(a.sha===b.sha&&a.sha||a.path===b.path&&a.path||a.file===b.file&&a.file)return 1;
+  if(!a.sig||!b.sig)return 0;
+  const A=Buffer.from(a.sig.pixels,'base64'), B=Buffer.from(b.sig.pixels,'base64');
+  let best=0;
+  for(const mirror of [false,true])for(const zoom of [1,.9,.8,1.11,1.25]){
+    for(const inset of [0,5]){
+      let n=0,x=0,y=0,xx=0,yy=0,xy=0;
+      for(let j=inset;j<36-inset*1.6;j++)for(let i=inset*.6|0;i<24-inset*.6;i++){
+        const u=Math.round((i-11.5)*zoom*(mirror?-1:1)+11.5),v=Math.round((j-17.5)*zoom+17.5);
+        if(u<0||u>=24||v<0||v>=36)continue;
+        const l=A[j*24+i],r=B[v*24+u];
+        x+=l;y+=r;xx+=l*l;yy+=r*r;xy+=l*r;n++;
+      }
+      const denom=Math.sqrt((n*xx-x*x)*(n*yy-y*y));
+      if(denom>n*16)best=Math.max(best,(n*xy-x*y)/denom);
+    }
+  }
+  const distance=[...a.sig.hash].filter((x,i)=>x!==b.sig.hash[i]).length;
+  return distance<=5&&best>.55?1:best;
+}
+function distinct(rows,against=[]) {
+  const kept=[];
+  for(const row of rows)if(![...against,...kept].some(o=>similarity(o,row)>=.84))kept.push(row);
+  return kept;
+}
+class Posters {
+  constructor(queue){
+    this.queue=queue;this.store=queue.store;this.c=queue.config;
+    this.origin=this.c.mediaOrigin||'https://blog-go3.pages.dev';
+    this.next=0;
+  }
+  async read(url,hosts,opts) {
+    for(let n=0;n<3;n++){
+      const now=Date.now(),slot=Math.max(now,this.next);
+      this.next=slot+120;
+      await pause(slot-now,null,{signal:opts.signal});
+      try{return await (this.c.posterRequest||request)(url,hosts,opts)}
+      catch(e){
+        if(n===2||e.status&&e.remote!==429&&!(e.remote>=500))throw e;
+        const delay=Math.max(2**n,e.retryAfter||0)*1000;
+        this.next=Math.max(this.next,Date.now()+delay);
+      }
+    }
+  }
+  async tmdb(f,signal) {
+    const api=async endpoint=>(await this.read('https://api.themoviedb.org/3/'+endpoint,['api.themoviedb.org'],
+      {signal,headers:{Authorization:'Bearer '+this.c.tmdb}})).value;
+    check(f.kind!=='series'&&f.tmdbType!=='tv','电影海报检索不适用于剧集');
+    let id=f.tmdbId;
+    if(!id){
+      check(f.originalTitle&&f.director.length,'请填写原名、导演及年份后匹配');
+      const list=await api('search/movie?'+new URLSearchParams({query:f.originalTitle,primary_release_year:f.year}));
+      const exact=list.results.filter(x=>norm(x.original_title)===norm(f.originalTitle)&&+x.release_date?.slice(0,4)===f.year);
+      check(exact.length===1,'影片匹配不唯一，请核对 TMDB ID');
+      id=exact[0].id;
+    }
+    check(/^\d{1,16}$/.test(id),'TMDB ID 无效');
+    const d=await api('movie/'+id+'?append_to_response=credits,images');
+    check(String(d.id)===String(id)&&matches(f,d),'影片身份不符，请核对原名、导演和年份');
+    const images=d.images||await api('movie/'+id+'/images');
+    check(!images.id||String(images.id)===String(id),'海报属于其他影片');
+    const langs=[...new Set([d.original_language,this.c.language||'zh','en','null'])];
+    const cfg=this.settings||=(await api('configuration')).images;
+    const base=cfg.secure_base_url;
+    check(web(base)&&new URL(base).hostname==='image.tmdb.org','TMDB 图片服务配置无效');
+    const sizes=cfg.poster_sizes.filter(k=>/^w\d+$/.test(k)).sort((a,b)=>+a.slice(1)- +b.slice(1));
+    const small=sizes.find(k=>+k.slice(1)>=154)||sizes[0];
+    const large=sizes.find(k=>+k.slice(1)>=780)||sizes.at(-1);
+    check(small&&large,'无可用海报规格');
+    return (images.posters||[]).filter(x=>/^\/[\w-]+\.jpg$/.test(x.file_path)&&x.width>=420&&x.height>=600&&Math.abs(x.width/x.height-2/3)<.2).map(x=>{
+      const row={provider:'tmdb',providerId:id,file:x.file_path,primary:d.poster_path===x.file_path,
+        url:base+large+x.file_path,preview:base+small+x.file_path,width:x.width,height:x.height,language:x.iso_639_1||'—'};
+      return {...row,score:score({...x,...row},langs)};
+    }).sort((a,b)=>b.score-a.score||a.file.localeCompare(b.file));
+  }
+  async extra(f,signal) {
+    const sites=(this.c.sources||[]).filter(h=>this.c.licenses?.[h]?.research&&this.c.licenses[h].poster);
+    if(!sites.length||!f.originalTitle||!f.director.length)return [];
+    const cfg={...this.c,sources:sites};
+    const hits=await (cfg.searchProvider||search)(f,{search:4,poster:true,theme:'official movie poster'},cfg,signal);
+    const rows=[];
+    for(const hit of hits.slice(0,4)){
+      if(!web(hit.url)||!sites.includes(new URL(hit.url).hostname))continue;
+      const rule=cfg.licenses[new URL(hit.url).hostname];
+      const r=await (cfg.extractor||inspect)({...hit,rights:{research:true},license:rule.license},cfg,signal);
+      if(!web(r.image)||!cfg.images.includes(new URL(r.image).hostname))continue;
+      if(![f.originalTitle,f.year,...f.director].every(v=>norm(r.title+' '+r.summary).includes(norm(v))))continue;
+      // Require an explicit, per-film binding for unstructured search hits.
+      if(!f.tmdbId||String(rule.films?.[uniquePath(hit.url)]||'')!==String(f.tmdbId))continue;
+      rows.push({provider:'official',providerId:f.tmdbId,source:hit.url,url:r.image,preview:r.image,score:6,language:r.language});
+    }
+    return rows;
+  }
+  async download(url,small,signal,local=false){
+    const hosts=local?[new URL(this.origin).hostname]:['image.tmdb.org',...(this.c.images||[])];
+    return this.read(url,hosts,{signal,accept:imageTypes,max:(small?2:16)*1024*1024,redirects:2});
+  }
+  async sample(f,row,signal){
+    const host=new URL(row.url).hostname,rule=this.c.licenses?.[host];
+    if(!rule?.poster||!rule.storage||!rule.image||!rule.credit||!rule.license)return null;
+    const key=digest(identity(f)+row.preview);
+    const cached=this.store.get('poster-preview',key);
+    let sample=cached;
+    if(!cached||Date.now()-cached.time>86400000){
+      const {data:bytes}=await this.download(row.preview,true,signal);
+      const sig=await signature(bytes);
+      const preview=(await sharp(bytes).resize(154,null,{withoutEnlargement:true}).webp().toBuffer()).toString('base64');
+      sample={sig,sha:digest(bytes),preview,time:Date.now()};
+      this.store.set('poster-preview',key,sample);
+    }
+    return {...row,...sample,width:row.width||sample.sig.width,height:row.height||sample.sig.height,path:uniquePath(row.url),
+      sourceId:'p-'+digest(identity(f)+row.url),license:rule.license,credit:rule.credit};
+  }
+  async existing(f,m,signal){
+    if(!m.url)return null;
+    const old=m.sourceId&&this.store.get('poster',m.sourceId);
+    if(old){check(old.filmKey===identity(f)&&old.sha===m.assetId,'已选海报归属不符');return old}
+    const url=new URL(m.url,this.origin).href;
+    const {data:bytes}=await this.download(url,false,signal,true);
+    return {sha:digest(bytes),path:uniquePath(url),sig:await signature(bytes)};
+  }
+  async run(j,signal){
+    const f=j.film;
+    const progress=(stage)=>{j.progress=stage;this.queue.persist(j)};
+    progress('核对影片身份');
+    const pool=this.c.tmdb?await this.tmdb(f,signal):[];
+    if(!this.c.tmdb&&!this.c.search&&!this.c.searchProvider)check(false,'缺少 TMDB 凭证或授权搜索服务，请手动补充');
+    const sidesToFill=sides.filter(k=>!j.pair[k].locked&&(j.side?j.side===k:!j.pair[k].url));
+    check(sidesToFill.length,'目标面已有海报或已锁定');
+    const keep=[];
+    for(const side of sides)if(!sidesToFill.includes(side)&&j.pair[side].url)keep.push(await this.existing(f,j.pair[side],signal));
+    const found=[],seen=new Set();let lastError;
+    const scan=async items=>{
+      for(const item of items){
+        signal.throwIfAborted();
+        if(seen.size>=10||found.length>=5)break;
+        const key=uniquePath(item.url);
+        if(seen.has(key))continue;
+        seen.add(key);
+        progress('筛选海报 '+seen.size);
+        try{
+          const row=await this.sample(f,item,signal);
+          if(row&&distinct([row],[...keep,...found]).length)found.push(row);
+        }catch(e){if(e.remote===429)throw e;lastError=e;}
+      }
+    };
+    await scan(pool.slice(0,8));
+    if(found.length<sidesToFill.length)await scan(await this.extra(f,signal));
+    if(!found.length&&lastError)throw lastError;
+    signal.throwIfAborted();
+    const selection={};
+    for(const k of sidesToFill){
+      const rate=r=>r.score-12*Math.max(0,...keep.map(other=>similarity(other,r)));
+      const pick=distinct(found,keep).sort((a,b)=>rate(b)-rate(a))[0];
+      if(pick){selection[k]=pick.sourceId;keep.push(pick)}
+    }
+    j.found=found;j.selection=selection;
+    if(Object.keys(selection).length<sidesToFill.length)j.warnings.push(found.length?'背面待补全，缺少不同构图':'暂无符合授权及构图要求的海报');
+    progress(j.warnings[0]||'已分配，等待确认');
+  }
+  async save(f,row,bytes,mime){
+    check(row.credit?.trim()&&row.credit.length<=320&&row.license?.trim()&&row.license.length<=1000,'需要署名及授权依据');
+    const sig=await signature(bytes);
+    const sha=await processImage(this.store.media,bytes,mime,true);
+    const rec={...row,filmId:f.id,filmKey:identity(f),sha,sig,width:sig.width,height:sig.height,
+      fetched:new Date().toISOString(),sourceId:row.sourceId||'p-'+digest(identity(f)+sha),reviewed:true};
+    delete rec.preview;
+    this.store.set('poster',rec.sourceId,rec);
+    return rec;
+  }
+  async resolve(f,row) {
+    const rule=this.c.licenses?.[new URL(row.url).hostname];
+    check(rule?.poster&&rule.storage&&rule.image&&row.license===rule.license&&row.credit===rule.credit,'请重新核验来源授权');
+    const rec=this.store.get('poster',row.sourceId);
+    if(rec&&fs.existsSync(path.join(this.store.media,rec.sha,'original'))) return rec;
+    const {data:bytes,mime}=await this.download(row.url,false);
+    const sig=await signature(bytes);
+    check(similarity({sig},row)>=.75,'大图与预览不符，请重搜');
+    return this.save(f,row,bytes,mime);
+  }
+  async selected(f,records) {
+    const result={};
+    for(const [side,row] of Object.entries(records)){
+      const opposite=side==='front'?'back':'front';
+      const other=records[opposite]||await this.existing(f,data.posters(f)[opposite]);
+      check(!other||similarity(row,other)<.84,'两面构图相同或过于相似');
+      const dir=path.join(this.store.media,row.sha);
+      const file=path.join(dir,'poster.webp');
+      if(!fs.existsSync(file))fs.writeFileSync(file,await sharp(path.join(dir,'original')).rotate().resize(960,1440,{fit:'inside',withoutEnlargement:true}).webp({quality:90}).toBuffer());
+      const blob=fs.readFileSync(file);
+      result[side]={assetId:row.sha,sourceId:row.sourceId,reviewed:true,credit:row.credit,contentHash:digest(blob),image:blob.toString('base64')};
+    }
+    return result;
+  }
+  async perform(action,p,owner){
+    const q=this.queue;
+    if(action==='posterStart'){
+      const parallel=p.parallel??2;
+      check(Number.isInteger(parallel)&&parallel>0&&parallel<=6&&Array.isArray(p.films)&&p.films.length>0&&p.films.length<=25&&(!p.side||sides.includes(p.side)),'请选择 1–25 部影片，并发 1–6');
+      check([...q.jobs.values()].filter(j=>['运行','等待'].includes(j.status)).length+p.films.length<=40,'队列已满，请稍后重试',429);
+      const jobs=p.films.map(f=>{
+        validate(f,this.origin);
+        return {type:'posters',id:uid(),filmId:f.id,film:f,owner,version:version(f),status:'等待',pair:data.posters(f),side:p.side,created:Date.now(),warnings:[],progress:'等待'};
+      });
+      q.parallel=Math.min(parallel,this.c.model?.concurrency||6);
+      for(const j of jobs){q.jobs.set(j.id,j);this.store.set('poster-latest',j.filmId,j.id);q.persist(j)}
+      q.pump();return jobs.map(j=>j.id);
+    }
+    const get=id=>{
+      const j=q.jobs.get(id);check(j?.type==='posters'&&j.owner===owner,'无对应任务',404);return j;
+    };
+    if(action==='posterStatus'){
+      check(Array.isArray(p.jobs)&&p.jobs.length<=25,'任务列表无效');
+      return p.jobs.map(id=>{
+        const j=get(id);
+        return {id,status:j.status,progress:j.error||j.progress,selection:j.selection,
+          candidates:j.found?.map(({sourceId,provider,language,width,height,credit,license,preview,url})=>({sourceId,provider,language,width,height,credit,license,preview,url}))};
+      });
+    }
+    if(action==='posterCancel'){
+      const j=get(p.job);
+      if(['等待','运行','暂停'].includes(j.status)){j.status='已取消';q.running.get(j.id)?.abort();q.persist(j)}
+      return {status:j.status};
+    }
+    const f=p.film;validate(f,this.origin);
+    if(action==='posterReview'){
+      const pair=data.posters(f);
+      const records=[];
+      for(const side of sides){
+        const m=pair[side];
+        if(!m.url)continue;
+        if(!m.assetId){records.push(await this.existing(f,m));continue}
+        const r=this.store.get('poster',m.sourceId);
+        check(r?.reviewed&&r.sha===m.assetId&&r.filmKey===identity(f)&&r.credit===m.credit,'海报版本或归属不符',409);
+        check(fs.existsSync(path.join(this.store.media,r.sha,'original')),'原始海报缺失，请重新获取');
+        if(r.provider!=='manual'){
+          const rule=this.c.licenses?.[new URL(r.url).hostname];
+          check(rule?.poster&&rule.image&&rule.storage&&rule.license===r.license&&rule.credit===r.credit,'海报授权已变更');
+        }
+        records.push(r);
+      }
+      check(distinct(records).length===records.length,'请更换近似重复海报');
+      return {ok:true};
+    }
+    if(action==='posterImport'){
+      check(sides.includes(p.side)&&!data.posters(f)[p.side].locked&&p.allowed===true,'请先解锁并确认版权和影片归属');
+      const {data:bytes,mime}=p.bytes?{data:Buffer.from(p.bytes,'base64'),mime:p.mime}:await this.download(p.url,false);
+      const rec=await this.save(f,{provider:'manual',url:p.bytes?'':p.url,credit:p.credit,license:p.license},bytes,mime);
+      return this.selected(f,{[p.side]:rec});
+    }
+    check(action==='posterSelect','未知操作');
+    const j=get(p.job);
+    const same=()=>check(this.store.get('poster-latest',f.id)===j.id&&j.version===version(f)&&['成功','部分完成'].includes(j.status),'任务已过期，请重新检索',409);
+    same();
+    const selection=p.selection||j.selection,records={};
+    for(const [side,id] of Object.entries(selection)){
+      check(sides.includes(side)&&(!j.side||side===j.side)&&!j.pair[side].locked,'该面受保护');
+      const row=j.found.find(x=>x.sourceId===id);check(row,'未知候选');
+      records[side]=await this.resolve(f,row);
+    }
+    const result=await this.selected(f,records);
+    same();return result;
+  }
+}
+module.exports={Posters,matches,signature,similarity,distinct,version,score};

@@ -1,0 +1,14 @@
+{{- $adapter := . -}}
+{{- range (index hugo.Data "perception-films").films -}}
+  {{- if and (not .hidden) (findRE "^[a-z0-9][a-z0-9-]{0,79}$" .id) -}}
+    {{- $folder := printf "film-journal/editions/%s" .id -}}
+    {{- if and hugo.IsServer (resources.Get (printf "film-journal/proof/%s/index.json" .id)) -}}
+      {{- $folder = printf "film-journal/proof/%s" .id -}}
+    {{- end -}}
+    {{- with resources.Get (printf "%s/index.json" $folder) -}}
+      {{- $issue := . | transform.Unmarshal -}}
+      {{- range resources.Match (printf "%s/*.webp" $folder) -}}{{- $path := .RelPermalink -}}{{- end -}}
+      {{- $adapter.AddPage (dict "path" $issue.id "title" $issue.title "type" "journal" "description" $issue.description "params" (dict "bodyHTML" $issue.html "proof" $issue.proof) "build" (dict "list" "never" "render" "always")) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

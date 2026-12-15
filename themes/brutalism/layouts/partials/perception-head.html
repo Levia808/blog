@@ -1,14 +1,14 @@
 {{- $archive := partialCached "perception-catalog.html" . -}}
 {{- $style := resources.Get "css/perception.css" | minify | fingerprint -}}
-{{- $script := resources.Get "js/perception.js" | fingerprint -}}
+{{- $script := slice (resources.Get "js/perception-space.js") (resources.Get "js/perception.js") (resources.Get "js/perception-navigation.js") | resources.Concat "js/perception-collections.js" | minify | fingerprint -}}
 {{- $covers := $archive.preload -}}
 {{- if eq .Layout "perception" }}
 <link rel="stylesheet" href="{{ $style.RelPermalink }}">
 {{- range $covers }}
 <link rel="preload" as="image" href="{{ . }}" fetchpriority="high">
 {{- end }}
-{{- if $archive.albums }}<script defer src="{{ $script.RelPermalink }}"></script>{{ end }}
-{{- else if $archive.albums }}
+<script defer src="{{ $script.RelPermalink }}"></script>
+{{- else if (gt (len $archive.albums) 0) }}
 <script>
   (() => {
     const connection = navigator.connection;

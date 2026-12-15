@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>{{ .Title }} · Film Journal · {{ site.Title }}</title>
+  <meta name="description" content="{{ .Description }}">
+  {{ if .Params.proof }}<meta name="robots" content="noindex,nofollow">{{ else }}<link rel="canonical" href="{{ .Permalink }}">{{ end }}
+  <link rel="stylesheet" href="/journal/reader.css">
+  <script type="module" src="/journal/reader.js"></script>
+</head>
+<body class="fj-standalone">
+  <main>{{ .Params.bodyHTML | safeHTML }}</main>
+</body>
+</html>
