@@ -57,11 +57,11 @@
     band.append(...Array.from(spine.children, node => node.cloneNode(true)));
     const back = band.cloneNode(true);
     back.classList.add('jewel-band-back');
-    body.querySelector('.jewel-back').append(back);
+    band.after(back);
     const img = body.querySelector('img');
     scene.append(el);
 
-    return { el, body, img };
+    return { el, body, img, disc: body.querySelector('.jewel-disc'), lid: body.querySelector('.jewel-lid') };
   });
 
   const years = new Map();
@@ -91,7 +91,8 @@
     [1.12, .71, 21, -62, -25, .93],
     [1.46, .8, 26, -61, -8, .91],
     [1.78, .88, 28, -65, 13, .89],
-    [2.12, 1.05, 33, -68, 24, .88]
+    [2.12, 1.05, 33, -68, 24, .88],
+    [2.46, 1.22, 38, -71, 32, .87]
   ];
 
   function pose(d) {
@@ -106,7 +107,29 @@
   const place = (x, y, scale) => 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + scale + ')';
   const rotate = (rx, ry, rz) => 'perspective(1720px) rotateZ(' + rz + 'deg) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
 
+  // Only these surfaces use the light angle. Small changes can wait while
+  // browsing, but inspection and the resting pose always use the exact angle.
+  let scrollTimer;
+  function reflect(model, ry, rz, moving = false) {
+    const degrees = 132 + ry * .65 + rz * .4;
+    if (model.shine === degrees || (moving && Math.abs(model.shine - degrees) < 10)) return;
+    model.shine = degrees;
+    model.lid.style.setProperty('--shine', degrees + 'deg');
+    model.disc.style.setProperty('--shine', degrees + 'deg');
+  }
+
+  function settleLight() {
+    scrollTimer = 0;
+    if (inspect) return;
+    for (let i = firstVisible; i <= lastVisible; i++) {
+      if (!models[i].el.hasAttribute('data-visible')) continue;
+      const [, , , ry, rz] = pose(i - current);
+      reflect(models[i], ry, rz);
+    }
+  }
+
   function positionDetail() {
+    reflect(models[current], yaw, 0);
     models[current].body.style.transform = place(open ? size * .47 : 0, center - stageHeight / 2, size / 400)
       + ' ' + rotate(pitch, yaw, 0);
   }
@@ -150,9 +173,9 @@
   // Keep one extra case on either side ready for the next swipe.
   function positionCases(position) {
     const unit = caseHeight * (shelf ? 1.18 : 1);
-    const radius = shelf ? 7 : 5;
-    const start = clamp(Math.floor(position) - radius);
-    const end = clamp(Math.ceil(position) + radius);
+    const left = shelf ? 7 : 5;
+    const start = clamp(Math.floor(position) - left);
+    const end = clamp(Math.ceil(position) + 7);
     for (let i = firstVisible; i <= lastVisible; i++) {
       if (i < start || i > end) models[i].el.removeAttribute('data-visible');
     }
@@ -160,7 +183,9 @@
       const {el, body} = models[i];
       const d = i - position;
       const detail = inspect && i === current;
-      const opacity = inspect && !detail ? 0 : Math.min(1, Math.max(0, (shelf ? 6.5 : 5) - Math.abs(d)));
+      const fade = (shelf ? 5.5 : 4.6) - Math.abs(d);
+      const edge = Math.min(d + left, 7 - d);
+      const opacity = inspect && !detail ? 0 : Math.max(0, Math.min(1, edge, Math.max(.2, fade)));
       el.toggleAttribute('data-visible', opacity > 0);
       el.style.opacity = opacity;
       const depth = shelf ? Math.round(Math.abs(d)) : i;
@@ -170,6 +195,7 @@
         continue;
       }
       const [x, y, rx, ry, rz, scale] = pose(d);
+      if (opacity > 0) reflect(models[i], ry, rz, !!(drag || scrollTimer));
       const offset = inspect ? Math.sign(d) * width : 0;
       body.style.transform = place(x * unit + offset, y * unit + center - stageHeight / 2, scale * unit / 400)
         + ' ' + rotate(rx, ry, rz);
@@ -270,21 +296,10 @@
 
   function setInspection(value) {
     inspect = value;
-    const {el, body} = models[current];
-    if (inspect) el.setAttribute('data-detail', '');
     open = false;
     yaw = pitch = 0;
     render();
-    if (!inspect) {
-      // Keep the back and hinge until the case has turned back into the row.
-      const collapse = () => {
-        if (!inspect || el !== models[current].el) el.removeAttribute('data-detail');
-      };
-      const motion = body.getAnimations?.().find(a => a.transitionProperty === 'transform');
-      if (motion) motion.finished.then(collapse, collapse);
-      else collapse();
-    }
-    el.focus({preventScroll:true});
+    models[current].el.focus({preventScroll:true});
   }
 
   function stopPreview() {
@@ -431,6 +446,10 @@
   scene.addEventListener('pointerdown', event => {
     if (event.button !== 0 || !event.isPrimary) return;
     finishEntrance();
+    if (scrollTimer) {
+      clearTimeout(scrollTimer);
+      settleLight();
+    }
     suppressClick = false;
     // Keep the release on the original case even if it rotates out from under the pointer.
     const target = event.target.closest('.jewel') || scene;
@@ -508,7 +527,11 @@
     if (!notch && Math.abs(accumulated) < 38) return;
     accumulated = 0;
     lastStep = now;
-    select(current + Math.sign(delta));
+    const next = clamp(current + Math.sign(delta));
+    if (next === current) return;
+    clearTimeout(scrollTimer);
+    scrollTimer = reduced.matches ? 0 : setTimeout(settleLight, 165);
+    select(next);
   }, {passive:false});
 
   document.addEventListener('keydown', event => {
