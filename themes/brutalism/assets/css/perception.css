@@ -321,37 +321,7 @@ body { height: 100dvh; padding-bottom: 0; }
 .jewel-lid i + i { top: auto; bottom: 70px; }
 .disc-archive[data-open] .jewel[aria-current] .jewel-lid { transform: translateZ(16px) rotateY(-173deg); }
 
-/* Leader, year scale, and album ledger */
-.disc-pointer {
-  position: absolute;
-  z-index: 3;
-  display: grid;
-  justify-items: start;
-  pointer-events: none;
-  color: var(--ink);
-  transition: left var(--move), top var(--move), opacity .2s;
-}
-.disc-pointer svg { position: absolute; width: 78px; left: -82px; top: 5px; }
-.disc-pointer span {
-  max-width: min(16em, 48vw);
-  text-overflow: ellipsis;
-  overflow: hidden;
-  color: var(--paper);
-  background: var(--ink);
-  padding: 1px 9px;
-  font: 23px/1.12 'f-anjingchenyingbixingshu-2', cursive;
-  white-space: nowrap;
-}
-.disc-pointer small {
-  background: var(--paper);
-  border: 1px solid;
-  padding: 1px 7px;
-  margin-top: 4px;
-  font: 500 10px/1.45 var(--font-mono);
-  letter-spacing: .035em;
-}
-.disc-archive:is([data-open],[data-rotated]) .disc-pointer,
-.disc-scene.is-dragging + .disc-pointer { opacity: 0; }
+/* Year scale and album ledger */
 .disc-ruler {
   z-index: 2;
   position: absolute;
@@ -577,11 +547,6 @@ body { height: 100dvh; padding-bottom: 0; }
   .disc-ruler { top: calc(100% - var(--foot) - max(152px, 88px + 15vw)); }
   [data-view="shelf"] .disc-ruler { height: 51%; top: 13%; width: 95px; }
   [data-view="shelf"] .disc-ruler button { right: 17px; }
-  .disc-pointer { transform: translateX(-100%); justify-items: end; }
-  .disc-pointer span { max-width: 40vw; font-size: clamp(15px, 4.6vw, 21px); padding-inline: 6px; }
-  .disc-pointer small { font-size: 9px; }
-  .disc-pointer svg { width: 64px; left: calc(100% + 3px); transform: scaleX(-1); }
-  [data-view="shelf"]:not([data-inspect]) .disc-pointer svg { width: min(10vw, 58px); }
   .disc-liner { display: block; padding-inline: 0; }
   .liner-cover img { position: static; width: min(42vw, 24dvh); margin: 0 auto 24px; }
   .liner-copy h2 { margin-block: 10px 16px; }
@@ -604,7 +569,6 @@ body { height: 100dvh; padding-bottom: 0; }
   .disc-ruler { top: 75%; }
   .disc-caption h2 { font-size: clamp(18px, 4.4vw, 28px); }
   .disc-controls { margin-right: 8px; }
-  .disc-pointer { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .disc-archive *, .disc-archive *::before, .disc-archive *::after { transition: none !important; animation: none !important; }

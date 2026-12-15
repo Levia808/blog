@@ -8,8 +8,8 @@
   const scene = find('.disc-scene');
   const stage = find('.disc-stage');
   const ruler = find('.disc-ruler');
-  const pointer = find('.disc-pointer');
   const titleButton = action('inspect');
+  const noteElement = find('.disc-note');
   const sheet = find('.disc-sheet');
   const linerCover = find('.liner-cover img');
   const audio = find('audio');
@@ -163,7 +163,6 @@
       arrivals.push(body.animate(frames, timing));
       if (el.hasAttribute('aria-current')) {
         const reveal = {delay: timing.delay + timing.duration * .78, duration: 210, fill: 'backwards'};
-        arrivals.push(pointer.animate({opacity:[0, 1]}, reveal));
         arrivals.push(find('.disc-caption').animate({opacity:[0, 1]}, reveal));
       }
     });
@@ -214,16 +213,6 @@
     size = Math.min(w * (open ? .418 : .73), h * (open ? .435 : .493));
     center = inspect ? h * (phone ? .44 : .49) : shelf ? h * (phone ? .385 : .475) : cy;
     positionCases(drag?.position ?? current);
-    const anchor = w / 2 + (inspect ? size * .41 : shelf ? 0 : height * .37);
-    const rise = inspect ? size * (phone ? .54 : .38) : shelf ? height * .47 : height * .64;
-    if (phone) {
-      const spine = shelf && !inspect;
-      pointer.style.left = (spine ? w / 2 - Math.min(w * .097, 54) : anchor - 66) + 'px';
-      pointer.style.top = Math.max(60, center - rise - (spine ? 5 : 32)) + 'px';
-    } else {
-      pointer.style.left = Math.min(w - 200, anchor + 72) + 'px';
-      pointer.style.top = Math.max(64, center - rise) + 'px';
-    }
     const year = albums[current].year;
     if (year !== rulerYear || shelf !== rulerShelf) {
       rulerYear = year;
@@ -269,7 +258,8 @@
     el.setAttribute('aria-label', verb + ' · ' + albums[i].title);
   }
 
-  let outgoing, focusIn;
+  let outgoing, focusIn, noteMotion, noteTarget = '';
+  let noteSequence = 0;
   function clearTitleMotion() {
     outgoing?.remove();
     outgoing = null;
@@ -312,12 +302,50 @@
     titleButton.title = title;
   }
 
+  function changeNote(note) {
+    if (note === noteTarget && note === noteElement.textContent) return;
+    noteTarget = note;
+    const sequence = ++noteSequence;
+    noteMotion?.cancel();
+    noteMotion = null;
+    if (reduced.matches || !noteElement.animate || !noteElement.textContent || !noteElement.offsetWidth) {
+      noteElement.textContent = note;
+      return;
+    }
+    const fade = noteElement.animate([
+      {filter:'blur(0)', opacity:1},
+      {filter:'blur(.06em)', opacity:.78, offset:.48},
+      {filter:'blur(.16em)', opacity:0}
+    ], {duration:180, easing:'cubic-bezier(.42,0,.65,1)', fill:'forwards'});
+    noteMotion = fade;
+    fade.onfinish = () => {
+      if (sequence !== noteSequence) return;
+      fade.cancel();
+      noteElement.textContent = note;
+      const reveal = noteElement.animate([
+        {filter:'blur(.14em)', opacity:0},
+        {filter:'blur(.07em)', opacity:.82, offset:.36},
+        {filter:'blur(0)', opacity:1}
+      ], {duration:360, easing:'cubic-bezier(.32,0,.2,1)'});
+      noteMotion = reveal;
+      reveal.onfinish = () => {
+        reveal.cancel();
+        if (sequence === noteSequence) noteMotion = null;
+      };
+    };
+  }
+
+  function clearNoteMotion() {
+    noteSequence++;
+    noteMotion?.cancel();
+    noteMotion = null;
+    noteElement.textContent = noteTarget;
+  }
+
   function updateCaption() {
     const album = albums[current];
     changeTitle(album.title);
-    pointer.querySelector('span').textContent = inspect ? '拖动旋转 360°' : album.caption || album.artist;
-    pointer.querySelector('small').textContent = inspect ? '轻点开盖' : album.year + (album.kind === 'single' ? ' · SINGLE' : ' · 120 MM CD');
-    find('.disc-note').textContent = album.note;
+    changeNote(album.note);
   }
 
   function select(i) {
@@ -390,7 +418,8 @@
     });
   }
 
-  // Resolve local music from the published library. NetEase previews stay behind the blog relay.
+  // The archive can use a different playlist from the site's floating player.
+  let playlistRequest;
   async function findSource(id) {
     const cfg = window.__FLOAT_PLAYER_CONFIG || {};
     if (id.startsWith('library:')) {
@@ -398,9 +427,19 @@
       if (!response.ok) return;
       return (await response.json()).find(track => track.id === id);
     }
-    const base = String(cfg.proxyBase || '').replace(/\/$/, '');
-    if (!base || !/^https?:\/\//i.test(base)) return;
-    return {url: base + '/api/netease/preview?id=' + encodeURIComponent(id)};
+    const playlist = root.dataset.playlist;
+    if (!playlist || !cfg.proxyBase) return;
+    if (!playlistRequest) {
+      const url = new URL('/api/netease/playlist', cfg.proxyBase);
+      url.search = new URLSearchParams({id:playlist, limit:200, level:cfg.level || 'higher'});
+      playlistRequest = fetch(url, {credentials:'omit', signal:AbortSignal.timeout(65000)})
+        .then(response => {
+          if (!response.ok) throw new Error('Playlist unavailable');
+          return response.json();
+        }).catch(error => { playlistRequest = null; throw error; });
+      setTimeout(() => { playlistRequest = null; }, 5 * 60 * 1000);
+    }
+    return (await playlistRequest).tracks.find(track => String(track.id) === id);
   }
 
   function unavailable() {
@@ -458,6 +497,7 @@
   stage.addEventListener('focusin', finishEntrance);
   reduced.addEventListener('change', finishEntrance);
   reduced.addEventListener('change', clearTitleMotion);
+  reduced.addEventListener('change', clearNoteMotion);
   let suppressClick = false;
   root.addEventListener('click', event => {
     if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();
@@ -511,7 +551,8 @@
   }
 
   scene.addEventListener('pointermove', event => {
-    if (!drag || drag.id !== event.pointerId) return;
+    if (!drag) return;
+    if (drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     if (!suppressClick) {
       if (Math.hypot(dx, dy) < 6) return;
