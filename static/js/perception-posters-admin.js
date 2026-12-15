@@ -26,11 +26,31 @@ function base64(file){
     const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file);
   });
 }
-export function posterEditor(root,{all,active,staged,changed,render,busy}) {
+async function samplePoster(blob){
+  const image=await createImageBitmap(blob);
+  try {
+    const {width,height}=image;
+    if(Math.min(width,height)<240 || width/height<.38 || width/height>.94 || width*height>30000000)
+      throw Error('请使用短边至少 240 像素、总像素不超过 3000 万的竖版海报。');
+    const canvas=document.createElement('canvas');
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    function sample(w,h){
+      canvas.width=w;canvas.height=h;
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(image,0,0,w,h);
+      const rgba=ctx.getImageData(0,0,w,h).data;
+      return Uint8Array.from({length:w*h},(_,i)=>Math.round(.299*rgba[i*4]+.587*rgba[i*4+1]+.114*rgba[i*4+2]));
+    }
+    const thumb=sample(9,8);
+    return {pixels:sample(24,36),hash:[...thumb].flatMap((v,i)=>i%9===8?[]:[+(v>thumb[i+1])]).join('')};
+  } finally {image.close()}
+}
+export function posterEditor(root,{imageBlob,all,active,staged,changed,render,busy}) {
   const $=s=>root.querySelector(s);
   const offline=!!root.closest('[data-journal-offline]');
   if(offline){
-    for(const el of root.querySelectorAll('.film-admin-actions,.film-admin-fields'))el.hidden=true;
+    for(const el of root.querySelectorAll('[data-search],[data-fill],[data-cancel],[data-parallel],[data-url],[data-license]'))
+      (el.closest('label')||el).hidden=true;
   }
   const output=$('[data-progress]'), candidates=$('[data-candidates]');
   const drafts=new WeakMap(), pending=new Map();
@@ -52,6 +72,10 @@ export function posterEditor(root,{all,active,staged,changed,render,busy}) {
     const d=state(f); d.serial++;
     if(pair.front.url!==f.cover){delete f.collectionPoster;f.posterDerivatives=false}
     f.visual.posters=pair;f.cover=pair.front.url;
+    for(const [id,item] of d.files){
+      if(sides.some(k=>pair[k].assetId===id))continue;
+      URL.revokeObjectURL(item.url);d.files.delete(id);
+    }
     changed();render();
   }
   function guard(f,serial,version){
@@ -128,12 +152,58 @@ export function posterEditor(root,{all,active,staged,changed,render,busy}) {
       }finally{jobs.forEach(id=>pending.delete(id));$('[data-cancel]').disabled=!pending.size}
     }
   }
+  async function comparePair(f,pair,candidate,candidateId){
+    if(!pair.front.url||!pair.back.url)return;
+    const get=async m=>{
+      const pending=candidate&&m.assetId===candidateId?candidate:state(f).files.get(m.assetId);
+      if(pending?.sample)return pending.sample;
+      if(pending)return samplePoster(pending.file);
+      if(!posterData.mediaUrl(m.url,window.BLOG_PAGES_MEDIA_ORIGIN))throw Error('请核对媒体库图片路径。');
+      const path=new URL(m.url,location.origin).pathname;
+      const res=await fetch(path,{credentials:'omit',redirect:'error'});
+      if(!res.ok || !res.headers.get('Content-Type')?.startsWith('image/'))
+        throw Error('暂时无法对照另一面，请在公开图片加载后重试。');
+      return samplePoster(await res.blob());
+    };
+    const [a,b]=await Promise.all(sides.map(k=>get(pair[k])));
+    if(posterData.compareArtwork(a.pixels,b.pixels,a.hash,b.hash)>=.84)throw Error('两面构图相同或过于相似，请换一张。');
+  }
+  async function uploadLocal(f,side,file,credit,serial,version){
+    if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('请选择 JPG、PNG 或 WebP。');
+    if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(f.id))throw Error('请先填写影片 ID。');
+    const pair=pairOf(f),d=state(f);
+    if(pair[side].locked)throw Error('请先解锁'+name[side]+'。');
+    const sample=await samplePoster(file);
+    const webp=await imageBlob(file,false);
+    if(webp.type!=='image/webp')throw Error('当前浏览器无法导出 WebP。');
+    const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await webp.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+    const path='perception-films/'+f.id+'/'+id+'.webp';
+    pair[side]={...pair[side],assetId:id,sourceId:'upload-'+id,mode:'manual',reviewed:true,credit,locked:true,
+      url:storage().getPublicUrl(path).data.publicUrl};
+    guard(f,serial,version);
+    const error=posterData.posterError(pair,window.BLOG_PAGES_MEDIA_ORIGIN);
+    if(error)throw Error(error);
+    const pending={path,sample,file:new File([webp],id+'.webp',{type:'image/webp'})};
+    const other=pair[side==='front'?'back':'front'];
+    if(other.url)await comparePair(f,pair,pending,id);
+    guard(f,serial,version);
+    const old=d.files.get(id);
+    if(old)URL.revokeObjectURL(old.url);
+    d.files.set(id,{...pending,url:URL.createObjectURL(webp)});
+    update(f,pair);
+    describe(f,'已放入'+name[side]+'草稿。保存并发布后生效。');
+  }
   async function manual(f,side,file){
     const license=$('[data-license]').value.trim(),credit=$('[data-credit]').value.trim();
-    if(!license||!credit||!$('[data-allowed]').checked)throw Error('请填写署名、授权依据并核对影片归属。');
+    if((!offline&&!license)||!credit||!$('[data-allowed]').checked)throw Error('请填好署名与许可信息，并核对影片归属。');
     if(file&&file.size>16*1024*1024)throw Error('图片不可大于 16 MiB');
+    if (offline && !f.id && f.title) {
+      f.id=posterData.slug(f.title,new Set(all().map(item=>item.id)));
+      if(f===active())render();
+    }
     const serial=++state(f).serial,version=snapshot(f);
     describe(f,'正在检查上传素材…');
+    if(offline)return uploadLocal(f,side,file,credit,serial,version);
     const args=file?{bytes:await base64(file),mime:file.type}:{url:$('[data-url]').value.trim()};
     const result=await api('Import',{film:inputFilm(f),side,credit,license,allowed:true,...args});
     await receive(f,result,true,serial,version);
@@ -144,6 +214,9 @@ export function posterEditor(root,{all,active,staged,changed,render,busy}) {
     const box=document.createElement('div');box.className='poster-face';
     box.innerHTML='<h5>'+name[side]+'</h5><div class="poster-case"><img hidden alt="'+name[side]+'海报"></div><label>显示<select><option value="contain">完整</option><option value="cover">裁切</option></select></label><label>横向焦点<input type="range" min="0" max="1" step=".01"></label><label>纵向焦点<input type="range" min="0" max="1" step=".01"></label><label><input type="checkbox"> 锁定'+name[side]+'</label><input type="file" hidden accept="image/jpeg,image/png,image/webp">';
     $('[data-faces]').append(box);
+    const attribution=document.createElement('small');
+    attribution.className='poster-attribution';
+    box.querySelector('.poster-case').after(attribution);
     const img=box.querySelector('img'),fit=box.querySelector('select'),[x,y,lock,upload]=box.querySelectorAll('input');
     const refresh=()=>{
       const f=active(),pair=pairOf(f);
@@ -157,10 +230,12 @@ export function posterEditor(root,{all,active,staged,changed,render,busy}) {
       button(box,'用链接',run(f=>manual(f,side))),
       button(box,'恢复原图',run(f=>{const pair=pairOf(f);pair[side]=structuredClone(state(f).original[side]);update(f,pair)}))
     ];
-    if(offline) for(const b of buttons)b.hidden=true;
+    if(offline)buttons[0].hidden=buttons[2].hidden=true;
     upload.onchange=run(async f=>{const file=upload.files[0];upload.value='';if(file)await manual(f,side,file)});
     controls[side]=(f,m)=>{
       const url=side==='front'&&staged.get(f)?.cover?.url||source(f,m);
+      attribution.textContent=m.credit||'';
+      attribution.hidden=!m.credit;
       img.hidden=!url;
       if(url&&img.getAttribute('src')!==url)img.src=url;
       if(!url)img.removeAttribute('src');
@@ -179,9 +254,9 @@ export function posterEditor(root,{all,active,staged,changed,render,busy}) {
     }
     const pair=pairOf(f),d=state(f);
     for(const k of sides)controls[k](f,pair[k]);
-    root.closest('.film-admin').querySelector('#filmAdminCoverChoose').disabled=pair.front.locked||!!pair.back.url;
+    root.closest('.film-admin').querySelector('#filmAdminCoverChoose').disabled=!offline&&(pair.front.locked||!!pair.back.url);
     $('[data-swap]').disabled=pair.front.locked||pair.back.locked||!!staged.get(f)?.cover;
-    output.textContent=d.status||(!pair.back.url?'背面待补全':'');
+    output.textContent=d.status||(!pair.front.url&&!pair.back.url?'正反面待补全':!pair.front.url?'正面待补全':!pair.back.url?'背面待补全':'');
     candidates.replaceChildren();
     const job=d.candidates;
     if(!job)return;
@@ -221,8 +296,11 @@ export function posterEditor(root,{all,active,staged,changed,render,busy}) {
     if(staged.get(f)?.cover&&pair.back.url)throw Error('已有背面，请使用双面海报区替换正面并核验构图。');
     if(!sides.some(k=>pair[k].assetId))return;
     if(!sides.some(k=>d.files.has(pair[k].assetId))&&snapshot(f)===d.originalVersion)return;
-    if(offline)throw Error('修改已审核海报或影片身份需要连接影视私有服务。');
-    await api('Review',{film:inputFilm(f)});
+    if(offline){
+      if(sides.some(k=>pair[k].assetId&&!posterData.localPoster(pair[k],f.id)))
+        throw Error('修改私有服务管理的海报需要先连接该服务。');
+      if(sides.some(k=>d.files.has(pair[k].assetId)))await comparePair(f,pair);
+    }else await api('Review',{film:inputFilm(f)});
     for(const k of sides){
       const pendingFile=d.files.get(pair[k].assetId);
       if(pendingFile)batch.push({path:pendingFile.path,file:pendingFile.file,options:{upsert:false}});

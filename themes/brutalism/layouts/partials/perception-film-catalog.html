@@ -31,9 +31,14 @@
       {{- range $side := slice "front" "back" -}}
         {{- $entry := index $posters $side | default dict -}}
         {{- $url := $entry.url | default "" -}}
-        {{- if and (not $url) (eq $side "back") -}}{{- $url = or $film.backCover $film.backPoster $visual.backCover "" -}}{{- end -}}
+        {{- if and (not (isset $entry "url")) (eq $side "back") -}}{{- $url = or $film.backCover $film.backPoster $visual.backCover "" -}}{{- end -}}
         {{- $path := strings.TrimPrefix $mediaOrigin $url -}}
         {{- $approved := or (not $entry.assetId) (and (eq $entry.reviewed true) (findRE "^[a-f0-9]{64}$" $entry.assetId) (hasSuffix $url (printf "/%s.webp" $entry.assetId))) -}}
+        {{- if hasPrefix ($entry.sourceId | default "") "upload-" -}}
+          {{- $expected := printf "/media/media/perception-films/%s/%s.webp" $id ($entry.assetId | default "") -}}
+          {{- $file := printf "static%s" $expected -}}
+          {{- $approved = and $approved (eq $entry.mode "manual") $entry.credit (findRE "^[a-z0-9][a-z0-9-]{0,79}$" $id) (eq $path $expected) (eq $entry.sourceId (printf "upload-%s" $entry.assetId)) (fileExists $file) (eq (crypto.SHA256 (readFile $file)) $entry.assetId) -}}
+        {{- end -}}
         {{- if and $approved (findRE "^/media/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+$" $path) -}}
           {{- if eq $side "front" }}{{ $legacy = $url }}{{ end -}}
           {{- $focus := $entry.focalPoint | default dict -}}

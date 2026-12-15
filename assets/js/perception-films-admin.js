@@ -1,4 +1,4 @@
-import {posterEditor} from '/js/perception-posters-admin.js';
+import {posterEditor} from '/js/perception-posters-admin.js?v=dual-2';
 import {filmPaper} from '/js/perception-paper-admin.js';
 
 const kindLabels = {movie:'电影', series:'剧集', animation:'动画', documentary:'纪录片', short:'短片'};
@@ -42,7 +42,7 @@ export function mount(panel, api) {
   const paper = offline ? null : filmPaper($('[data-paper]'), changed, imageBlob);
   if (offline) $('[data-paper]').hidden = true;
 
-  const posters=posterEditor($('[data-posters]'),{all:()=>films,active:()=>current,staged,changed,render,busy:()=>busy});
+  const posters=posterEditor($('[data-posters]'),{imageBlob,all:()=>films,active:()=>current,staged,changed,render,busy:()=>busy});
   function message(value) { ui('Status').textContent = value; }
   function problem(value = '') {
     error.textContent = value;
@@ -286,7 +286,11 @@ export function mount(panel, api) {
     render();
   });
 
-  ui('CoverChoose').addEventListener('click', () => ui('CoverInput').click());
+  ui('CoverChoose').addEventListener('click', () => {
+    if (!offline) return ui('CoverInput').click();
+    $('[data-posters]').scrollIntoView({block:'start'});
+    $('[data-credit]').focus({preventScroll:true});
+  });
   ui('CoverInput').addEventListener('change', () => {
     const file = ui('CoverInput').files[0];
     if (!file || !current) return;

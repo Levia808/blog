@@ -46,23 +46,7 @@ async function signature(bytes){
 function similarity(a,b) {
   if(a.sha===b.sha&&a.sha||a.path===b.path&&a.path||a.file===b.file&&a.file)return 1;
   if(!a.sig||!b.sig)return 0;
-  const A=Buffer.from(a.sig.pixels,'base64'), B=Buffer.from(b.sig.pixels,'base64');
-  let best=0;
-  for(const mirror of [false,true])for(const zoom of [1,.9,.8,1.11,1.25]){
-    for(const inset of [0,5]){
-      let n=0,x=0,y=0,xx=0,yy=0,xy=0;
-      for(let j=inset;j<36-inset*1.6;j++)for(let i=inset*.6|0;i<24-inset*.6;i++){
-        const u=Math.round((i-11.5)*zoom*(mirror?-1:1)+11.5),v=Math.round((j-17.5)*zoom+17.5);
-        if(u<0||u>=24||v<0||v>=36)continue;
-        const l=A[j*24+i],r=B[v*24+u];
-        x+=l;y+=r;xx+=l*l;yy+=r*r;xy+=l*r;n++;
-      }
-      const denom=Math.sqrt((n*xx-x*x)*(n*yy-y*y));
-      if(denom>n*16)best=Math.max(best,(n*xy-x*y)/denom);
-    }
-  }
-  const distance=[...a.sig.hash].filter((x,i)=>x!==b.sig.hash[i]).length;
-  return distance<=5&&best>.55?1:best;
+  return data.compareArtwork(Buffer.from(a.sig.pixels,'base64'),Buffer.from(b.sig.pixels,'base64'),a.sig.hash,b.sig.hash);
 }
 function distinct(rows,against=[]) {
   const kept=[];
@@ -163,6 +147,9 @@ class Posters {
     if(old){check(old.filmKey===identity(f)&&old.sha===m.assetId,'已选海报归属不符');return old}
     const url=new URL(m.url,this.origin).href;
     const {data:bytes}=await this.download(url,false,signal,true);
+    if (m.sourceId?.startsWith('upload-')) {
+      check(data.localPoster(m,f.id)&&digest(bytes)===m.assetId,'手动海报的归属或文件哈希不符');
+    }
     return {sha:digest(bytes),path:uniquePath(url),sig:await signature(bytes)};
   }
   async run(j,signal){
@@ -275,7 +262,7 @@ class Posters {
       for(const side of sides){
         const m=pair[side];
         if(!m.url)continue;
-        if(!m.assetId){records.push(await this.existing(f,m));continue}
+        if(!m.assetId||m.sourceId?.startsWith('upload-')){records.push(await this.existing(f,m));continue}
         const r=this.store.get('poster',m.sourceId);
         check(r?.reviewed&&r.sha===m.assetId&&r.filmKey===identity(f)&&r.credit===m.credit,'海报版本或归属不符',409);
         check(fs.existsSync(path.join(this.store.media,r.sha,'original')),'原始海报缺失，请重新获取');

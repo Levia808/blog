@@ -221,6 +221,10 @@ body.paper-proof { overflow: auto; height: auto; margin: 0; color-scheme: dark; 
 .film-admin [data-candidates] a {display:block;text-decoration:underline}
 .film-admin .poster-face label {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-block:8px;font-size:13px}
 .film-admin .poster-face input {min-width:0;max-width:100%}
+.film-admin [data-posters] :is(input,select) {box-sizing:border-box;accent-color:var(--admin-text)}
+.film-admin [data-posters] [data-allowed] {flex:none}
+.film-admin [data-posters] .poster-attribution {display:block;overflow-wrap:anywhere}
+.film-admin [data-posters] input[type="range"] {padding:0;margin:0;min-height:32px}
 .film-admin [data-posters] .btn {margin:3px}
 .film-admin .poster-case {margin:16px auto;width:min(82%,185px);aspect-ratio:246/420;border:4px double #a9b0b7;border-radius:5px;position:relative;transform:perspective(800px) rotateY(-9deg);box-shadow:6px 3px 0 #22252b,9px 6px 9px #0003}
 .film-admin .poster-case:after {position:absolute;content:'';inset:0;background:linear-gradient(120deg,#fff3,transparent 35%,#10101219);pointer-events:none}

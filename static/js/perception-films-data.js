@@ -70,6 +70,30 @@
         focalPoint:{x:.5,y:.5},...saved,url}];
     }));
   }
+  // Compare 24 x 36 luma samples in the admin uploader and the private service.
+  function compareArtwork(A,B,firstHash,secondHash) {
+    let best=0;
+    for(const mirror of [false,true])for(const zoom of [1,.9,.8,1.11,1.25]){
+      for(const inset of [0,5]){
+        let n=0,x=0,y=0,xx=0,yy=0,xy=0;
+        for(let j=inset;j<36-inset*1.6;j++)for(let i=inset*.6|0;i<24-inset*.6;i++){
+          const u=Math.round((i-11.5)*zoom*(mirror?-1:1)+11.5),v=Math.round((j-17.5)*zoom+17.5);
+          if(u<0||u>=24||v<0||v>=36)continue;
+          const l=A[j*24+i],r=B[v*24+u];
+          x+=l;y+=r;xx+=l*l;yy+=r*r;xy+=l*r;n++;
+        }
+        const denom=Math.sqrt((n*xx-x*x)*(n*yy-y*y));
+        if(denom>n*16)best=Math.max(best,(n*xy-x*y)/denom);
+      }
+    }
+    const distance=[...firstHash].filter((x,i)=>x!==secondHash[i]).length;
+    return distance<=5&&best>.55?1:best;
+  }
+  function localPoster(m,id) {
+    return m.mode==='manual' && m.reviewed===true && typeof m.credit==='string' && !!m.credit.trim()
+      && /^[a-f0-9]{64}$/.test(m.assetId) && m.sourceId==='upload-'+m.assetId
+      && typeof m.url==='string' && m.url.endsWith('/perception-films/'+id+'/'+m.assetId+'.webp');
+  }
   function posterError(pair, mediaOrigin) {
     if (!pair || typeof pair !== 'object' || Array.isArray(pair)||Object.keys(pair).some(k=>!faces.includes(k))) return '双面配置无效';
     for (const side of faces) {
@@ -78,8 +102,8 @@
       if(!m || !['auto','manual'].includes(m.mode)||typeof m.locked!=='boolean'||!['contain','cover'].includes(m.fit)||
         ![m.focalPoint?.x,m.focalPoint?.y].every(n=>Number.isFinite(n)&&n>=0&&n<=1)||
         (m.url && (typeof m.url!=='string'||!mediaUrl(m.url,mediaOrigin)))||
-        (m.assetId!=null&&!/^[a-f0-9]{64}$/.test(m.assetId))||
-        (m.sourceId!=null&&!/^[a-z0-9-]{1,96}$/.test(m.sourceId))||
+        (m.assetId!=null&&(typeof m.assetId!=='string'||!/^[a-f0-9]{64}$/.test(m.assetId)))||
+        (m.sourceId!=null&&(typeof m.sourceId!=='string'||!/^[a-z0-9-]{1,96}$/.test(m.sourceId)))||
         (m.assetId&&(!m.sourceId||m.reviewed!==true||!m.url||!m.url.endsWith('/'+m.assetId+'.webp')))||
         (m.credit!==undefined&&(typeof m.credit!=='string'||m.credit.length>320)))return '请核验海报来源、授权、尺寸与焦点';
     }
@@ -165,6 +189,8 @@
       if (source.visual?.posters) {
         const problem=posterError(source.visual.posters,mediaOrigin);
         if(problem)return prefix+problem;
+        if(Object.values(source.visual.posters).some(m=>m.sourceId?.startsWith('upload-')&&!localPoster(m,film.id)))
+          return prefix+'请核对手动海报所属影片、署名及授权。';
         if(source.cover&&source.visual.posters.front?.url&&source.cover!==source.visual.posters.front.url)return prefix+'正面海报与封面不一致。';
       }
       if (film.visual.paperWear !== undefined && paperError(film.visual.paperWear)) return prefix + paperError(film.visual.paperWear);
@@ -187,6 +213,7 @@
   }
 
   var api = { kinds: kinds, slug: slug, normalizeFilm: normalizeFilm, normalizeCatalog: normalizeCatalog, validateCatalog: validateCatalog, visibleRange: visibleRange, mediaUrl: mediaUrl, internalPath: internalPath };
+  api.compareArtwork=compareArtwork; api.localPoster=localPoster;
   api.posters=posters; api.posterError=posterError;
   api.paperConfig = paperConfig;
   if (typeof module === 'object' && module.exports) module.exports = api;

@@ -253,7 +253,7 @@ async function admin(browser) {
   const png = await page.locator('#filmAdminStart').screenshot();
   await page.setInputFiles('#filmAdminCoverInput',{name:'fixture.png',mimeType:'image/png',buffer:png});
   page.on('dialog', dialog=>dialog.accept());
-    await page.click('#filmAdminSave');
+  await page.click('#filmAdminSave');
   await page.waitForFunction(()=>window.saved);
   const {saved,uploads} = await page.evaluate(()=>({saved:window.saved,uploads:window.uploads}));
   assert.equal(saved.sha,'first');
@@ -269,10 +269,91 @@ async function admin(browser) {
   console.log('Admin: built editor search, hide, create, delete, reorder, default, WebP and mock save passed');
 }
 
+// A static Pages deployment supports both manual faces with the journal API off.
+async function manualPosters(browser) {
+  const page = await open(browser);
+  const adminUrl = new URL('../admin/', url).href;
+  const html = await (await page.request.get(adminUrl)).text();
+  const panel = html.match(/<section[^>]+data-admin-panel="perception-films"[\s\S]*?<\/section>/)[0];
+  const requests = [];
+  page.on('request', request => {
+    if (/\/api\/journal\/|tmdb\.org/.test(request.url())) requests.push(request.url());
+  });
+  page.on('dialog',dialog=>dialog.accept());
+  await page.route(adminUrl, r => r.fulfill({contentType:'text/html',body:panel}));
+  await page.goto(adminUrl);
+  await page.addScriptTag({url:'/js/perception-films-data.js'});
+  await page.evaluate(async data => {
+    const panel = document.querySelector('.film-admin');
+    panel.hidden = false;
+    panel.setAttribute('data-journal-offline','');
+    window.GitHubMedia = {
+      from:()=>({getPublicUrl:path=>({data:{publicUrl:'/media/media/'+path}})}),
+      saveFilms:async(json, batch, sha)=>{
+        window.saved={catalog:JSON.parse(json),files:batch.map(item=>[item.path,item.file.type]),sha};
+        return {content:{sha:'new'},commit:{sha:'fixture'}};
+      }
+    };
+    const {mount}=await import(panel.dataset.editor);
+    mount(panel,{getGhToken:()=>true,showToast:()=>{},base64Decode:v=>v,
+      ghFetch:async()=>({sha:'initial',content:JSON.stringify(data)})});
+  },catalog);
+  await page.waitForSelector('#filmAdminList button');
+  const images = await page.evaluate(()=>{
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    canvas.width=480;canvas.height=720;
+    return [0,1,2].map(i=>{
+      ctx.setTransform(i===1?-1:1,0,0,1,i===1?480:0,0);
+      ctx.fillStyle='#132231';ctx.fillRect(0,0,480,720);
+      ctx.fillStyle='#f0dfbe';
+      if(i===2){ctx.beginPath();ctx.arc(220,500,190,0,2*Math.PI);ctx.fill()}
+      else ctx.fillRect(28,24,145,544);
+      ctx.font='24px sans-serif';ctx.fillText('TEST',225,70);
+      return canvas.toDataURL().split(',')[1];
+    });
+  });
+  const faces=page.locator('.poster-face');
+  const put=(side,i)=>faces.nth(side).locator('input[type=file]').setInputFiles({
+    name:'test.png',mimeType:'image/png',buffer:Buffer.from(images[i],'base64')
+  });
+  await put(0,0);
+  await page.waitForFunction(()=>document.querySelector('[data-progress]').textContent.includes('许可'));
+  await page.fill('[data-credit]','TEST');
+  await page.check('[data-allowed]');
+  await put(0,0);
+  await faces.first().locator('img').waitFor({state:'visible'});
+  assert(await page.isDisabled('[data-swap]'));
+  await put(1,0);
+  await page.waitForFunction(()=>document.querySelector('[data-progress]').textContent.includes('不同构图'));
+  await put(1,1);
+  await page.waitForFunction(()=>document.querySelector('[data-progress]').textContent.includes('过于相似'));
+  await put(1,2);
+  await faces.last().locator('img').waitFor({state:'visible'});
+  const original=await faces.first().locator('img').getAttribute('src');
+  for(const box of [faces.first(),faces.last()])await box.locator('[type=checkbox]').uncheck();
+  await page.click('[data-swap]');
+  assert.equal(await faces.last().locator('img').getAttribute('src'),original);
+  await faces.last().locator('select').selectOption('cover');
+  await page.click('#filmAdminSave');
+  await page.waitForFunction(()=>window.saved);
+  const {catalog:saved,files,sha}=await page.evaluate(()=>window.saved);
+  const f=saved.films[saved.startIndex],pair=f.visual.posters;
+  assert.equal(sha,'initial');assert.equal(files.length,2);
+  assert.notEqual(pair.front.assetId,pair.back.assetId);
+  assert.equal(f.cover,pair.front.url);assert.equal(pair.back.fit,'cover');
+  for(const [i,m] of [pair.front,pair.back].entries()){
+    assert.equal(m.mode,'manual');assert.equal(m.credit,'TEST');assert(m.reviewed);
+    assert.equal(m.url,'/media/media/'+files[i][0]);assert.equal(files[i][1],'image/webp');
+  }
+  assert.deepEqual(requests,[]);
+  await page.close();
+  console.log('Static manual upload: consent, exact and mirrored duplicates, preview, locks, swap, fit, both WebPs and catalog in one mock save, no journal API');
+}
+
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
   try {
-    for (const check of [admin,touch,navigation,recovery,audio]) {
+    for (const check of [admin,manualPosters,touch,navigation,recovery,audio]) {
       try { await check(browser); }
       catch (e) { errors.push(check.name + ' ' + e.stack); }
     }

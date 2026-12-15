@@ -37,7 +37,7 @@
           <img id="filmAdminCoverPreview" alt="影片封面预览" width="180" height="270" hidden>
           <div id="filmAdminCoverPlaceholder" aria-hidden="true"><span>VHS</span></div>
           <input type="file" id="filmAdminCoverInput" accept="image/jpeg,image/png,image/webp" hidden>
-          <button class="btn" type="button" id="filmAdminCoverChoose">上传 / 替换封面</button>
+          <button class="btn" type="button" id="filmAdminCoverChoose">{{ if $connected }}上传 / 替换封面{{ else }}编辑双面图片{{ end }}</button>
         </div>
         <div class="film-admin-fields">
           <label>影片名称<input data-film-field="title" maxlength="160" required></label>
@@ -62,11 +62,11 @@
       </div>
 
       {{ if not $connected }}
-      <p class="hint">影视私有服务待配置。可以编辑片单、上传已授权的封面和剧照。双面海报检索、封套处理与专题编辑暂未启用。</p>
+      <p class="hint">可分别上传已授权的正面和背面图片。自动检索、链接导入和专题编辑待私有服务配置后启用。</p>
       {{ end }}
       <div data-posters>
         <h4>双面海报</h4>
-        {{ if $connected }}<p class="hint">新增电影填好原名、导演和年份后自动查找。手动替换前请先解锁。</p>{{ end }}
+        {{ if $connected }}<p class="hint">新增电影填好原名、导演和年份后自动查找。手动替换前请先解锁。</p>{{ else }}<p class="hint">请先填写图片署名，确认使用许可，再分别上传两张不同构图的竖版图片。上传后自动锁定，交换或替换前请先解锁。</p>{{ end }}
         <div class="film-admin-actions">
           <button class="btn" type="button" data-search>补全本片</button>
           <button class="btn" type="button" data-swap>交换正反面</button>
@@ -79,7 +79,7 @@
           <label>图片署名<input data-credit maxlength="320"></label>
           <label>授权依据<input data-license maxlength="1000"></label>
           <label class="film-admin-wide">图片链接<input data-url type="url" placeholder="已获授权的 HTTPS 图片地址"></label>
-          <label class="film-admin-wide"><input type="checkbox" data-allowed> 已确认手动素材属于本片，允许存储和公开展示</label>
+          <label class="film-admin-wide film-admin-check"><input type="checkbox" data-allowed> 已确认手动素材属于本片，允许存储和公开展示</label>
         </div>
         <div data-faces></div>
         <div data-candidates></div>
