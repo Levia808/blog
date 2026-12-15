@@ -422,8 +422,9 @@ function coverUrl(song) {
   return (song.al && song.al.picUrl) || (song.album && song.album.picUrl) || song.cover || song.picUrl || song.pic || '';
 }
 
-async function fetchSongCover(value, size = 256) {
-  const maxBytes = size === 256 ? MAX_SONG_COVER_BYTES : 2 * 1024 * 1024;
+async function fetchSongCover(value, { forRecord = false } = {}) {
+  const size = forRecord ? 720 : 256;
+  const maxBytes = forRecord ? 2 * 1024 * 1024 : MAX_SONG_COVER_BYTES;
   const url = parseShareUrl(value);
   if (!url || !/^p\d{1,2}\.music\.126\.net$/.test(url.hostname)) return '';
   url.protocol = 'https:';
@@ -450,10 +451,12 @@ async function fetchSongCover(value, size = 256) {
       chunks.push(chunk);
     }
     const bytes = Buffer.concat(chunks, length);
-    const valid = type === 'image/jpeg' ? bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
-      : type === 'image/png' ? bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
-      : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
-    return valid ? 'data:' + type + ';base64,' + bytes.toString('base64') : '';
+    // NetEase sometimes labels PNG artwork as image/jpg. Only record imports correct the label.
+    const detected = bytes.subarray(0, 3).toString('hex') === 'ffd8ff' ? 'image/jpeg'
+      : bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' ? 'image/png'
+      : bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : '';
+    if (!detected || (!forRecord && detected !== type)) return '';
+    return 'data:' + detected + ';base64,' + bytes.toString('base64');
   } catch (_) {
     return '';
   }
@@ -675,7 +678,7 @@ async function handleRecord(req, res, url) {
     songs = [song];
   }
   const single = kind === 'song';
-  const cover = await fetchSongCover(album?.picUrl || coverUrl(songs[0]), 720);
+  const cover = await fetchSongCover(album?.picUrl || coverUrl(songs[0]), { forRecord: true });
   if (!cover) return send(res, 502, { ok: false, error: '未能读取专辑封面，请稍后重试。' });
   const published = album?.publishTime || songs[0].publishTime;
   const year = published && new Date(Number(published) + 8 * 3600000).getUTCFullYear();

@@ -2,6 +2,27 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { server } = require('../music-api/server.js');
 
+test('record import recognizes PNG bytes served as image/jpg without accepting non-images', async t => {
+  const request = global.fetch;
+  const song = {id:209400, name:'小步舞曲', album:{picUrl:'https://p2.music.126.net/cover.jpg'}};
+  let bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==', 'base64');
+  t.mock.method(global, 'fetch', async input => {
+    if (input.pathname === '/api/song/detail/') return Response.json({code:200, songs:[song]});
+    return new Response(bytes, {headers:{'Content-Type':'image/jpg'}});
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/netease/';
+  const lookup = route => request(base + route + '?url=' + encodeURIComponent('https://music.163.com/song?id=209400'));
+  const result = await lookup('record');
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).record.cover, 'data:image/png;base64,' + bytes.toString('base64'));
+  const {track} = await (await lookup('song')).json();
+  assert.equal(track.cover, '', 'song cards keep their strict MIME check');
+  bytes = Buffer.from('<html>unavailable</html>');
+  assert.equal((await lookup('record')).status, 502);
+});
+
 test('import album and single metadata, relay only published audio on demand', async t => {
   const request = global.fetch;
   const cover = Buffer.from('ffd8ffabcd', 'hex');
