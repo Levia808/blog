@@ -9,6 +9,7 @@
   const stage = find('.disc-stage');
   const ruler = find('.disc-ruler');
   const pointer = find('.disc-pointer');
+  const titleButton = action('inspect');
   const sheet = find('.disc-sheet');
   const linerCover = find('.liner-cover img');
   const audio = find('audio');
@@ -20,7 +21,6 @@
   const time = s => Math.floor(s / 60) + ':' + pad(s % 60);
   const code = i => 'LV–' + String(i + 1).padStart(3, '0');
   const clamp = n => Math.max(0, Math.min(n, albums.length - 1));
-  const duration = album => album.tracks.every(t => t.seconds > 0) ? ' · ' + time(album.tracks.reduce((sum, t) => sum + t.seconds, 0)) : '';
   const text = (parent, tag, value) => {
     const el = document.createElement(tag);
     el.textContent = value;
@@ -269,14 +269,54 @@
     el.setAttribute('aria-label', verb + ' · ' + albums[i].title);
   }
 
+  let outgoing, focusIn;
+  function clearTitleMotion() {
+    outgoing?.remove();
+    outgoing = null;
+    focusIn?.cancel();
+    focusIn = null;
+  }
+
+  function changeTitle(title) {
+    if (titleButton.textContent === title) return;
+    // While both titles are defocused, retarget the incoming text in place.
+    if (titleButton.textContent && !outgoing && !reduced.matches && titleButton.animate) {
+      const style = getComputedStyle(titleButton);
+      const old = document.createElement('span');
+      old.className = 'disc-title-out';
+      old.setAttribute('aria-hidden', 'true');
+      old.textContent = titleButton.textContent;
+      old.style.fontSize = style.fontSize;
+      old.style.letterSpacing = style.letterSpacing;
+      old.style.width = style.width;
+      const start = {filter: style.filter, opacity: style.opacity};
+      outgoing = old;
+      titleButton.after(old);
+      const fade = old.animate([
+        start,
+        {filter: 'blur(.095em)', opacity: Math.min(.84, +start.opacity), offset: .52},
+        {filter: 'blur(.18em)', opacity: 0}
+      ], {duration: 260, easing: 'cubic-bezier(.42,0,.65,1)', fill: 'forwards'});
+      fade.onfinish = () => {
+        old.remove();
+        if (outgoing === old) outgoing = null;
+      };
+      focusIn?.cancel();
+      focusIn = titleButton.animate([
+        {filter: 'blur(.18em)', opacity: 0},
+        {filter: 'blur(.085em)', opacity: .85, offset: .38},
+        {filter: 'blur(0)', opacity: 1}
+      ], {delay: 108, duration: 387, easing: 'cubic-bezier(.32,0,.2,1)', fill: 'backwards'});
+    }
+    titleButton.textContent = title;
+    titleButton.title = title;
+  }
+
   function updateCaption() {
     const album = albums[current];
+    changeTitle(album.title);
     pointer.querySelector('span').textContent = inspect ? '拖动旋转 360°' : album.caption || album.artist;
     pointer.querySelector('small').textContent = inspect ? '轻点开盖' : album.year + (album.kind === 'single' ? ' · SINGLE' : ' · 120 MM CD');
-    const meta = [pad(current + 1) + ' / ' + pad(albums.length), album.artist, code(current), (album.kind === 'single' ? '单曲' : '选曲 ' + album.tracks.length) + duration(album)];
-    Array.from(find('.disc-meta').children).forEach((child, i) => child.textContent = meta[i]);
-    action('inspect').textContent = album.title;
-    action('inspect').title = album.title;
     find('.disc-note').textContent = album.note;
   }
 
@@ -295,6 +335,7 @@
   }
 
   function setInspection(value) {
+    clearTitleMotion();
     inspect = value;
     open = false;
     yaw = pitch = 0;
@@ -416,6 +457,7 @@
   sheet.addEventListener('close', stopPreview);
   stage.addEventListener('focusin', finishEntrance);
   reduced.addEventListener('change', finishEntrance);
+  reduced.addEventListener('change', clearTitleMotion);
   let suppressClick = false;
   root.addEventListener('click', event => {
     if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();
