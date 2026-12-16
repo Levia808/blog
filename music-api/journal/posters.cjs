@@ -9,7 +9,7 @@ const data=require('../../static/js/perception-films-data.js');
 const imageTypes=['image/jpeg','image/png','image/webp'];
 const sides=['front','back'];
 const norm=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
-const identity=f=>digest(JSON.stringify([f.id,String(f.tmdbId||''),f.kind,norm(f.originalTitle||f.title),f.year,f.director.map(norm)]));
+const identity=f=>digest(JSON.stringify([f.id,String(f.tmdbId||''),f.kind,norm(f.originalTitle||f.title),f.year,(Array.isArray(f.director)?f.director:[f.director].filter(Boolean)).map(norm)]));
 const version=f=>digest(JSON.stringify([identity(f),data.posters(f)]));
 function validate(f,origin) {
   check(f && /^[a-z0-9][a-z0-9-]{0,79}$/.test(f.id)&&typeof f.title==='string'&&f.title.trim()&&
@@ -33,9 +33,10 @@ function score(a,langs) {
 }
 // Compare tonal structure over the whole frame and the inner illustration. The
 // central crop ignores most translated billing blocks. Compare mirrored coordinates too.
-async function signature(bytes){
+async function signature(bytes,mime){
   const img=sharp(bytes,{limitInputPixels:30000000,failOn:'warning'});
   const info=await img.metadata();
+  if(mime!==undefined)check(mime==='image/'+info.format,'图片 MIME 与文件格式不符');
   check(['png','webp','jpeg'].includes(info.format)&&!(info.pages>1)&&Math.min(info.width,info.height)>=60&&
     info.width/info.height>=.38&&info.width/info.height<=.94,'需要清晰的竖版静态海报');
   const pix=await img.rotate().greyscale().resize(24,36,{fit:'fill'}).raw().toBuffer();
@@ -66,13 +67,13 @@ class Posters {
       await pause(slot-now,null,{signal:opts.signal});
       try{return await (this.c.posterRequest||request)(url,hosts,opts)}
       catch(e){
-        if(n===2||e.status&&e.remote!==429&&!(e.remote>=500))throw e;
+        if(opts.signal?.aborted||n===2||e.status&&e.remote!==429&&!(e.remote>=500))throw e;
         const delay=Math.max(2**n,e.retryAfter||0)*1000;
         this.next=Math.max(this.next,Date.now()+delay);
       }
     }
   }
-  async tmdb(f,signal) {
+  async tmdb(f,signal,provided) {
     const api=async endpoint=>(await this.read('https://api.themoviedb.org/3/'+endpoint,['api.themoviedb.org'],
       {signal,headers:{Authorization:'Bearer '+this.c.tmdb}})).value;
     check(f.kind!=='series'&&f.tmdbType!=='tv','电影海报检索不适用于剧集');
@@ -85,11 +86,11 @@ class Posters {
       id=exact[0].id;
     }
     check(/^\d{1,16}$/.test(id),'TMDB ID 无效');
-    const d=await api('movie/'+id+'?append_to_response=credits,images');
+    const d=provided||await api('movie/'+id+'?append_to_response=credits,images');
     check(String(d.id)===String(id)&&matches(f,d),'影片身份不符，请核对原名、导演和年份');
     const images=d.images||await api('movie/'+id+'/images');
     check(!images.id||String(images.id)===String(id),'海报属于其他影片');
-    const langs=[...new Set([d.original_language,this.c.language||'zh','en','null'])];
+    const langs=[...new Set([d.original_language,'en',this.c.language||'zh','null'])];
     const cfg=this.settings||=(await api('configuration')).images;
     const base=cfg.secure_base_url;
     check(web(base)&&new URL(base).hostname==='image.tmdb.org','TMDB 图片服务配置无效');
@@ -128,15 +129,16 @@ class Posters {
   async sample(f,row,signal){
     const host=new URL(row.url).hostname,rule=this.c.licenses?.[host];
     if(!rule?.poster||!rule.storage||!rule.image||!rule.credit||!rule.license)return null;
-    const key=digest(identity(f)+row.preview);
+    const key=digest('v1-154-webp-'+identity(f)+row.preview);
     const cached=this.store.get('poster-preview',key);
     let sample=cached;
     if(!cached||Date.now()-cached.time>86400000){
-      const {data:bytes}=await this.download(row.preview,true,signal);
-      const sig=await signature(bytes);
+      const {data:bytes,mime}=await this.download(row.preview,true,signal);
+      const sig=await signature(bytes,mime);
       const preview=(await sharp(bytes).resize(154,null,{withoutEnlargement:true}).webp().toBuffer()).toString('base64');
       sample={sig,sha:digest(bytes),preview,time:Date.now()};
       this.store.set('poster-preview',key,sample);
+      this.store.db.prepare("DELETE FROM records WHERE kind='poster-preview' AND rowid IN (SELECT rowid FROM records WHERE kind='poster-preview' ORDER BY rowid DESC LIMIT -1 OFFSET 400)").run();
     }
     return {...row,...sample,width:row.width||sample.sig.width,height:row.height||sample.sig.height,path:uniquePath(row.url),
       sourceId:'p-'+digest(identity(f)+row.url),license:rule.license,credit:rule.credit};
@@ -152,12 +154,12 @@ class Posters {
     }
     return {sha:digest(bytes),path:uniquePath(url),sig:await signature(bytes)};
   }
-  async run(j,signal){
+  async run(j,signal,provided,report){
     const f=j.film;
-    const progress=(stage)=>{j.progress=stage;this.queue.persist(j)};
+    const progress=(stage)=>{j.progress=stage;if(report)report(stage);else this.queue.persist(j)};
     progress('核对影片身份');
-    const pool=this.c.tmdb?await this.tmdb(f,signal):[];
-    if(!this.c.tmdb&&!this.c.search&&!this.c.searchProvider)check(false,'缺少 TMDB 凭证或授权搜索服务，请手动补充');
+    const pool=this.c.tmdb||provided?await this.tmdb(f,signal,provided):[];
+    if(!provided&&!this.c.tmdb&&!this.c.search&&!this.c.searchProvider)check(false,'缺少 TMDB 凭证或授权搜索服务，请手动补充');
     const sidesToFill=sides.filter(k=>!j.pair[k].locked&&(j.side?j.side===k:!j.pair[k].url));
     check(sidesToFill.length,'目标面已有海报或已锁定');
     const keep=[];
@@ -188,6 +190,7 @@ class Posters {
       if(pick){selection[k]=pick.sourceId;keep.push(pick)}
     }
     j.found=found;j.selection=selection;
+    if(lastError&&Object.keys(selection).length<sidesToFill.length)j.incomplete=true;
     if(Object.keys(selection).length<sidesToFill.length)j.warnings.push(found.length?'背面待补全，缺少不同构图':'暂无符合授权及构图要求的海报');
     progress(j.warnings[0]||'已分配，等待确认');
   }
@@ -201,13 +204,14 @@ class Posters {
     this.store.set('poster',rec.sourceId,rec);
     return rec;
   }
-  async resolve(f,row) {
+  async resolve(f,row,signal) {
     const rule=this.c.licenses?.[new URL(row.url).hostname];
     check(rule?.poster&&rule.storage&&rule.image&&row.license===rule.license&&row.credit===rule.credit,'请重新核验来源授权');
     const rec=this.store.get('poster',row.sourceId);
-    if(rec&&fs.existsSync(path.join(this.store.media,rec.sha,'original'))) return rec;
-    const {data:bytes,mime}=await this.download(row.url,false);
-    const sig=await signature(bytes);
+    if(rec&&rec.filmKey===identity(f)&&rec.url===row.url&&rec.credit===rule.credit&&rec.license===rule.license&&
+      similarity(rec,row)>=.75&&fs.existsSync(path.join(this.store.media,rec.sha,'original'))) return rec;
+    const {data:bytes,mime}=await this.download(row.url,false,signal);
+    const sig=await signature(bytes,mime);
     check(similarity({sig},row)>=.75,'大图与预览不符，请重搜');
     return this.save(f,row,bytes,mime);
   }

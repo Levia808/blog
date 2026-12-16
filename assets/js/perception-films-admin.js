@@ -1,4 +1,5 @@
-import {posterEditor} from '/js/perception-posters-admin.js?v=dual-2';
+import {posterEditor} from '/js/perception-posters-admin.js?v=dual-3';
+import {filmImport} from '/js/perception-import.js';
 import {filmPaper} from '/js/perception-paper-admin.js';
 
 const kindLabels = {movie:'电影', series:'剧集', animation:'动画', documentary:'纪录片', short:'短片'};
@@ -43,6 +44,14 @@ export function mount(panel, api) {
   if (offline) $('[data-paper]').hidden = true;
 
   const posters=posterEditor($('[data-posters]'),{imageBlob,all:()=>films,active:()=>current,staged,changed,render,busy:()=>busy});
+  const importer=filmImport($('[data-import]'),{
+    offline, manual:addManual, dirty:()=>dirty, reload:load,
+    close(id){
+      if(id)current=films.find(f=>f.id===id)||current;
+      render();
+      ui('Editor').scrollIntoView({block:'nearest'});
+    }
+  });
   function message(value) { ui('Status').textContent = value; }
   function problem(value = '') {
     error.textContent = value;
@@ -97,6 +106,7 @@ export function mount(panel, api) {
       content.append(title, meta);
       button.append(image, content);
       button.addEventListener('click', () => {
+        importer.hide();
         current = film;
         render();
         panel.querySelector('#filmAdminList [aria-current]')?.focus({preventScroll:true});
@@ -143,10 +153,11 @@ export function mount(panel, api) {
     const film = current;
     posters.show(film);
     paper?.show(film, film && previewUrl(film)).catch(e => problem(e.message));
-    ui('Editor').hidden = !film;
-    ui('Empty').hidden = Boolean(film);
+    ui('Editor').hidden = !film || !$('[data-import]').hidden;
+    ui('Empty').hidden = Boolean(film) || !$('[data-import]').hidden;
     if (!film) return;
     const fields = {
+      overview:film.overview,edition:film.edition,editionRuntime:film.editionRuntime,editionDate:film.editionDate,
       id:film.id, tmdbId:film.tmdbId || '', title:film.title, originalTitle:film.originalTitle || '', year:film.year,
       kind:film.kind, runtime:film.runtime || '', director:(film.director || []).join('\n'), genres:(film.genres || []).join('、'),
       note:film.note || '', detail:film.detail || '', watchedAt:film.watchedAt || '', visible:!film.hidden,
@@ -160,6 +171,15 @@ export function mount(panel, api) {
     panel.querySelectorAll('[data-film-visual]').forEach(input => {
       input.value = film.visual?.[input.dataset.filmVisual] ?? (input.dataset.filmVisual === 'wearIntensity' ? .12 : input.dataset.filmVisual === 'spineColor' ? '#454545' : '#e3e0d8');
     });
+    const locks=$('[data-field-locks]');
+    locks.replaceChildren();
+    for(const [key,label] of Object.entries({title:'片名',overview:'简介',edition:'版本',editionRuntime:'版本时长',editionDate:'版本日期',spineColor:'侧脊色',textColor:'文字色',wearIntensity:'材质'})){
+      const line=document.createElement('label'),box=document.createElement('input');
+      line.className='film-admin-check';box.type='checkbox';box.checked=!!film.fieldLocks?.[key];
+      box.dataset.lockField=key;
+      box.onchange=()=>{(film.fieldLocks||={})[key]=box.checked;changed()};
+      line.append(box,'锁定'+label);locks.append(line);
+    }
     const image = ui('CoverPreview');
     const source = previewUrl(film);
     image.hidden = !source;
@@ -194,11 +214,14 @@ export function mount(panel, api) {
     input.addEventListener('input', () => {
       if (!current) return;
       const key = input.dataset.filmField;
+      const lockBox=$('[data-lock-field="'+key+'"]');
+      if(lockBox){lockBox.checked=true;(current.fieldLocks||={})[key]=true}
       if (key === 'visible') {
         current.hidden = !input.checked;
         setFirstVisible();
         render();
       } else if (input.type === 'checkbox') current[key] = input.checked;
+      else if (key === 'editionRuntime') current[key] = input.value ? Number(input.value) : null;
       else if (key === 'year' || key === 'runtime') current[key] = Number(input.value) || 0;
       else if (key === 'director') current.director = parseLines(input.value);
       else if (key === 'genres') current.genres = input.value.split(/[、,，]/).map(value => value.trim()).filter(Boolean);
@@ -215,6 +238,8 @@ export function mount(panel, api) {
   panel.querySelectorAll('[data-film-visual]').forEach(input => {
     input.addEventListener('input', () => {
       if (!current) return;
+      const lockBox=$('[data-lock-field="'+input.dataset.filmVisual+'"]');
+      if(lockBox){lockBox.checked=true;(current.fieldLocks||={})[input.dataset.filmVisual]=true}
       current.visual ||= {medium:'vhs', wearIntensity:.12};
       current.visual[input.dataset.filmVisual] = input.dataset.filmVisual === 'wearIntensity'
         ? Math.max(0, Math.min(.4, Number(input.value) || 0)) : input.value;
@@ -224,6 +249,10 @@ export function mount(panel, api) {
 
   panel.querySelectorAll('[data-film-new]').forEach(button => {
     button.addEventListener('click', () => {
+      ui('Editor').hidden=true;ui('Empty').hidden=true;importer.open();
+    });
+  });
+  function addManual() {
       current = {id:'', tmdbId:'', title:'', originalTitle:'', director:[], year:new Date().getFullYear(), kind:'movie', runtime:0, genres:[], note:'', detail:'', hidden:false, favorite:false, watchedAt:null, cover:'', backdrops:[], relatedArticles:[], links:[], visual:{medium:'vhs', wearIntensity:.12}};
       films.push(current);
       posters.added(current);
@@ -231,10 +260,10 @@ export function mount(panel, api) {
       changed();
       render();
       panel.querySelector('[data-film-field="title"]').focus();
-    });
-  });
+  }
   panel.querySelectorAll('[data-film-new-kind]').forEach(button => {
     button.addEventListener('click', () => {
+      importer.hide();
       current = {id:'', tmdbId:'', title:'', originalTitle:'', director:[], year:new Date().getFullYear(), kind:button.dataset.filmNewKind, runtime:0, genres:[], note:'', detail:'', hidden:false, favorite:false, watchedAt:null, cover:'', backdrops:[], relatedArticles:[], links:[], visual:{medium:'vhs', wearIntensity:.12}};
       films.push(current);
       posters.added(current);

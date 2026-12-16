@@ -236,6 +236,7 @@ class Queue {
           director: f.director,
           year: f.year,
           tmdbId: f.tmdbId,
+          ...(f.importStills ? {genres:f.genres, credits:f.credits, links:f.links, posters:f.visual?.posters} : {}),
           runtime: f.runtime,
           kind: f.kind,
         },
@@ -246,7 +247,7 @@ class Queue {
         calls: [],
         log: [],
         warnings: [],
-        out: { base: base.doc },
+        out: { base: base.doc, importStills: f.importStills?.map(({ width, height, ...source }) => source) },
       };
     });
     this.parallel = Math.min(o.parallel, this.config.model?.concurrency || 6);
@@ -351,7 +352,7 @@ class Queue {
         const found = local || (multiple(o)&&!whole(o)) ? [] : await (c.searchProvider || search)(film, o, c, signal);
         const shots = local || (multiple(o)&&!whole(o))
           ? []
-          : await discover(film, c, o.images, signal).catch(() => {
+          : r.importStills ? [] : await discover(film, c, o.images, signal).catch(() => {
               j.warnings.push('未能获取候选剧照');
               return [];
             });
@@ -360,7 +361,13 @@ class Queue {
         };
       }
       case 2:
-        return processResearch(j, c, this.store, signal);
+        const research = await processResearch(j, c, this.store, signal);
+        // Keep imported stills as unverified references. An image licence is not a research licence.
+        const known = new Set([...base.sources, ...research.automatic].map(s => s.url));
+        for (const shot of (r.importStills || []).slice(0, o.images)) {
+          if (!known.has(shot.url)) research.automatic.push(shot);
+        }
+        return research;
       case 3: {
         const stats=await cinema.analyse(r.media,this.store.media);
         const images=[];

@@ -275,7 +275,7 @@ export async function mount(root, space, progress) {
     attribution.hidden=!credits.length;
     const credit = find('.film-credit');
     if (credit) {
-      credit.hidden = !film.previewPoster;
+      credit.hidden = !film.previewPoster && !film.tmdbCredit;
       const logo = credit.querySelector('img');
       if (!credit.hidden && !logo.hasAttribute('src')) logo.src = logo.dataset.src;
     }

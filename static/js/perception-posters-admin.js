@@ -94,7 +94,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       const old=d.files.get(ref.assetId);
       if(old)URL.revokeObjectURL(old.url);
       d.files.set(ref.assetId,{path,file,url:URL.createObjectURL(file)});
-      pair[side]={...pair[side],...ref,mode:manual?'manual':'auto',locked:manual,url:storage().getPublicUrl(path).data.publicUrl};
+      pair[side]={...pair[side],...ref,contentHash,mode:manual?'manual':'auto',locked:manual,url:storage().getPublicUrl(path).data.publicUrl};
     }
     guard(f,serial,version);
     const error=posterData.posterError(pair,window.BLOG_PAGES_MEDIA_ORIGIN);
@@ -178,7 +178,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
     if(webp.type!=='image/webp')throw Error('当前浏览器无法导出 WebP。');
     const id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await webp.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
     const path='perception-films/'+f.id+'/'+id+'.webp';
-    pair[side]={...pair[side],assetId:id,sourceId:'upload-'+id,mode:'manual',reviewed:true,credit,locked:true,
+    pair[side]={...pair[side],assetId:id,contentHash:id,sourceId:'upload-'+id,mode:'manual',reviewed:true,credit,locked:true,
       url:storage().getPublicUrl(path).data.publicUrl};
     guard(f,serial,version);
     const error=posterData.posterError(pair,window.BLOG_PAGES_MEDIA_ORIGIN);

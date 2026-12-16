@@ -9,7 +9,7 @@ const {verify,blank,protect,link}=require('../schema.cjs');
 const {render}=require('../render.cjs');
 const {processImage}=require('../media.cjs');
 const sharp=require('sharp');
-const films=require('../../../data/perception-films.json').films;
+const films=require('./film-catalog.json').films;
 const film=films[1];
 const fake=(back=false)=>sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="520" height="780">
 <rect width="520" height="780" fill="${back?'#b87132':'#142638'}"/>
@@ -21,7 +21,7 @@ async function fixture(t,options={}){
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'cinema-test-'));
   const [a,b]=await Promise.all([fake(),fake(true)]);
   const hits=[];
-  const config={directory,origin:'https://blog.invalid',catalog:require.resolve('../../../data/perception-films.json'),
+  const config={directory,origin:'https://blog.invalid',catalog:require.resolve('./film-catalog.json'),
     images:[],sources:[],tmdb:'fixture',licenses:{'image.tmdb.org':{poster:true,image:true,storage:true,credit:'Test only',license:'synthetic fixture'}},
     async posterRequest(url,hosts,{signal}){
       hits.push(url);

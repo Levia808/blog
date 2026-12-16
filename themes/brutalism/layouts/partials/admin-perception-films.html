@@ -22,6 +22,7 @@
       <div id="filmAdminList" aria-label="影视作品列表"></div>
     </div>
 
+    {{ partial "admin-film-import.html" . }}
     <div class="film-admin-editor" id="filmAdminEditor" hidden>
       <div class="film-admin-actions film-admin-edit-actions">
         <label><input type="checkbox" data-film-field="visible"> 前台显示</label>
@@ -53,6 +54,13 @@
           <label class="film-admin-wide">公开观影手记<textarea data-film-field="detail" rows="6" maxlength="20000"></textarea></label>
           <label>观影日期<input data-film-field="watchedAt" type="date"></label>
           <label class="film-admin-check"><input type="checkbox" data-film-field="favorite"> 标记为收藏</label>
+          <details class="film-admin-wide" data-film-extra><summary>简介、发行版本与字段保护</summary>
+            <label>影片简介<textarea data-film-field="overview" rows="3" maxlength="4000"></textarea></label>
+            <label>特别发行版本<input data-film-field="edition" maxlength="160"></label>
+            <label>版本时长（分钟）<input data-film-field="editionRuntime" type="number" min="1" max="1200"></label>
+            <label>版本发行日期<input data-film-field="editionDate" type="date"></label>
+            <div class="film-admin-actions" data-field-locks></div>
+          </details>
           <label>侧脊颜色<input data-film-visual="spineColor" type="color" value="#454545"></label>
           <label>文字颜色<input data-film-visual="textColor" type="color" value="#e3e0d8"></label>
           <label>盒面细纹<input data-film-visual="wearIntensity" type="number" min="0" max="0.4" step="0.01"></label>

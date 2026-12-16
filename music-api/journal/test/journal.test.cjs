@@ -138,6 +138,12 @@ test('DNS 固定与 SSRF 拦截，恶意页面只解析为文本', async () => {
   );
   assert.equal(unique(found).length, 1);
 });
+test('CONNECT 代理模式仍要求 HTTPS 与显式域名白名单', async () => {
+  const { request } = require('../network.cjs');
+  const agent = {};
+  await assert.rejects(request('https://example.org/a', ['other.example'], { agent }), /白名单/);
+  await assert.rejects(request('http://api.themoviedb.org/3/configuration', ['api.themoviedb.org'], { agent }), /HTTPS/);
+});
 test('真实图片转码、哈希去重、MIME 拒绝与发布边界', async () => {
   const db = store();
   const data = await require('sharp')({ create: { width: 900, height: 600, channels: 3, background: '#fff' } })

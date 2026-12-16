@@ -41,6 +41,7 @@ function configuration(env) {
     images: parseHosts(env.JOURNAL_IMAGE_HOSTS),
     search: env.JOURNAL_SEARCH,
     tmdb: env.JOURNAL_TMDB_TOKEN,
+    mappings: JSON.parse(env.JOURNAL_FILM_MAPPINGS || '{}'),
     language:env.JOURNAL_POSTER_LANGUAGE,
     mediaOrigin:env.JOURNAL_MEDIA_ORIGIN,
     licenses: JSON.parse(env.JOURNAL_LICENSES || '{}'),
@@ -83,20 +84,29 @@ function create(config) {
     '缺少目录、影片清单或站点配置',
   );
   check(
-    !config.preview || (!config.model && !config.token && !config.search && !config.tmdb),
+    !config.preview ||
+      (!config.model && !config.token && !config.search && (!config.tmdb || config.livePreview)),
     '预览服务禁止付费和正式发布',
   );
+  check(
+    !config.livePreview ||
+      (config.preview && !config.fixture && !config.model && !config.token && !config.search),
+    'Live 预览必须使用独立本地模式，且禁止模型、搜索和发布凭证',
+  );
+  check(!config.fixture || (!config.token && !config.tmdb && !config.model && !config.search && config.posterRequest), '测试库禁止外部服务及发布凭证');
   const store = new Store(config.directory, !!config.preview),
     queue = new Queue(store, config);
   const catalog = () => JSON.parse(fs.readFileSync(config.catalog, 'utf8')).films;
-  const find = (id) => {
-    const film = catalog().find((f) => f.id === id);
+  const find = (id,owner) => {
+    const film = catalog().find((f) => f.id === id) || (owner&&[...imports.jobs.values()].find(
+      j=>j.owner===owner&&j.status==='IMPORTED'&&j.saved.id===id)?.saved);
     check(film && /^[a-z0-9][a-z0-9-]{0,79}$/.test(id), '请先保存影片到影视收藏');
     return film;
   };
   const assets = (doc) => assetsFor(store.media, doc, '/private/');
   const ledger = new Map();
   const git = config.token ? github(config.token) : null;
+  const imports = new (require('./film-import.cjs').Imports)(queue,()=>JSON.parse(fs.readFileSync(config.catalog,'utf8')),git);
   const summary = (film) => ({ id: film.id, title: film.title, hidden: !!film.hidden });
   function audit(doc, film) {
     const files = assets(doc);
@@ -110,7 +120,8 @@ function create(config) {
       checks.push({ message: '校样图片不可发布，请先替换为有权使用的素材' });
     return checks;
   }
-  async function perform(action, p, owner) {
+  async function perform(action, p, owner, signal) {
+    if(action.startsWith('import'))return imports.perform(action,p,owner,signal);
     // A new film may not have a catalog entry or a journal yet. Never open a draft here.
     if(action.startsWith('poster'))return queue.posters.perform(action,p,owner);
     if (action === 'paper') {
@@ -135,7 +146,7 @@ function create(config) {
         check(false, error.code ? '封套缓存写入或读取失败，请检查存储目录。' : '封套处理失败。' + error.message);
       }
     }
-    const f = find(p.id),
+    const f = find(p.id,owner),
       id = f.id;
     const current = store.draft(id);
     const { doc, rev } = current;
@@ -308,7 +319,7 @@ function create(config) {
           '等待中的任务过多',
           429,
         );
-        return queue.start(p.films.map(find), p.options);
+        return queue.start(p.films.map(id=>find(id,owner)), p.options);
       }
       case 'jobs':
         return [...queue.jobs.values()].filter(j=>j.type!=='posters')
@@ -392,7 +403,7 @@ function create(config) {
       const chunks = [];
       for await (const c of req) {
         size += c.length;
-        check(size <= (action === 'paper' ? 34 : ['upload','posterImport'].includes(action) ? 23 : 3) * 1024 * 1024, '请求体过大', 413);
+        check(size <= (action === 'paper' ? 34 : ['upload','posterImport','importMedia'].includes(action) ? 23 : 3) * 1024 * 1024, '请求体过大', 413);
         chunks.push(c);
       }
       let p;
@@ -402,7 +413,9 @@ function create(config) {
         check(false, 'JSON 无效');
       }
       check(p && typeof p.id === 'string', '缺少影片编号');
-      const result = await perform(action, p, owner);
+      const abort = new AbortController();
+      res.once('close',()=>abort.abort());
+      const result = await perform(action, p, owner, abort.signal);
       const image = Buffer.isBuffer(result);
       res.setHeader('Content-Type', image ? 'image/webp' : 'application/json; charset=utf-8');
       res.end(image ? result : JSON.stringify(result));
@@ -411,6 +424,6 @@ function create(config) {
       res.end(JSON.stringify({ error: err.status ? err.message : '操作失败，请核对服务配置与数据格式' }));
     }
   }
-  return { handle, store, queue, perform };
+  return { handle, store, queue, perform, imports };
 }
 module.exports = { configuration, create };

@@ -184,6 +184,11 @@
       if (!Number.isInteger(film.year) || film.year < 1800 || film.year > 2200) return prefix + '年份需在 1800–2200 之间。';
       if (source.kind && !kinds.includes(source.kind)) return prefix + '影片类型无效。';
       if (film.tmdbId && !/^\d{1,16}$/.test(String(film.tmdbId))) return prefix + 'TMDB ID 只能填写数字。';
+      if (source.imdbId && !/^tt\d{7,10}$/.test(source.imdbId)) return prefix + 'IMDb ID 无效。';
+      if (source.editionRuntime != null && (!Number.isInteger(source.editionRuntime) || source.editionRuntime < 1 || source.editionRuntime > 1200)) return prefix + '版本时长需在 1–1200 分钟之间。';
+      if (source.editionDate && (!/^\d{4}-\d\d-\d\d$/.test(source.editionDate) || isNaN(Date.parse(source.editionDate)) || new Date(source.editionDate).toISOString().slice(0,10)!==source.editionDate)) return prefix + '版本日期无效。';
+      if (source.overview && (typeof source.overview!=='string' || source.overview.length>4000)) return prefix + '简介最多 4000 字。';
+      if (source.fieldLocks && (typeof source.fieldLocks!=='object' || Array.isArray(source.fieldLocks) || Object.values(source.fieldLocks).some(v=>typeof v!=='boolean'))) return prefix + '字段锁定格式无效。';
       if (film.runtime && (!Number.isInteger(film.runtime) || film.runtime < 1 || film.runtime > 1200)) return prefix + '时长需在 1–1200 分钟之间。';
       if (!mediaUrl(film.cover, mediaOrigin) || film.backdrops.some(function (url) { return !mediaUrl(url, mediaOrigin); })) return prefix + '封面和剧照必须使用博客媒体库地址。';
       if (source.visual?.posters) {

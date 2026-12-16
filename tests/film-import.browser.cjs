@@ -1,0 +1,185 @@
+// Run on a fresh local film-demo.cjs only. No external network, accounts or paid calls.
+'use strict';
+const { chromium } = require('playwright'),
+  assert = require('node:assert/strict'),
+  fs = require('node:fs'),
+  path = require('node:path');
+const origin = 'http://127.0.0.1:' + Number(process.env.FILM_DEMO_PORT || 4217),
+  out = process.env.REPORT;
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  try {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+    const errors = [];
+    p.setDefaultTimeout(12000);
+    p.on('pageerror', (err) => errors.push(err.message));
+    const shot = async (name) => {
+      if (out) {
+        await p.waitForTimeout(100);
+        await p.screenshot({ path: path.join(out, 'r3-' + name + '.png'), fullPage: true });
+      }
+    };
+    await p.route('**/*', (r) =>
+      r
+        .request()
+        .url()
+        .startsWith(origin + '/')
+        ? r.continue()
+        : r.abort(),
+    );
+    await p.addInitScript(() => {
+      window.longs = [];
+      new PerformanceObserver((list) =>
+        window.longs.push(...list.getEntries().map((e) => e.duration)),
+      ).observe({ type: 'longtask', buffered: true });
+    });
+    await p.goto(origin + '/admin/');
+    const query = p.locator('[data-query]'),
+      act = (selector) => p.locator('[data-import] ' + selector);
+    await p.waitForSelector('text=本地测试片库', { state: 'visible' });
+    assert.equal(await act('[data-generate]').isChecked(), false);
+    assert(await act('[data-publish]').isHidden());
+    const unauthorized = await p.request.post(origin + '/api/journal/importStatus', {
+      data: { id: 'import' },
+      headers: { Origin: origin },
+    });
+    assert.equal(unauthorized.status(), 401);
+    const blocked = await p.request.post(origin + '/api/journal/importStatus', {
+      data: { id: 'import' },
+      headers: { Origin: 'https://example.invalid' },
+    });
+    assert.equal(blocked.status(), 403);
+    await query.fill('沙丘');
+    await query.press('Enter');
+    await p.waitForSelector('[role=option]');
+    await query.press('ArrowDown');
+    await query.press('ArrowDown');
+    assert.equal(await query.getAttribute('aria-activedescendant'), 'film-choice-1');
+    await shot('versions');
+    await query.press('Escape');
+    assert(await p.locator('#fi-options').isHidden());
+    await query.fill('星际穿越');
+    await p.waitForSelector('text=查看现有电影');
+    await shot('existing');
+    await p.getByText('补全与检查更新').click();
+    await p.waitForSelector('.fi-summary');
+    await p.getByText('核对更新', { exact: false }).click();
+    await shot('changes');
+    await p.getByText('跳过', { exact: true }).click();
+    await query.fill('沙丘');
+    await p.waitForSelector('[role=option]');
+    await query.press('ArrowDown');
+    await query.press('ArrowDown');
+    await query.press('Enter');
+    await p.waitForSelector('.fi-summary');
+    assert.match(await p.locator('.fi-copy').innerText(), /2021/);
+    await p.getByText('跳过', { exact: true }).click();
+    const start = Date.now();
+    await query.fill('降临');
+    await p.waitForSelector('.fi-summary');
+    console.log('preview including debounce and polling (ms)', Date.now() - start);
+    assert(await p.locator('.fi-media').evaluate((d) => !d.open));
+    const job = await p.locator('[data-job]').getAttribute('data-job');
+    await query.press('Enter');
+    assert.equal(await p.locator('[data-job]').getAttribute('data-job'), job);
+    await shot('single');
+    await p.locator('.fi-media summary').first().click();
+    const front = () => p.locator('.fi-pair img').first().getAttribute('src');
+    const a = await front();
+    await act('.fi-media').getByText('交换正反面').click();
+    await p.waitForFunction((x) => document.querySelector('.fi-pair img').src !== x, a);
+    await shot('options');
+    await act('.fi-media').getByText('交换正反面').click();
+    await p.waitForFunction((x) => document.querySelector('.fi-pair img').src === x, a);
+    await p.locator('.fi-media summary').first().click();
+    await act('[data-generate]').check();
+    await act('[data-confirm]').click();
+    await p.waitForSelector('text=未配置模型');
+    await shot('staged');
+    assert.equal((await (await p.request.get(origin + '/demo-catalog')).json()).films.length, 5);
+    console.log(
+      'Single, keyboard, field changes, swap, staging and AI opt-in passed. Long tasks (ms)',
+      await p.evaluate(() => window.longs),
+    );
+    await p.reload();
+    await act('[data-history]').click();
+    await p.waitForSelector('text=撤回暂存');
+    await p.route(
+      '**/api/journal/importPublish',
+      (r) => r.fulfill({ status: 503, json: { error: '测试连接中断，待发布影片已保留。' } }),
+      { times: 1 },
+    );
+    await act('[data-publish]').click();
+    await p.waitForSelector('text=测试连接中断');
+    await shot('recover');
+    await act('[data-publish]').click();
+    await p.waitForSelector('text=查看本地片架');
+    await act('[data-batch-mode]').click();
+    await act('[data-lines]').fill(
+      '星际穿越\n盗梦空间\nInception\n沙丘\n无匹配资料的电影\n银翼杀手 1982\n盗梦空间',
+    );
+    await act('[data-search-film]').click();
+    await p.waitForFunction(
+      () => document.querySelectorAll('.fi-job').length === 6 && !document.querySelector('.fi-job progress'),
+    );
+    await shot('batch');
+    assert.equal(await p.locator('.fi-job .fi-choice').count(), 3);
+    await p.locator('.fi-choice').filter({ hasText: '2021' }).click();
+    await p.waitForFunction(
+      () =>
+        document.querySelector('[data-confirm]').textContent.includes('3') &&
+        !document.querySelector('.fi-job progress'),
+    );
+    await act('[data-confirm]').click();
+    await p.waitForFunction(
+      () =>
+        document.querySelectorAll('.fi-job').length === 6 &&
+        document.querySelectorAll('[data-job] .fi-line:first-child button').length >= 3 &&
+        document.body.innerText.includes('3 项待发布'),
+    );
+    await shot('batch-staged');
+    await act('[data-publish]').click();
+    await p.waitForSelector('text=查看本地片架');
+    const catalog = await (await p.request.get(origin + '/demo-catalog')).json();
+    assert.equal(catalog.films.length, 9);
+    assert.equal(new Set(catalog.films.map((f) => f.tmdbId)).size, 9);
+    assert.equal(catalog.startIndex, 2);
+    assert.equal(await act('.fi-job').filter({ hasText: '未找到可靠匹配' }).count(), 1);
+    console.log(
+      'Collection order',
+      catalog.films.map((f) => f.title).join(', '),
+      'start',
+      catalog.startIndex,
+    );
+    await act('[data-single]').click();
+    await act('[data-manual]').click();
+    assert.equal(await p.locator('[data-film-field=title]').inputValue(), '');
+    await p.close({ runBeforeUnload: false });
+    const phone = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: 'reduce',
+      serviceWorkers: 'block',
+    });
+    phone.setDefaultTimeout(12000);
+    await phone.goto(origin + '/admin/');
+    await phone.fill('[data-query]', '沙丘 1984');
+    await phone.waitForSelector('.fi-summary');
+    assert(await phone.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+    if (out) await phone.screenshot({ path: path.join(out, 'r3-mobile.png'), fullPage: true });
+    await phone.click('[data-batch-mode]');
+    await phone.fill('[data-lines]', '降临\n沙丘\n星际穿越');
+    await phone.click('[data-search-film]');
+    await phone.waitForSelector('.fi-job .fi-choice');
+    if (out) await phone.screenshot({ path: path.join(out, 'r3-mobile-batch.png'), fullPage: true });
+    assert(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    console.log('Mobile preview, reduced motion and batch without overflow passed');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

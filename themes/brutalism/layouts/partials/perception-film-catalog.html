@@ -34,6 +34,11 @@
         {{- if and (not (isset $entry "url")) (eq $side "back") -}}{{- $url = or $film.backCover $film.backPoster $visual.backCover "" -}}{{- end -}}
         {{- $path := strings.TrimPrefix $mediaOrigin $url -}}
         {{- $approved := or (not $entry.assetId) (and (eq $entry.reviewed true) (findRE "^[a-f0-9]{64}$" $entry.assetId) (hasSuffix $url (printf "/%s.webp" $entry.assetId))) -}}
+        {{- if and $entry.assetId $entry.contentHash -}}
+          {{- $expected := printf "/media/media/perception-films/%s/%s.webp" $id $entry.assetId -}}
+          {{- $file := printf "static%s" $expected -}}
+          {{- $approved = and $approved $entry.credit (findRE "^[a-z0-9][a-z0-9-]{0,79}$" $id) (eq $path $expected) (fileExists $file) (eq (crypto.SHA256 (readFile $file)) $entry.contentHash) -}}
+        {{- end -}}
         {{- if hasPrefix ($entry.sourceId | default "") "upload-" -}}
           {{- $expected := printf "/media/media/perception-films/%s/%s.webp" $id ($entry.assetId | default "") -}}
           {{- $file := printf "static%s" $expected -}}
@@ -118,7 +123,7 @@
         {{- $directors = slice $film.director -}}
       {{- end -}}
       {{- $style := dict "medium" "vhs" "spineColor" $visual.spineColor "textColor" $visual.textColor "wearIntensity" $visual.wearIntensity "posters" $public -}}
-      {{- $clean := dict "id" $id "title" $title "kind" $kind "year" $year "director" $directors "cover" $cover "thumb" $thumb "previewPoster" $preview "backdrops" $backdrops "visual" $style -}}
+      {{- $clean := dict "id" $id "title" $title "kind" $kind "year" $year "director" $directors "cover" $cover "thumb" $thumb "previewPoster" $preview "tmdbCredit" (eq $film.importSource "tmdb") "backdrops" $backdrops "visual" $style -}}
       {{- range $field := slice "originalTitle" "runtime" "tmdbId" "tmdbType" "genres" "note" "caption" "watchedAt" "favorite" "detail" "relatedArticles" "relatedArticleTitles" -}}
         {{- with index $film $field -}}{{- $clean = merge $clean (dict $field .) -}}{{- end -}}
       {{- end -}}

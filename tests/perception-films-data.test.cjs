@@ -3,7 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const dataTools = require('../static/js/perception-films-data.js');
 
-const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/perception-films.json'), 'utf8'));
+const catalog = require('../music-api/journal/test/film-catalog.json');
+const published = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/perception-films.json'), 'utf8'));
+assert.equal(dataTools.validateCatalog(published), '');
+assert.deepEqual(dataTools.normalizeCatalog({ startIndex: 0, films: [] }), { startIndex: 0, films: [] });
 
 assert.equal(catalog.films.length, 5);
 assert.equal(dataTools.validateCatalog(catalog), '');

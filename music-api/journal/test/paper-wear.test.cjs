@@ -7,7 +7,7 @@ const path = require('node:path');
 const sharp = require('sharp');
 const { bake, weather } = require('../paper-wear.cjs');
 const { paperConfig, validateCatalog } = require('../../../static/js/perception-films-data.js');
-const films = require('../../../data/perception-films.json').films;
+const films = require('./film-catalog.json').films;
 const tmp = async () => fs.mkdtemp(path.join(os.tmpdir(), 'paper-test-'));
 const cover = (background = '#222222') =>
   sharp({ create: { width: 480, height: 720, channels: background.length === 9 ? 4 : 3, background } })

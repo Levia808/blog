@@ -30,21 +30,33 @@ async function request(
     max = 1800000,
     redirects = 0,
     accept = ['application/json'],
+    agent,
   } = {},
 ) {
   const deadline = AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]);
-  const { u, ip } = await pin(url, hosts);
+  // A trusted CONNECT agent keeps TLS verification for the allowlisted hostname.
+  // It is supplied only by the loopback Live preview when local DNS is intercepted.
+  let u, ip;
+  if (agent) {
+    check(web(url), '只允许 HTTPS 公开链接');
+    u = new URL(url);
+    check(hosts.includes(u.hostname) && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(u.hostname), '域名不在已核验白名单');
+  } else ({ u, ip } = await pin(url, hosts));
   const body = json === undefined ? null : Buffer.from(JSON.stringify(json));
   const response = await new Promise((resolve, reject) => {
     const req = https.request(
       u,
       {
         method,
-        agent: false,
+        agent: agent || false,
         signal: deadline,
-        autoSelectFamily: false,
-        family: ip.family,
-        lookup: (_, opts, cb) => (opts.all ? cb(null, [ip]) : cb(null, ip.address, ip.family)),
+        ...(!agent
+          ? {
+              autoSelectFamily: false,
+              family: ip.family,
+              lookup: (_, opts, cb) => (opts.all ? cb(null, [ip]) : cb(null, ip.address, ip.family)),
+            }
+          : {}),
         headers: {
           'User-Agent': 'LeviaJournal/1.0',
           'Accept-Encoding': 'identity',
@@ -73,6 +85,7 @@ async function request(
       max,
       redirects: redirects - 1,
       accept,
+      agent,
     });
   }
   if (status < 200 || status > 299) {
@@ -80,7 +93,7 @@ async function request(
     throw Object.assign(new Error('远端请求失败 ' + status), {
       status: 502,
       remote: status,
-      retryAfter: Math.min(120, Number(response.headers['retry-after']) || 0),
+      retryAfter: Math.max(0,Math.min(120, Number(response.headers['retry-after']) || (Date.parse(response.headers['retry-after'])-Date.now())/1000 || 0)),
     });
   }
   const mime = response.headers['content-type']?.split(';')[0].trim().toLowerCase();

@@ -243,6 +243,7 @@ async function admin(browser) {
   await page.fill('#filmAdminQuery','');
   await page.uncheck('[data-film-field=visible]');
   await page.click('[data-film-new]');
+  await page.click('[data-import] [data-manual]');
   page.once('dialog', dialog=>dialog.accept());
   await page.click('[data-film-action=delete]');
   await page.click('[data-film-new-kind=series]');

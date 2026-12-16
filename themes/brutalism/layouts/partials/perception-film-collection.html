@@ -35,12 +35,12 @@
       <div class="film-backdrops"></div>
       <nav class="film-links" aria-label="相关资料"></nav>
       <small data-poster-credit hidden></small>
-      {{- with and hugo.IsServer (resources.Get "perception/films/preview/tmdb.svg") }}
+      {{- with resources.Get "perception/tmdb.svg" }}
       <footer class="film-credit" hidden>
         <a href="https://www.themoviedb.org" rel="noopener noreferrer" target="_blank">
           <img data-src="{{ (. | fingerprint).RelPermalink }}" alt="TMDB" width="80" height="11">
         </a>
-        <p>海报来源 · TMDB<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p>资料来源 · TMDB<br>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       </footer>
       {{- end }}
     </article>

@@ -30,11 +30,15 @@ async function publish(api, expected, files, film, assertCurrent) {
     '远端影片信息不一致',
     409,
   );
+  return commitFiles(api,expected,files,'Film Journal · '+film.id,
+    path=>path.startsWith('assets/film-journal/editions/'+film.id+'/'),assertCurrent);
+}
+async function commitFiles(api,expected,files,message,allowed,assertCurrent) {
   const parent = await api('/git/commits/' + expected);
   const tree = [];
   for (const [path, bytes] of files) {
     check(
-      path.startsWith('assets/film-journal/editions/' + film.id + '/') && !path.includes('..'),
+      allowed(path) && !path.includes('..'),
       '禁止写入未审核路径',
     );
     const blob = await api('/git/blobs', 'POST', { content: bytes.toString('base64'), encoding: 'base64' });
@@ -42,7 +46,7 @@ async function publish(api, expected, files, film, assertCurrent) {
   }
   const next = await api('/git/trees', 'POST', { tree, base_tree: parent.tree.sha });
   const commit = await api('/git/commits', 'POST', {
-    message: 'Film Journal · ' + film.id,
+    message,
     tree: next.sha,
     parents: [expected],
   });
@@ -55,4 +59,4 @@ async function publish(api, expected, files, film, assertCurrent) {
   }
   return commit.sha;
 }
-module.exports = { github, head, publish };
+module.exports = { github, head, publish, commitFiles };

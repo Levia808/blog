@@ -1,0 +1,50 @@
+<div class="film-import" data-import hidden>
+  <div class="fi-line">
+    <h4>添加电影</h4>
+    <button type="button" class="btn" data-manual>手动新增</button>
+    <button type="button" class="btn" data-exit>返回编辑</button>
+  </div>
+  <div class="fi-line fi-modes">
+    <div role="group" aria-label="导入方式">
+      <button type="button" aria-pressed="true" data-single>单部</button>
+      <button type="button" aria-pressed="false" data-batch-mode>批量</button>
+    </div>
+    <label class="film-admin-check"><input type="checkbox" data-generate> 同时生成电影专题</label>
+  </div>
+  <div class="fi-line" data-budget hidden>
+    <label>单片预算<input type="number" step=".01" min="0" data-limit></label>
+    <label>总预算<input type="number" step=".01" min="0" data-total></label>
+    <label class="film-admin-check"><input type="checkbox" data-cost> 同意在预算内付费生成草稿</label>
+  </div>
+  <div class="fi-provider" data-provider>
+    <p data-provider-status data-state="checking" role="status" aria-live="polite">读取影视数据源状态…</p>
+    <button type="button" class="btn" data-provider-test hidden>测试 TMDB 连接</button>
+  </div>
+  <div class="fi-query">
+    <label><input data-query type="search" maxlength="500" role="combobox" aria-label="片名、ID 或链接" placeholder="输入片名、ID 或影视链接" autocomplete="off" aria-autocomplete="list" aria-controls="fi-options" aria-expanded="false"></label>
+    <label hidden><textarea data-lines rows="5" maxlength="12500" aria-label="批量片单" placeholder="每行一部，最多 25 部&#10;降临&#10;沙丘 2021&#10;星际穿越"></textarea></label>
+    <button type="button" class="btn" data-search-film>检索</button>
+  </div>
+  <div class="fi-line" data-batch-options hidden>
+    <label>同时处理 <select data-concurrency>{{ range seq 6 }}<option{{ if eq . 2 }} selected{{ end }}>{{ . }}</option>{{ end }}</select> 部</label>
+  </div>
+  <p class="hint" data-guide>支持 TMDB、IMDb 及已核验的豆瓣和 Letterboxd 链接。</p>
+  <div id="fi-options" role="listbox" aria-label="匹配影片" hidden></div>
+  <p role="status" data-feedback></p>
+  <div class="fi-line" data-history-bar hidden>
+    <button class="btn" type="button" data-history>任务记录</button>
+    <button class="btn" type="button" data-refresh>刷新资料</button>
+    <button class="btn" type="button" data-retry>重试失败项</button>
+  </div>
+  <div data-results></div>
+  <div class="fi-line fi-actions" hidden data-actions>
+    <button type="button" class="btn btn-primary" data-confirm>确认新增</button>
+    <button type="button" class="btn" data-publish>新增并发布</button>
+    <span class="hint" data-destination>默认暂存到后台</span>
+  </div>
+  <p data-error role="alert" class="auth-error" hidden></p>
+  <details class="fi-credits" data-attribution><summary>资料来源</summary>
+    <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="{{ (resources.Get "perception/tmdb.svg" | fingerprint).RelPermalink }}" loading="lazy" width="80" height="11" alt="TMDB"></a>
+    This product uses the TMDB API but is not endorsed or certified by TMDB.
+  </details>
+</div>
