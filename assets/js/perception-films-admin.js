@@ -69,7 +69,9 @@ export function mount(panel, api) {
   let busy = false;
   const staged = new WeakMap();
   const objectUrls = new WeakMap();
-  const offline = panel.hasAttribute('data-journal-offline');
+  const direct = panel.hasAttribute('data-film-remote');
+  // The static editor can search on Render without a persistent journal workspace.
+  const offline = direct || panel.hasAttribute('data-journal-offline');
   const paper = offline ? null : filmPaper($('[data-paper]'), changed, imageBlob);
   if (offline) $('[data-paper]').hidden = true;
 
@@ -115,9 +117,13 @@ export function mount(panel, api) {
     image,
     sync,
     temporary,
+    remoteApi: direct ? (action, data) => filmApi(action, data, undefined, 'poster') : null,
   });
   const importer = filmImport($('[data-import]'), {
-    offline,
+    offline: offline && !direct,
+    catalog: () => ({ films: published }),
+    canPublish: () => !dirty && !!api.getGhToken(),
+    accept: acceptImports,
     manual: addManual,
     dirty: () => dirty,
     reload: load,
@@ -204,7 +210,8 @@ export function mount(panel, api) {
     render();
   }
   function add(group) {
-    if (offline) return addManual();
+    if (busy || !sha) return;
+    if (offline && !direct) return addManual();
     display('add', '添加电影');
     list();
     return group ? importer.recover(group) : importer.open();
@@ -697,6 +704,7 @@ export function mount(panel, api) {
   function lock(value) {
     busy = value;
     workspace.disabled = value || !sha;
+    $('[data-film-new]').disabled = value || !sha;
     ui('Save').disabled = ui('SaveBottom').disabled = value || !dirty || !sha;
     ui('Reload').disabled = ui('Auth').disabled = value;
   }
@@ -1259,6 +1267,7 @@ export function mount(panel, api) {
     if (!storage) throw new Error('GitHub 媒体上传组件尚未加载，请重新打开后台。');
     message('正在将封面和剧照上传到博客媒体库…');
     if (!window.GitHubMedia.saveFilms) {
+      if (direct) throw Error('请刷新后台以加载影视媒体发布组件。');
       const result = await storage.uploadBatch(batch);
       if (result.error) throw result.error;
     }
@@ -1278,6 +1287,56 @@ export function mount(panel, api) {
     return batch;
   }
 
+  async function acceptImports(entries, publish, base) {
+    if (busy || !sha || !entries.length) throw Error('请等待片单加载完成。');
+    const publishNow = publish && !dirty && !!api.getGhToken();
+    const next = films.slice(), prepared = [];
+    lock(true);
+    problem();
+    try {
+      // Validate the entire selection before touching the collection or the GitHub branch.
+      for (const entry of entries) {
+        const { film, files, existing } = await filmApi('Prepare', { entry });
+        const fresh = dataTools.normalizeFilm(film);
+        const old = existing && films.find((f) => f.id === existing);
+        if (existing && (!old || changedFilms.has(old) || existing !== fresh.id ||
+          JSON.stringify(base.find((f) => f.id === existing)) !== JSON.stringify(published.find((f) => f.id === existing))))
+          throw Error('《' + fresh.title + '》已更改，请先保存本页修改后重新检索。');
+        if (next.some((f) => f !== old && (f.id === fresh.id ||
+          (fresh.tmdbId && f.kind !== 'series' && String(f.tmdbId) === String(fresh.tmdbId)) ||
+          (fresh.imdbId && f.imdbId === fresh.imdbId))))
+          throw Error('《' + fresh.title + '》已在本页，请先核对收藏或跳过该项。');
+        prepared.push({ old, fresh });
+        await posters.adopt(fresh, files, old);
+        if (old) next[next.indexOf(old)] = fresh;
+        else next.push(fresh);
+      }
+      const invalid = dataTools.validateCatalog({ films: next }, window.BLOG_PAGES_MEDIA_ORIGIN);
+      if (invalid) throw Error(invalid);
+    } catch (e) {
+      for (const { fresh } of prepared) posters.reset(fresh);
+      throw e;
+    } finally {
+      lock(false);
+    }
+    films = next;
+    for (const { old, fresh } of prepared) {
+      if (old) {
+        if (old === current) current = fresh;
+        if (old === first) first = fresh;
+        if (marked.delete(old)) marked.add(fresh);
+        posters.reset(old);
+      }
+      changed(fresh);
+    }
+    current ||= prepared[0].fresh;
+    setFirstVisible();
+    render();
+    if (publishNow) await save();
+    if (dirty && !publishNow) message(api.getGhToken() ? '已加入本页，请保存并发布。' : '已加入本页，请先授权 GitHub，再保存并发布。');
+    return !dirty;
+  }
+
   async function load() {
     if (dirty && !confirm('重新加载会舍弃尚未保存的修改，继续吗？')) return;
     problem();
@@ -1290,10 +1349,11 @@ export function mount(panel, api) {
         posters.reset(f);
         cleanup(f);
       });
-      published = source.films;
+      published = structuredClone(source.films);
       marked.clear();
       changedFilms.clear();
       drafts.clear();
+      for (const url of images.values()) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
       images.clear();
       films = source.films.map(dataTools.normalizeFilm);
       for (const f of films) originals.set(f, structuredClone(f));
@@ -1305,6 +1365,7 @@ export function mount(panel, api) {
           : films.find((film) => !film.hidden) || null;
       current = first || films[0] || null;
       dirty = false;
+      importer.refreshDestination();
       render();
       workspace.hidden = false;
       message(
@@ -1361,6 +1422,10 @@ export function mount(panel, api) {
           Object.assign(f, working[i]);
         });
       const batch = await uploadPending();
+      // This point is reached only after the explicit publication and artwork rights prompt.
+      if (direct) for (const film of films) {
+        for (const face of Object.values(film.visual?.posters || {})) delete face.previewOnly;
+      }
       const invalid = dataTools.validateCatalog({ films }, window.BLOG_PAGES_MEDIA_ORIGIN);
       if (invalid) throw Error(invalid);
       const json =
@@ -1378,14 +1443,16 @@ export function mount(panel, api) {
       if (!saved.content?.sha) throw new Error('未取得新版本，请核对仓库后重新加载。');
       sha = saved.content.sha;
       restore = null;
+      published = JSON.parse(json).films;
       for (const film of films) {
         paper?.complete(film);
         if (staged.has(film)) cleanup(film);
       }
-      films.forEach(posters.reset);
-      render();
+      for (const film of films) posters.reset(film, direct ? images : null);
       dirty = false;
       changedFilms.clear();
+      importer.refreshDestination();
+      render();
       ui('Save').hidden = true;
       message('已提交 ' + saved.commit.sha.slice(0, 7) + '，站点构建完成后生效。');
       api.showToast('影视收藏已提交', 'success');

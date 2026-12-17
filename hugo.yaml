@@ -22,6 +22,7 @@ outputs:
     - JSON
 
 params:
+  filmSearchEnabled: true
   mediaBackend: github-pages
   mediaInbox: https://learning-studio.tailedd842.ts.net:10000/
   pagesMediaOrigin: https://blog-go3.pages.dev

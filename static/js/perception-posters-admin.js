@@ -5,7 +5,7 @@ const pairOf=film=>posterData.posters(film);
 const snapshot=film=>JSON.stringify([film.id,film.title,film.tmdbId,film.originalTitle,film.year,film.director,film.kind,pairOf(film)]);
 const inputFilm=film=>({id:film.id,tmdbId:film.tmdbId,title:film.title,originalTitle:film.originalTitle,year:film.year,director:film.director,kind:film.kind,tmdbType:film.tmdbType,visual:{posters:pairOf(film)}});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function api(action,data) {
+async function journalApi(action,data) {
   const local=location.origin==='http://127.0.0.1:1313'&&sessionStorage.getItem('journal-local');
   const token=local||(await window.Auth?.session())?.access_token;
   if(!token)throw Error('请重新登录管理员账号');
@@ -45,9 +45,15 @@ async function samplePoster(blob){
     return {pixels:sample(24,36),hash:[...thumb].flatMap((v,i)=>i%9===8?[]:[+(v>thumb[i+1])]).join('')};
   } finally {image.close()}
 }
-export function posterEditor(root,{imageBlob,all,active,staged,changed,render,busy,image,sync,temporary}) {
+export function posterEditor(root,{imageBlob,all,active,staged,changed,render,busy,image,sync,temporary,remoteApi}) {
+  const api=remoteApi||journalApi;
   const $=s=>root.querySelector(s);
   const offline=!!root.closest('[data-journal-offline]');
+  const localFiles=offline||!!remoteApi;
+  if(remoteApi){
+    $('[data-parallel]').max=2;
+    for(const el of root.querySelectorAll('[data-url],[data-license]'))el.closest('label').hidden=true;
+  }
   if(offline){
     for(const el of root.querySelectorAll('[data-search],[data-fill],[data-cancel],[data-parallel],[data-url],[data-license]'))
       (el.closest('label')||el).hidden=true;
@@ -66,7 +72,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       button(retry,'重选'+name[k]+'文件',()=>{
         const group=manualBox.closest('details');group.open=true;
         const upload=controls[k].upload;
-        if($('[data-allowed]').checked&&$('[data-credit]').value.trim()&&(offline||$('[data-license]').value.trim()))upload.click();
+        if($('[data-allowed]').checked&&$('[data-credit]').value.trim()&&(localFiles||$('[data-license]').value.trim()))upload.click();
         else{$('[data-credit]').focus();group.scrollIntoView({block:'center'})}
       });
       if(!offline)button(retry,'重搜'+name[k],run(()=>{target=k;show(f);return search([f],k)}));
@@ -100,29 +106,48 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
     if(busy()||!all().includes(f)||state(f).serial!==serial||snapshot(f)!==version||staged.get(f)?.cover)
       throw Error('影片或海报已更改，放弃旧结果。');
   }
+  async function decodePoster(f,ref,image){
+    const bytes=Uint8Array.from(atob(image),x=>x.charCodeAt(0));
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+    if(sha!==ref.contentHash||!/^[a-f0-9]{64}$/.test(ref.assetId)||
+      String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WEBP')
+      throw Error('海报校验失败');
+    const path='perception-films/'+f.id+'/'+ref.assetId+'.webp';
+    const file=new File([bytes],ref.assetId+'.webp',{type:'image/webp'});
+    const sample=await samplePoster(file);
+    return {path,file,sample};
+  }
+  function attach(f,id,item){
+    const files=state(f).files;
+    if(files.has(id))URL.revokeObjectURL(files.get(id).url);
+    files.set(id,{...item,url:URL.createObjectURL(item.file)});
+  }
+  async function adopt(f,files,previous){
+    // Restore only published artwork. A replaced upload may no longer be in this tab.
+    state(f).original=pairOf(previous||{});
+    const pair=pairOf(f);
+    for(const {side,image} of files){
+      const ref=pair[side];
+      if(!sides.includes(side)||!ref?.reviewed||ref.previewOnly)throw Error('海报许可或归属未核验。');
+      const item=await decodePoster(f,ref,image);
+      if(ref.url!=='/media/media/'+item.path)throw Error('海报路径与影片不一致。');
+      attach(f,ref.assetId,item);
+    }
+  }
   async function receive(f,result,manual,serial,version){
-    const pair=pairOf(f),d=state(f);
-    for(const [side,{image,contentHash,...ref}] of Object.entries(result)){
-      const bytes=Uint8Array.from(atob(image),x=>x.charCodeAt(0));
-      const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-      if(sha!==contentHash)throw Error('海报校验失败');
-      guard(f,serial,version);
-      const path='perception-films/'+f.id+'/'+ref.assetId+'.webp';
-      const file=new File([bytes],ref.assetId+'.webp',{type:'image/webp'});
-      const url=URL.createObjectURL(file);
-      const check=new Image();check.src=url;
-      try{await check.decode();guard(f,serial,version)}
-      catch(error){URL.revokeObjectURL(url);throw error}
-      const old=d.files.get(ref.assetId);
-      if(old)URL.revokeObjectURL(old.url);
-      d.files.set(ref.assetId,{path,file,url});
-      pair[side]={...pair[side],...ref,contentHash,mode:manual&&!ref.previewOnly?'manual':'auto',locked:manual,url:storage().getPublicUrl(path).data.publicUrl};
+    const pair=pairOf(f),files=new Map();
+    for(const [side,{image,...ref}] of Object.entries(result)){
+      const item=await decodePoster(f,ref,image);
+      files.set(ref.assetId,item);
+      pair[side]={...pair[side],...ref,mode:manual&&!ref.previewOnly?'manual':'auto',locked:manual,url:storage().getPublicUrl(item.path).data.publicUrl};
     }
     guard(f,serial,version);
     const error=posterData.posterError(pair,window.BLOG_PAGES_MEDIA_ORIGIN);
     if(error)throw Error(error);
+    for(const [id,item] of files)attach(f,id,item);
     update(f,pair);
-    describe(f,pair.back.url?'已放入草稿，保存前请核对两面。':'已选正面，背面待补全。');
+    describe(f,remoteApi?'已放入本页预览，发布前需确认所选海报的存储与公开许可。':
+      pair.back.url?'已放入草稿，保存前请核对两面。':'已选正面，背面待补全。');
   }
   async function choose(f,job,selection,manual,serial,version){
     guard(f,serial,version);
@@ -137,7 +162,11 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
   async function search(list,side){
     const entries=list.filter(f=>!staged.get(f)?.cover&&sides.some(k=>(!side||k===side)&&!pairOf(f)[k].locked&&(side||!pairOf(f)[k].url)));
     if(!entries.length)throw Error('没有可补全的空面。重新检索请先解锁，并保存已有上传。');
-    const parallel=Number($('[data-parallel]').value);
+    if(remoteApi)for(const f of entries)if(!f.id&&f.title){
+      f.id=posterData.slug(f.title,new Set(all().map(item=>item.id)));
+      changed(f);render();
+    }
+    const parallel=Math.min(remoteApi?2:6,Number($('[data-parallel]').value));
     const batchId=cancelEpoch;
     for(let i=0;i<entries.length&&batchId===cancelEpoch;i+=25){
       const group=entries.slice(i,i+25);
@@ -186,7 +215,8 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       if(pending?.sample)return pending.sample;
       if(pending)return samplePoster(pending.file);
       if(!posterData.mediaUrl(m.url,window.BLOG_PAGES_MEDIA_ORIGIN))throw Error('请核对媒体库图片路径。');
-      const path=new URL(m.url,location.origin).pathname;
+      const cached=image(m);
+      const path=cached?.startsWith('blob:')?cached:new URL(m.url,location.origin).pathname;
       const res=await fetch(path,{credentials:'omit',redirect:'error'});
       if(!res.ok || !res.headers.get('Content-Type')?.startsWith('image/'))
         throw Error('暂时无法对照另一面，请在公开图片加载后重试。');
@@ -222,15 +252,15 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
   }
   async function manual(f,side,file){
     const license=$('[data-license]').value.trim(),credit=$('[data-credit]').value.trim();
-    if((!offline&&!license)||!credit||!$('[data-allowed]').checked)throw Error('请填好署名与许可信息，并核对影片归属。');
+    if((!localFiles&&!license)||!credit||!$('[data-allowed]').checked)throw Error('请填好署名与许可信息，并核对影片归属。');
     if(file&&file.size>16*1024*1024)throw Error('图片不可大于 16 MiB');
-    if (offline && !f.id && f.title) {
+    if (localFiles && !f.id && f.title) {
       f.id=posterData.slug(f.title,new Set(all().map(item=>item.id)));
       if(f===active())render();
     }
     const serial=++state(f).serial,version=snapshot(f);
     describe(f,'正在检查上传素材…');
-    if(offline)return uploadLocal(f,side,file,credit,serial,version);
+    if(localFiles)return uploadLocal(f,side,file,credit,serial,version);
     const args=file?{bytes:await base64(file),mime:file.type}:{url:$('[data-url]').value.trim()};
     const result=await api('Import',{film:inputFilm(f),side,credit,license,allowed:true,...args});
     await receive(f,result,true,serial,version);
@@ -264,7 +294,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       button(box,'恢复原图',run(f=>{const pair=pairOf(f);pair[side]=structuredClone(state(f).original[side]);update(f,pair)}))
     ];
     buttons[0].hidden=true;
-    if(offline)buttons[2].hidden=true;
+    if(localFiles)buttons[2].hidden=true;
     manualBox.append(buttons[1],buttons[2]);
     const crop=document.createElement('details');
     crop.innerHTML='<summary>裁切与焦点</summary>';
@@ -363,9 +393,13 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
     if(staged.get(f)?.cover&&pair.back.url)throw Error('已有背面，请使用双面海报区替换正面并核验构图。');
     if(!sides.some(k=>pair[k].assetId))return;
     if(!sides.some(k=>d.files.has(pair[k].assetId))&&snapshot(f)===d.originalVersion)return;
-    if(offline){
-      if(sides.some(k=>pair[k].assetId&&!posterData.localPoster(pair[k],f.id)))
+    if(localFiles){
+      if(offline&&sides.some(k=>pair[k].assetId&&!posterData.localPoster(pair[k],f.id)))
         throw Error('修改私有服务管理的海报需要先连接该服务。');
+      if(remoteApi)for(const m of Object.values(pair)){
+        if(m.assetId&&!m.url.endsWith('/perception-films/'+f.id+'/'+m.assetId+'.webp'))
+          throw Error('海报与影片 ID 不一致，请恢复 ID 或重新选择海报。');
+      }
       if(sides.some(k=>d.files.has(pair[k].assetId)))await comparePair(f,pair);
     }else await api('Review',{film:inputFilm(f)});
     for(const k of sides){
@@ -373,11 +407,14 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       if(pendingFile)batch.push({path:pendingFile.path,file:pendingFile.file,options:{upsert:false}});
     }
   }
-  function reset(f){
+  function reset(f,cache){
     clearTimeout(timers.get(f));fresh.delete(f);
     if(!drafts.has(f))return;
-    for(const item of state(f).files.values())URL.revokeObjectURL(item.url);
+    for(const [id,item] of state(f).files){
+      if(cache&&!cache.has(id))cache.set(id,item.url);
+      else URL.revokeObjectURL(item.url);
+    }
     drafts.delete(f);
   }
-  return {show,edited,prepare,reset,recover,control,url:(f,side)=>source(f,pairOf(f)[side]),added:f=>fresh.add(f),front:f=>source(f,pairOf(f).front)};
+  return {show,edited,prepare,adopt,reset,recover,control,url:(f,side)=>source(f,pairOf(f)[side]),added:f=>fresh.add(f),front:f=>source(f,pairOf(f).front)};
 }

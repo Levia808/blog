@@ -132,24 +132,42 @@ function anchor(label, url) {
   }
   return a;
 }
-export { api as filmApi, labels, active, fields };
-async function api(name, p = {}, signal) {
+export { filmApi, labels, active, fields };
+const remote = !!document.querySelector('.film-admin[data-film-remote]');
+const editor = remote ? crypto.randomUUID() : null;
+async function filmApi(name, p = {}, signal, group = 'import') {
   const local = location.origin === 'http://127.0.0.1:1313' && sessionStorage.getItem('journal-local');
   const token = local || (await window.Auth?.session())?.access_token;
   if (!token) throw Error('需要管理员登录。');
-  const response = await fetch((local ? 'http://127.0.0.1:4197' : '') + '/api/journal/import' + name, {
+  const base = remote ? 'https://blog-music-api.onrender.com' : local ? 'http://127.0.0.1:4197' : '';
+  const response = await fetch(base + '/api/journal/' + group + name, {
+    credentials: 'omit',
+    redirect: 'error',
     method: 'POST',
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(120000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(remote ? 90000 : 45000)]) : AbortSignal.timeout(120000),
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-    body: JSON.stringify({ id: 'import', ...p }),
+    body: JSON.stringify({ id: 'import', ...p, ...(remote ? { editor } : {}) }),
+  }).catch((error) => {
+    if (!remote || signal?.aborted) throw error;
+    throw Error('影视服务暂时无法连接，请稍后重试或选择手动新增。');
   });
   const result = await response.json().catch(() => null);
+  if (remote && !response.ok) {
+    const message = response.status === 401 || response.status === 403
+      ? '请重新登录博客超级管理员账号。'
+      : '影视服务暂不可用，请稍后重试或选择手动新增。';
+    throw Object.assign(Error(result?.error || message), { status: response.status });
+  }
   if (!result || !response.ok) throw Error(result?.error || '影视服务不可用，已保存的任务可稍后继续。');
   return result;
 }
 export function filmImport(root, host) {
+  function api(name, options, signal) {
+    if (remote && (name === 'Start' || name === 'Search')) options.catalog = host.catalog();
+    return filmApi(name, options, signal);
+  }
   const get = (k) => root.querySelector('[data-' + k + ']'),
     query = get('query'),
     lines = get('lines'),
@@ -170,7 +188,7 @@ export function filmImport(root, host) {
     locked = false,
     fixture = false,
     localPreview = false,
-    automatic;
+    automatic, base;
   const edits = new Map(),
     actions = get('actions');
   function problem(message = '') {
@@ -283,7 +301,7 @@ export function filmImport(root, host) {
     if (!input || locked) return;
     const n = seq;
     controller = new AbortController();
-    feedback.textContent = '正在检索…';
+    feedback.textContent = remote ? '正在检索 TMDB，首次连接可能需要几十秒…' : '正在检索…';
     try {
       const r = await api('Search', { input, instant: true }, controller.signal);
       if (n !== seq) return;
@@ -339,6 +357,7 @@ export function filmImport(root, host) {
     const n = seq;
     if (!auto) feedback.textContent = '正在核对影片…';
     submitting = input;
+    if (remote) base = host.catalog().films;
     let r;
     try {
       r = await api('Start', {
@@ -346,7 +365,7 @@ export function filmImport(root, host) {
         choice,
         refresh,
         requestId: crypto.randomUUID(),
-        progressive: true,
+        progressive: !remote,
         parallel: batch ? +get('concurrency').value : undefined,
       });
     } catch (err) {
@@ -372,7 +391,9 @@ export function filmImport(root, host) {
     try {
       r = await api('Status', { ids, known });
     } catch (error) {
-      if (n === seq && !root.hidden && jobs.some(active)) poll = setTimeout(guard(update), 3500);
+      if (remote && [401, 403, 404, 410].includes(error.status)) {
+        if (n === seq) draw([]);
+      } else if (n === seq && !root.hidden && jobs.some(active)) poll = setTimeout(guard(update), 3500);
       throw error;
     }
     if (n !== seq) return;
@@ -607,7 +628,8 @@ export function filmImport(root, host) {
     );
     online.append(hint, pool, refresh);
     picker.append(online);
-    if (j.previewOnly) picker.append(el('p', 'TMDB 海报仅供本机临时预览，公开使用权限待核验。', 'hint'));
+    if (remote) picker.append(el('p', '更换候选后请重新核对海报许可。', 'hint'));
+    else if (j.previewOnly) picker.append(el('p', 'TMDB 海报仅供本机临时预览，公开使用权限待核验。', 'hint'));
     box.append(top, picker);
   }
   function preview(box, j) {
@@ -653,6 +675,15 @@ export function filmImport(root, host) {
     );
     summary.append(pair, info);
     box.append(summary);
+    if (remote && Object.values(f.visual.posters).some((m) => m.previewOnly)) {
+      // A new selection requires a fresh, film-specific rights confirmation.
+      const selection = JSON.stringify(j.selection);
+      if (edit.selection !== selection) edit.allowArt = false;
+      edit.selection = selection;
+      const approval = check('已确认所选海报可存储并公开展示，随资料保存', edit.allowArt);
+      approval.firstChild.onchange = (event) => { edit.allowArt = event.target.checked; };
+      box.append(approval, el('p', '不勾选时只导入资料，保留已有海报。', 'hint'));
+    }
     if (j.previewOnly && f.cover) box.append(el('p', '海报仅供本机临时预览，公开使用权限待核验。', 'hint'));
     if (!j.canConfirm && !j.existing) box.append(el('p', '需要正面海报，请重试或上传授权图片。', 'hint'));
     if (j.warnings?.length) box.append(el('p', show(j.warnings), 'hint'));
@@ -982,7 +1013,11 @@ export function filmImport(root, host) {
         : '';
     actions.hidden = !count && !saved;
     const copy = rows.length === 1 && results.querySelector('.fi-copy');
-    if (copy) copy.append(actions);
+    if (copy && remote) {
+      // Keep rights and destination visible before the final action, including on narrow screens.
+      const job = results.querySelector('.fi-job');
+      job.insertBefore(actions, job.querySelector(':scope > details'));
+    } else if (copy) copy.append(actions);
     else results.after(actions);
     get('history-bar').hidden = !jobs.length || (!batch && jobs.length === 1);
     get('refresh').hidden = batch || !query.value.trim() || !jobs.length || waiting;
@@ -999,10 +1034,19 @@ export function filmImport(root, host) {
       : count
         ? '默认暂存到后台'
         : '已保留待发布影片';
+    if (remote) {
+      const publish = host.canPublish();
+      const label = batch ? '导入就绪项（' + count + '）' : jobs[0]?.existing ? '确认补全' : '确认新增';
+      get('confirm').textContent = label + (publish ? '并发布' : '');
+      get('confirm').dataset.publishNow = String(publish);
+      get('confirm').disabled = waiting;
+      get('destination').textContent = publish ? '提交到博客并构建' :
+        host.dirty() ? '先加入本页，和其他修改一起保存' : '先加入本页，授权 GitHub 后保存并发布';
+    }
     if (waiting && !locked && !root.hidden)
       poll = setTimeout(
         guard(() => update()),
-        document.hidden ? 3200 : 250,
+        document.hidden ? 3200 : remote ? 850 : 250,
       );
   }
   async function confirmJobs(publish) {
@@ -1029,6 +1073,18 @@ export function filmImport(root, host) {
     clearTimeout(poll);
     seq++;
     try {
+      if (remote) {
+        const publishNow = get('confirm').dataset.publishNow === 'true';
+        feedback.textContent = '正在核验影片和已确认的海报…';
+        const completed = await host.accept(entries, publishNow, base).finally(() => { feedback.textContent = ''; });
+        automatic = null;
+        const remaining = jobs.filter(j => !ids.includes(j.id));
+        if (!remaining.length) (batch ? lines : query).value = '';
+        draw(remaining);
+        feedback.textContent = completed ? '已提交，等待博客构建。' : '已加入本页，关闭面板后可授权并保存。';
+        if (!root.hidden) (batch ? lines : query).focus({ preventScroll: true });
+        return;
+      }
       if (entries.length) {
         const staged = await api('Confirm', {
           entries,
@@ -1176,7 +1232,15 @@ export function filmImport(root, host) {
       opened = true;
     } else if (refresh && jobs.length && !locked) guard(update)();
     (batch ? lines : query).focus({ preventScroll: true });
-    if (host.offline) {
+    if (remote) {
+      get('guide').textContent = '输入片名和年份、TMDB ID 或 IMDb 链接。结果临时保留，请及时确认。';
+      get('provider-status').textContent = 'TMDB · 通过博客服务检索';
+      get('provider-status').dataset.state = 'configured';
+      get('provider-test').hidden = false;
+      get('generate').closest('.fi-line').hidden = true;
+      for (const option of [...get('concurrency').options]) if (+option.value > 2) option.remove();
+      root.querySelector('.fi-advanced > summary').textContent = '数据源与连接测试';
+    } else if (host.offline) {
       get('guide').textContent = '私有服务尚未启用，可使用手动新增。';
       query.disabled = lines.disabled = get('search-film').disabled = true;
     }
@@ -1202,6 +1266,7 @@ export function filmImport(root, host) {
     hide,
     configure,
     recover,
+    refreshDestination: () => { if (remote && jobs.length && !locked) draw(jobs); },
     refresh: () => (jobs.length && !locked ? update() : null),
     tracking: () => jobs.some(active),
   };

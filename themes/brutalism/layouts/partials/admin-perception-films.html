@@ -5,7 +5,8 @@
 -}}
 {{- $editor := resources.Get "js/perception-films-admin.js" | resources.ExecuteAsTemplate "js/perception-films-admin.js" $versions | fingerprint -}}
 {{- $connected := or hugo.IsServer site.Params.journalEnabled -}}
-<section class="admin-panel film-admin"{{ if not $connected }} data-journal-offline{{ end }} data-admin-panel="perception-films" data-editor="{{ $editor.RelPermalink }}" hidden>
+{{- $direct := and (not $connected) site.Params.filmSearchEnabled -}}
+<section class="admin-panel film-admin"{{ if $direct }} data-film-remote{{ else if not $connected }} data-journal-offline{{ end }} data-admin-panel="perception-films" data-editor="{{ $editor.RelPermalink }}" hidden>
   <div class="fm-top">
     <h3>影视收藏 <span id="filmAdminCount"></span></h3>
     <button class="btn" id="filmAdminAuth" type="button">GitHub 授权</button>
@@ -98,7 +99,9 @@
       <div class="fm-tools"><button type="button" data-one="scan">补全缺失资料</button><button type="button" data-one="check">检查更新</button></div>
       </div>
       <div data-page="art" hidden>
-      {{ if not $connected }}
+      {{ if $direct }}
+      <p class="hint">按 TMDB ID 或原名、年份和导演匹配。搜索结果仅供核对，保存前请确认两面的署名与公开使用许可。</p>
+      {{ else if not $connected }}
       <p class="hint">可分别上传已授权的正面和背面图片。自动检索、链接导入和专题编辑待私有服务配置后启用。</p>
       {{ end }}
       <div data-posters>
@@ -111,7 +114,7 @@
         </div>
         <p role="status" data-progress></p><span data-batch></span>
         <div data-candidates></div>
-        <details><summary>上传或导入授权海报</summary>
+        <details><summary>{{ if $direct }}补全缺图或上传授权海报{{ else }}上传或导入授权海报{{ end }}</summary>
         {{ if $connected }}<p class="hint">新增电影填好原名、导演和年份后自动查找。手动替换前请先解锁。</p>{{ else }}<p class="hint">请先填写图片署名，确认使用许可，再分别上传两张不同构图的竖版图片。上传后自动锁定，交换或替换前请先解锁。</p>{{ end }}
         <div class="film-admin-actions">
           <button class="btn" type="button" data-search>补全本片</button>
