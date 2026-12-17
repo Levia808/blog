@@ -7,9 +7,69 @@ const { chromium } = require('playwright'),
   path = require('node:path');
 const origin = 'http://127.0.0.1:' + Number(process.env.FILM_DEMO_PORT || 4217),
   out = process.env.REPORT;
+
+async function checkLimitedCatalog(browser) {
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  page.setDefaultTimeout(5000);
+  const bytes = fs.readFileSync(path.join(__dirname, '../music-api/journal/test/film-catalog.json'));
+  const sha = createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+  const html = await (await page.request.get(origin + '/admin/')).text();
+  const panel = html.match(/<section[^>]*data-admin-panel="perception-films"[\s\S]*?<\/template>\s*<\/section>/)[0];
+  let reads = 0;
+  await page.route('**/*', (route) => {
+    const url = route.request().url();
+    if (url === origin + '/admin/') return route.fulfill({ contentType: 'text/html', body: panel });
+    if (url === 'https://raw.githubusercontent.com/test/blog/main/data/perception-films.json') {
+      reads++;
+      assert(!route.request().headers().authorization);
+      return route.fulfill({ body: bytes, headers: { 'Access-Control-Allow-Origin': '*' } });
+    }
+    return url.startsWith(origin + '/') ? route.continue() : route.abort();
+  });
+  await page.goto(origin + '/admin/');
+  await page.addScriptTag({ url: '/js/perception-films-data.js' });
+  await page.evaluate(async () => {
+    const panel = document.querySelector('.film-admin');
+    panel.hidden = false;
+    panel.setAttribute('data-journal-offline', '');
+    const { mount } = await import(panel.dataset.editor);
+    window.GitHubMedia = {
+      from: () => ({}),
+      async saveFilms(json, batch, sha) {
+        window.savedVersion = sha;
+        return { content: { sha: 'new' }, commit: { sha: 'fixture' } };
+      },
+    };
+    await mount(panel, {
+      path: '/repos/test/blog/contents/data/perception-films.json',
+      getGhToken: () => window.authorized,
+      showToast() {},
+      async ghFetch() {
+        throw Object.assign(new Error('API rate limit exceeded'), { status: 403 });
+      },
+    });
+  });
+  assert.equal(await page.locator('#filmAdminList button').count(), 5);
+  await page.locator('#filmAdminList button').first().click();
+  await page.fill('[data-film-field=title]', '更改片名');
+  await page.click('#filmAdminSave');
+  assert.match(await page.innerText('#filmAdminError'), /请先授权/);
+  assert.equal(await page.evaluate(() => window.savedVersion), undefined);
+  await page.evaluate(() => { window.authorized = true; });
+  await page.click('#filmAdminSave');
+  await page.waitForFunction(() => window.savedVersion);
+  assert.equal(await page.evaluate(() => window.savedVersion), sha);
+  await page.click('#filmAdminReload');
+  await page.getByText('API rate limit exceeded').waitFor();
+  assert.equal(reads, 1);
+  await page.close();
+  console.log('Anonymous catalog fallback, authorization and exact Git blob version passed');
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
+    await checkLimitedCatalog(browser);
     const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
     const errors = [];
     p.setDefaultTimeout(12000);
