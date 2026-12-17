@@ -170,7 +170,7 @@
         }
       ],
       "trailers": [],
-      "cover": "",
+      "cover": "https://blog-go3.pages.dev/media/media/perception-films/tmdb-399174/978a4ff3a6dbb892bbfdc5f16400dd90aaff68d17520de7273eee8229d65ad4a.webp",
       "visual": {
         "medium": "vhs",
         "wearIntensity": 0.12,
@@ -178,28 +178,34 @@
         "textColor": "#fcfaf5",
         "posters": {
           "front": {
-            "assetId": null,
-            "sourceId": null,
+            "assetId": "978a4ff3a6dbb892bbfdc5f16400dd90aaff68d17520de7273eee8229d65ad4a",
+            "sourceId": "p-53e44dead64c8c0415d52917c4a4c6b40546c4255e1486ba457f57b91bdbd336",
             "mode": "auto",
-            "locked": false,
+            "locked": true,
             "fit": "contain",
             "focalPoint": {
               "x": 0.5,
               "y": 0.5
             },
-            "url": ""
+            "url": "https://blog-go3.pages.dev/media/media/perception-films/tmdb-399174/978a4ff3a6dbb892bbfdc5f16400dd90aaff68d17520de7273eee8229d65ad4a.webp",
+            "reviewed": true,
+            "credit": "TMDB",
+            "contentHash": "1eb04e3a7b96b253195de20f22859d4b8ac823ae63ac9efb5f422e30ad14e232"
           },
           "back": {
-            "assetId": null,
-            "sourceId": null,
+            "assetId": "70b8f58875a458189a01a28e3e0d83e4e9f1641de928cb14f6945b22cc2d7d6c",
+            "sourceId": "p-836d6dabe0c7cfc10f4560958a2ad4bf0d0bf2e5144a1755ca248cbb255070c4",
             "mode": "auto",
-            "locked": false,
+            "locked": true,
             "fit": "contain",
             "focalPoint": {
               "x": 0.5,
               "y": 0.5
             },
-            "url": ""
+            "url": "https://blog-go3.pages.dev/media/media/perception-films/tmdb-399174/70b8f58875a458189a01a28e3e0d83e4e9f1641de928cb14f6945b22cc2d7d6c.webp",
+            "reviewed": true,
+            "credit": "TMDB",
+            "contentHash": "2a508e03c7f2d00319b9796871e3d87f34bfe5120af191499dd4358e823301a0"
           }
         }
       },
@@ -212,7 +218,8 @@
       "backdrops": [],
       "relatedArticles": [],
       "favorite": false,
-      "watchedAt": null
+      "watchedAt": null,
+      "posterDerivatives": false
     }
   ]
 }
