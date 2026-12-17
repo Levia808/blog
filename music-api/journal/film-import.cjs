@@ -69,7 +69,7 @@ class Imports extends FilmWorkspace {
     this.catalog = catalog;
     this.git = git;
     this.posters = queue.posters;
-    this.credentials = require('./tmdb-config.cjs').settings(this.c);
+    this.credentials = this.c.direct ? null : require('./tmdb-config.cjs').settings(this.c);
     this.provider = new Provider(this.posters);
     this.parallel = 2;
     this.running = new Map();
@@ -159,7 +159,7 @@ class Imports extends FilmWorkspace {
       core: j.info?.film || j.chosen,
       previewOnly: !!this.c.livePreview,
       posterConflict: j.status === 'FAILED' && !!j.posterConflict,
-      canConfirm: !j.posterConflict && (!!j.existing || !!(j.saved || j.film)?.cover),
+      canConfirm: !j.posterConflict && (!!this.c.direct || !!j.existing || !!(j.saved || j.film)?.cover),
       replaceable: j.replaceable,
       chosenId: j.chosen?.tmdbId,
       id,
@@ -386,7 +386,7 @@ class Imports extends FilmWorkspace {
           j.selection = {};
           return;
         }
-        const task = { film: mediaFilm, pair, warnings: [], side: j.side, fast: j.progressive };
+        const task = { film: mediaFilm, pair, warnings: [], side: j.side, fast: j.progressive && !this.c.direct };
         try {
           if (!j.selection || j.incomplete) {
             await this.posters.run(task, signal, source, (msg) => {

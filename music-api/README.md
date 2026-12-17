@@ -94,3 +94,17 @@ After deployment, set the admin player proxy URL to your public HTTPS service UR
 ```text
 https://your-music-api.onrender.com
 ```
+
+## Film search for the static admin
+
+Set only JOURNAL_TMDB_TOKEN on the existing Node service for this mode. Keep
+JOURNAL_ENABLED unset. The install step installs the pinned journal dependencies.
+Keep the full checkout accessible to Node for the shared catalog validator and
+public Supabase project settings. The Pages adapter handles only selected
+/api/journal/import* and /api/journal/poster* requests from the allowed blog
+origins after an active superadmin check. It cannot publish, change credentials
+or run paid models. Each tab uses a temporary private directory, cleared after
+20 minutes of inactivity or lost on a free instance restart. Confirmed films and
+reviewed WebP files are saved by the existing GitHub editor with a version check.
+Removing the TMDB environment variable and restarting disables the adapter
+without disabling manual editing or the music routes.

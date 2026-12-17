@@ -170,7 +170,7 @@ class Posters {
   async sample(f,row,signal){
     const host=new URL(row.url).hostname,rule=this.c.licenses?.[host];
     if(!rule?.poster||!rule.storage||!rule.image||!rule.credit||!rule.license)return null;
-    if(rule.previewOnly&&!this.c.livePreview)return null;
+    if(rule.previewOnly&&!this.c.livePreview&&!this.c.direct)return null;
     const key=digest(JSON.stringify(['154-webp',!!this.c.fixture,!!this.c.livePreview,rule,row.preview]));
     const cached=this.store.get('poster-preview',key);
     let sample=cached;
@@ -257,7 +257,7 @@ class Posters {
   async resolve(f,row,signal) {
     const rule=this.c.licenses?.[new URL(row.url).hostname];
     check(rule?.poster&&rule.storage&&rule.image&&row.license===rule.license&&row.credit===rule.credit,'请重新核验来源授权');
-    check(!rule.previewOnly||this.c.livePreview,'图片仅供本地预览',403);
+    check(!rule.previewOnly||this.c.livePreview||this.c.direct,'图片仅供本地预览',403);
     const rec=this.store.get('poster',row.sourceId);
     if(rec&&!!rec.previewOnly===!!row.previewOnly&&rec.filmKey===identity(f)&&rec.url===row.url&&rec.credit===rule.credit&&rec.license===rule.license&&
       similarity(rec,row)>=.75&&fs.existsSync(path.join(this.store.media,rec.sha,'original'))) return rec;

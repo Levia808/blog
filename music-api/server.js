@@ -819,9 +819,21 @@ async function handleSong(req, res, url) {
 // Opt-in only on a host with private persistent storage and the journal dependencies.
 const journal = process.env.JOURNAL_ENABLED === 'yes' ? require('./journal/service.cjs') : null;
 const editorial = journal && journal.create(journal.configuration(process.env));
+// The free Render instance handles admin searches only. Never give it GitHub write access.
+let filmHandler;
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/api/journal/')) {
     if (editorial) return editorial.handle(req, res);
+    if (process.env.JOURNAL_TMDB_TOKEN || process.env.JOURNAL_TMDB_API_KEY) {
+      try {
+        filmHandler ||= require('./journal/pages.cjs').pages(process.env);
+        return filmHandler(req, res);
+      } catch (error) {
+        console.error('Film service initialization failed:', error.code || error.name);
+        res.writeHead(503, { 'Cache-Control': 'no-store' });
+        return res.end();
+      }
+    }
     res.writeHead(404);
     return res.end();
   }

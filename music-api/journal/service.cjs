@@ -105,7 +105,6 @@ function create(config) {
     return film;
   };
   const assets = (doc) => assetsFor(store.media, doc, '/private/');
-  const ledger = new Map();
   const git = config.token ? github(config.token) : null;
   const imports = new (require('./film-import.cjs').Imports)(queue,()=>JSON.parse(fs.readFileSync(config.catalog,'utf8')),git);
   const summary = (film) => ({ id: film.id, title: film.title, hidden: !!film.hidden });
@@ -373,13 +372,18 @@ function create(config) {
         check(false, '未知操作', 404);
     }
   }
-  async function handle(req, res) {
+  return { handle: handler(config, perform), store, queue, perform, imports };
+}
+
+function handler(config, perform) {
+  const ledger = new Map();
+  return async function handle(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Vary', 'Origin');
     try {
       const origin = req.headers.origin;
-      check(origin === config.origin, '站点来源不匹配', 403);
+      check(origin === config.origin || config.origins?.includes(origin), '站点来源不匹配', 403);
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -425,7 +429,6 @@ function create(config) {
       res.writeHead(err.status || 500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: err.status ? err.message : '操作失败，请核对服务配置与数据格式' }));
     }
-  }
-  return { handle, store, queue, perform, imports };
+  };
 }
-module.exports = { configuration, create };
+module.exports = { configuration, create, handler };
