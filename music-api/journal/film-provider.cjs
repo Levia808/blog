@@ -1,4 +1,5 @@
 'use strict';
+const { tmdbRequest } = require('./tmdb-config.cjs');
 const {
   simplify: simplified,
   parse,
@@ -25,21 +26,31 @@ class Provider {
   constructor(posters) {
     this.posters = posters;
     this.config = posters.c;
+    posters.provider = this;
     this.db = posters.store;
     this.inflight = new Map();
     this.stats = { hits: 0, misses: 0, shared: 0 };
   }
-  async connection(signal) {
+  async connection(signal, candidate) {
+    const auth = candidate || this.config;
     if (this.config.fixture)
       return { mode: 'fixture', status: 'fixture', message: '当前使用离线测试数据，不会连接 TMDB。' };
-    if (!this.config.tmdb)
+    if (!auth.tmdb && !auth.tmdbKey)
       return {
         mode: 'live',
         status: 'not_configured',
-        message: '未配置服务端 JOURNAL_TMDB_TOKEN，真实检索尚未启用。',
+        message: '未配置 TMDB API Key 或 JOURNAL_TMDB_TOKEN，请先配置凭证。',
       };
     try {
-      const config = await this.api('configuration', {}, day, signal, true);
+      const verify = async (endpoint) => {
+        if (!candidate) return this.api(endpoint, {}, day, signal, true);
+        const { url, headers } = tmdbRequest(endpoint, candidate);
+        const { value } = await this.posters.read(url, ['api.themoviedb.org'], { headers, signal });
+        check(value && value.success !== false, 'TMDB 拒绝了新配置。');
+        return value;
+      };
+      if (auth.tmdbKey && auth.tmdb) await verify('authentication');
+      const config = await verify('configuration');
       if (
         !/^https:\/\//.test(config.images?.secure_base_url || '') ||
         new URL(config.images.secure_base_url).hostname !== 'image.tmdb.org' ||
@@ -56,7 +67,11 @@ class Provider {
       if (error.remote === 429)
         return { mode: 'live', status: 'rate_limited', message: 'TMDB 请求受限（HTTP 429），请稍后重试。' };
       if (error.remote >= 500)
-        return { mode: 'live', status: 'unavailable', message: `TMDB 暂不可用（HTTP ${error.remote}），请稍后重试。` };
+        return {
+          mode: 'live',
+          status: 'unavailable',
+          message: `TMDB 暂不可用（HTTP ${error.remote}），请稍后重试。`,
+        };
       const code = error.code || error.name || '';
       return {
         mode: 'live',
@@ -68,9 +83,21 @@ class Provider {
     }
   }
   async api(endpoint, params, ttl, signal, refresh = false) {
-    check(this.config.tmdb || this.config.fixture, '未配置 TMDB 服务，请手动新增。', 503);
+    check(
+      this.config.tmdb || this.config.tmdbKey || this.config.fixture,
+      '未配置 TMDB 服务，请手动新增。',
+      503,
+    );
     const suffix = endpoint + '?' + new URLSearchParams(params),
-      key = digest((this.config.fixture ? 'fixture-v1\0' : 'tmdb-live-v1\0') + suffix);
+      key = digest(
+        JSON.stringify([
+          this.config.fixture ? 'fixture' : 'tmdb',
+          this.config.livePreview,
+          this.config.language,
+          this.config.licenses?.['image.tmdb.org'],
+          suffix,
+        ]),
+      );
     const saved = this.db.get('film-cache', key);
     signal?.throwIfAborted();
     if (!refresh && saved?.until > Date.now()) {
@@ -81,10 +108,11 @@ class Provider {
     if (!pending || pending.controller.signal.aborted) {
       this.stats.misses++;
       const controller = new AbortController();
+      const { url, headers } = tmdbRequest(suffix, this.config);
       const promise = this.posters
-        .read('https://api.themoviedb.org/3/' + suffix, ['api.themoviedb.org'], {
+        .read(url, ['api.themoviedb.org'], {
           signal: controller.signal,
-          headers: { Authorization: 'Bearer ' + this.config.tmdb },
+          headers,
           max: 3500000,
         })
         .then(({ value }) => {
@@ -174,7 +202,7 @@ class Provider {
         for (const r of response.results.slice(0, 20))
           if (!r.adult && r.id && r.title) rows.push(candidate(r));
       };
-      for (const t of terms) await lookup(t);
+      await Promise.all(terms.map(lookup));
       if (q.numeric) await byId(q.numeric);
       if (!rows.length && q.title.length > 4)
         await lookup(q.title.slice(0, Math.ceil(q.title.length * 0.65)).trim());
@@ -227,14 +255,37 @@ class Provider {
     }
     return result;
   }
-  async details(chosen, signal, refresh) {
+  trailers(videos, url) {
+    return (videos?.results || [])
+      .filter((x) => x.site === 'YouTube' && x.type === 'Trailer' && /^[\w-]{11}$/.test(x.key))
+      .sort((a, b) => Number(!!b.official) - Number(!!a.official))
+      .slice(0, 4)
+      .map((x) => ({
+        url: 'https://www.youtube.com/watch?v=' + x.key,
+        title: text(x.name),
+        platform: x.site,
+        official: !!x.official,
+        language: x.iso_639_1,
+        publishedAt: x.published_at,
+        sourceUrl: url,
+      }));
+  }
+  async extras(id, signal) {
+    check(idPattern.test(id), '影片 ID 无效');
+    const videos = await this.api('movie/' + id + '/videos', { language: 'en-US' }, 3600000, signal);
+    check(String(videos.id) === id, '预告片归属不符', 409);
+    return this.trailers(videos, movieURL(id));
+  }
+  async details(chosen, signal, refresh, progressive = false) {
     const id = chosen.tmdbId;
     check(idPattern.test(id), '电影 ID 无效');
     const d = await this.api(
       'movie/' + id,
       {
         language: 'zh-CN',
-        append_to_response: 'credits,images,videos,external_ids,alternative_titles,translations',
+        append_to_response: progressive
+          ? 'credits,images,external_ids,alternative_titles,translations'
+          : 'credits,images,videos,external_ids,alternative_titles,translations',
         include_image_language: 'en,zh,null',
       },
       3600000,
@@ -300,19 +351,7 @@ class Provider {
             },
           ]
         : [];
-    const trailers = (d.videos?.results || [])
-      .filter((x) => x.site === 'YouTube' && x.type === 'Trailer' && /^[\w-]{11}$/.test(x.key))
-      .sort((a, b) => Number(!!b.official) - Number(!!a.official))
-      .slice(0, 4)
-      .map((x) => ({
-        url: 'https://www.youtube.com/watch?v=' + x.key,
-        title: text(x.name),
-        platform: x.site,
-        official: !!x.official,
-        language: x.iso_639_1,
-        publishedAt: x.published_at,
-        sourceUrl: url,
-      }));
+    const trailers = this.trailers(d.videos, url);
     const film = {
       id: 'tmdb-' + id,
       kind: 'movie',
@@ -371,7 +410,14 @@ class Provider {
         height: x.height,
       }));
     const rule = this.config.licenses?.['image.tmdb.org'];
-    if (rule?.image && rule.storage && rule.credit && rule.license)
+    if (
+      rule?.image &&
+      rule.storage &&
+      rule.credit &&
+      rule.license &&
+      !rule.previewOnly &&
+      !this.config.livePreview
+    )
       for (const still of stills) {
         still.credit = rule.credit;
         still.license = rule.license;

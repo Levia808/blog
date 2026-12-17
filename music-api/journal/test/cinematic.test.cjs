@@ -30,7 +30,9 @@ async function fixture(t,options={}){
       if(options.limited){options.limited--;throw Object.assign(Error('fixture'),{status:502,remote:429})}
       if(url.includes('configuration'))return {value:{images:{secure_base_url:'https://image.tmdb.org/t/p/',poster_sizes:['w154','w780']}}};
       if(url.includes('/movie/')){
-        const f=films.find(x=>url.includes('/movie/'+x.tmdbId+'?'));
+        const route=new URL(url).pathname;
+        const f=films.find(x=>route.split('/')[3]===x.tmdbId);
+        if(route.endsWith('/images'))return {value:{id:+f.tmdbId,posters:['a','a','duplicate','b'].map(v=>({file_path:'/'+v+'.jpg',width:520,height:780,iso_639_1:'en'}))}};
         return {value:{...apiFilm(f),poster_path:'/a.jpg',images:{posters:['a','a','duplicate','b'].slice(0,options.single?3:4).map(v=>({file_path:'/'+v+'.jpg',width:520,height:780,iso_639_1:'en'}))}}};
       }
       return {data:url.endsWith('b.jpg')?b:a,mime:'image/jpeg'};
@@ -115,7 +117,9 @@ test('独立任务、两面分配、授权、缓存、失效版本、发布检�
   await assert.rejects(post('Review',{film:current}),/缺失/);
   await post('Select',{job,film});assert.equal(hits.length,before+1);
   await assert.rejects(post('Select',{job,film:current}),/过期/);
+  const prior=hits.length;
   const one=await start(current,{side:'back'});assert.equal((await done(one)).candidates.length,1);
+  assert.deepEqual(hits.slice(prior).filter(s=>s.includes('/movie/')).map(s=>new URL(s).pathname),['/3/movie/'+film.tmdbId+'/images']);
   const bad={...current,id:'other'};
   await assert.rejects(post('Review',{film:bad}),/归属/);
   assert.equal(service.store.draft(film.id).rev,0);

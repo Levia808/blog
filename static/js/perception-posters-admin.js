@@ -45,7 +45,7 @@ async function samplePoster(blob){
     return {pixels:sample(24,36),hash:[...thumb].flatMap((v,i)=>i%9===8?[]:[+(v>thumb[i+1])]).join('')};
   } finally {image.close()}
 }
-export function posterEditor(root,{imageBlob,all,active,staged,changed,render,busy}) {
+export function posterEditor(root,{imageBlob,all,active,staged,changed,render,busy,image,sync,temporary}) {
   const $=s=>root.querySelector(s);
   const offline=!!root.closest('[data-journal-offline]');
   if(offline){
@@ -54,6 +54,24 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
   }
   const output=$('[data-progress]'), candidates=$('[data-candidates]');
   const drafts=new WeakMap(), pending=new Map();
+  const retry=document.createElement('div');
+  retry.className='fm-tools';retry.hidden=true;
+  output.after(retry);
+  function recovery(f,text){
+    retry.replaceChildren();
+    retry.hidden=!/相同或过于相似|不同构图|近似重复|相同的海报/.test(text);
+    if(retry.hidden)return;
+    for(const k of sides){
+      if(pairOf(f)[k].locked||staged.get(f)?.cover)continue;
+      button(retry,'重选'+name[k]+'文件',()=>{
+        const group=manualBox.closest('details');group.open=true;
+        const upload=controls[k].upload;
+        if($('[data-allowed]').checked&&$('[data-credit]').value.trim()&&(offline||$('[data-license]').value.trim()))upload.click();
+        else{$('[data-credit]').focus();group.scrollIntoView({block:'center'})}
+      });
+      if(!offline)button(retry,'重搜'+name[k],run(()=>{target=k;show(f);return search([f],k)}));
+    }
+  }
   const storage=()=>window.GitHubMedia?.from('media');
   const state=f=>{
     if(!drafts.has(f))drafts.set(f,{original:pairOf(f),originalVersion:snapshot(f),files:new Map(),serial:0,status:''});
@@ -61,9 +79,9 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
   };
   const describe=(f,txt)=>{
     state(f).status=txt;
-    if(active()===f)output.textContent=txt;
+    if(active()===f){output.textContent=txt;recovery(f,txt)}
   };
-  const source=(f,m)=>state(f).files.get(m.assetId)?.url||m.url;
+  const source=(f,m)=>state(f).files.get(m.assetId)?.url||image(m);
   const run=fn=>async()=>{
     const f=active();
     try{await fn(f)}catch(e){describe(f,e.message)}
@@ -76,7 +94,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       if(sides.some(k=>pair[k].assetId===id))continue;
       URL.revokeObjectURL(item.url);d.files.delete(id);
     }
-    changed();render();
+    changed(f);render();
   }
   function guard(f,serial,version){
     if(busy()||!all().includes(f)||state(f).serial!==serial||snapshot(f)!==version||staged.get(f)?.cover)
@@ -91,10 +109,14 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       guard(f,serial,version);
       const path='perception-films/'+f.id+'/'+ref.assetId+'.webp';
       const file=new File([bytes],ref.assetId+'.webp',{type:'image/webp'});
+      const url=URL.createObjectURL(file);
+      const check=new Image();check.src=url;
+      try{await check.decode();guard(f,serial,version)}
+      catch(error){URL.revokeObjectURL(url);throw error}
       const old=d.files.get(ref.assetId);
       if(old)URL.revokeObjectURL(old.url);
-      d.files.set(ref.assetId,{path,file,url:URL.createObjectURL(file)});
-      pair[side]={...pair[side],...ref,contentHash,mode:manual?'manual':'auto',locked:manual,url:storage().getPublicUrl(path).data.publicUrl};
+      d.files.set(ref.assetId,{path,file,url});
+      pair[side]={...pair[side],...ref,contentHash,mode:manual&&!ref.previewOnly?'manual':'auto',locked:manual,url:storage().getPublicUrl(path).data.publicUrl};
     }
     guard(f,serial,version);
     const error=posterData.posterError(pair,window.BLOG_PAGES_MEDIA_ORIGIN);
@@ -110,7 +132,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
     const base=manual?d.candidates.base:inputFilm(f);
     const result=await api('Select',{film:base,job,selection});
     await receive(f,result,manual,serial,version);
-    if(!manual && d.candidates)d.candidates.expected=snapshot(f);
+    if(d.candidates)d.candidates.expected=snapshot(f);
   }
   async function search(list,side){
     const entries=list.filter(f=>!staged.get(f)?.cover&&sides.some(k=>(!side||k===side)&&!pairOf(f)[k].locked&&(side||!pairOf(f)[k].url)));
@@ -125,11 +147,11 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
         return {f,serial:++d.serial,version:snapshot(f)};
       });
       const jobs=await api('Start',{films:group.map(inputFilm),parallel,side});
-      jobs.forEach((id,k)=>pending.set(id,tasks[k]));
+      jobs.forEach((id,k)=>pending.set(id,tasks[k]));sync();
       $('[data-cancel]').disabled=false;
       try{
         while(jobs.some(id=>pending.has(id))){
-          await sleep(800);
+          await sleep(document.hidden?3500:460);
           const statuses=await api('Status',{jobs:jobs.filter(id=>pending.has(id))});
           for(const job of statuses){
             const task=pending.get(job.id);
@@ -139,17 +161,22 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
             if(done)pending.delete(job.id);
             if(serial!==state(f).serial)continue;
             describe(f,job.status+' · '+job.progress);
-            if(!done||!job.candidates?.length)continue;
+            if(!job.candidates?.length||['暂停','已取消','失败'].includes(job.status))continue;
+            if(!done){
+              state(f).candidates={...job,side,base:inputFilm(f),expected:version,loading:true};
+              if(f===active())show(f);
+              continue;
+            }
             try{
               guard(f,serial,version);
               state(f).candidates={...job,side,base:inputFilm(f),expected:version};
-              if(!side&&Object.keys(job.selection).length)await choose(f,job.id,job.selection,false,serial,version);
+              if((!side||!pairOf(f)[side].url)&&Object.keys(job.selection||{}).length)await choose(f,job.id,job.selection,false,serial,version);
               if(f===active())show(f);
             } catch(e){describe(f,e.message)}
           }
           $('[data-batch]').textContent=entries.length>1?'剩余 '+(pending.size+entries.length-i-group.length)+' / '+entries.length:'';
         }
-      }finally{jobs.forEach(id=>pending.delete(id));$('[data-cancel]').disabled=!pending.size}
+      }finally{sync();jobs.forEach(id=>pending.delete(id));$('[data-cancel]').disabled=!pending.size}
     }
   }
   async function comparePair(f,pair,candidate,candidateId){
@@ -208,7 +235,13 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
     const result=await api('Import',{film:inputFilm(f),side,credit,license,allowed:true,...args});
     await receive(f,result,true,serial,version);
   }
-  let last;
+  let last,target='front';
+  for(const b of root.querySelectorAll('[data-face]'))b.onclick=()=>{
+    target=b.dataset.face;show(active());
+  };
+  $('[data-research]').hidden=offline;
+  $('[data-research]').onclick=run(f=>search([f],target));
+  const manualBox=$('[data-manual-poster]');
   const controls={};
   for(const side of sides){
     const box=document.createElement('div');box.className='poster-face';
@@ -230,11 +263,16 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       button(box,'用链接',run(f=>manual(f,side))),
       button(box,'恢复原图',run(f=>{const pair=pairOf(f);pair[side]=structuredClone(state(f).original[side]);update(f,pair)}))
     ];
-    if(offline)buttons[0].hidden=buttons[2].hidden=true;
+    buttons[0].hidden=true;
+    if(offline)buttons[2].hidden=true;
+    manualBox.append(buttons[1],buttons[2]);
+    const crop=document.createElement('details');
+    crop.innerHTML='<summary>裁切与焦点</summary>';
+    crop.append(fit.parentElement,x.parentElement,y.parentElement,buttons[3]);box.append(crop);
     upload.onchange=run(async f=>{const file=upload.files[0];upload.value='';if(file)await manual(f,side,file)});
     controls[side]=(f,m)=>{
       const url=side==='front'&&staged.get(f)?.cover?.url||source(f,m);
-      attribution.textContent=m.credit||'';
+      attribution.textContent=(m.credit||'')+(temporary(m)?' · 公开授权待核验':'');
       attribution.hidden=!m.credit;
       img.hidden=!url;
       if(url&&img.getAttribute('src')!==url)img.src=url;
@@ -245,6 +283,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       box.querySelector('.poster-case').style.backgroundColor=f.visual.spineColor||'#424648';
       lock.checked=m.locked;for(const b of buttons)b.disabled=m.locked||!!staged.get(f)?.cover;
     };
+    controls[side].upload=upload;
   }
   function show(f){
     if(!f)return;
@@ -257,21 +296,49 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
     root.closest('.film-admin').querySelector('#filmAdminCoverChoose').disabled=!offline&&(pair.front.locked||!!pair.back.url);
     $('[data-swap]').disabled=pair.front.locked||pair.back.locked||!!staged.get(f)?.cover;
     output.textContent=d.status||(!pair.front.url&&!pair.back.url?'正反面待补全':!pair.front.url?'正面待补全':!pair.back.url?'背面待补全':'');
+    recovery(f,d.status);
+    $('[data-research]').disabled=pair[target].locked;
+    for(const b of root.querySelectorAll('[data-face]'))b.setAttribute('aria-pressed',b.dataset.face===target);
     candidates.replaceChildren();
     const job=d.candidates;
     if(!job)return;
     for(const item of job.candidates){
       const el=document.createElement('div'), img=new Image();
-      img.src='data:image/webp;base64,'+item.preview;img.alt='候选海报';
-      const meta=document.createElement('p');
-      meta.textContent=[item.provider,item.language,item.width+' × '+item.height,item.credit,item.license].join(' · ');
+      img.loading='lazy';img.decoding='async';img.src='data:image/webp;base64,'+item.preview;img.alt='候选海报';
+      const meta=document.createElement('details');
+      const summary=document.createElement('summary');
+      summary.textContent=item.provider.toUpperCase()+' · '+item.language+(item.previewOnly?' · 仅预览':'');
+      const other=target==='front'?'back':'front';
+      const used=pair[other].sourceId===item.sourceId;
+      meta.append(summary,[item.width+' × '+item.height,'比例 '+(item.width/item.height).toFixed(2),item.credit,item.license,item.sourceId].join(' · '));
       const link=document.createElement('a');link.textContent='来源';link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';
-      el.append(img,meta,link);
-      for(const k of sides)if(!job.side||job.side===k)
-        button(el,'用作'+name[k],run(()=>choose(f,job.id,{[k]:item.sourceId},true,d.serial,snapshot(f)))).disabled=pair[k].locked;
+      meta.append(link);el.append(img,meta);
+      const selected=pair[target].sourceId===item.sourceId;
+      const b=button(el,used?'另一面已使用':selected?'当前'+name[target]:'用作'+name[target],run(async()=>{
+        const side=target;
+        if(job.side&&job.side!==side)throw Error('请重新搜索'+name[side]+'，确保与另一面构图不同。');
+        await choose(f,job.id,{[side]:item.sourceId},true,++d.serial,snapshot(f));
+      }));
+      b.disabled=!!(job.loading||selected||used||pair[target].locked);
+      b.setAttribute('aria-pressed',selected);
+      const zoom=button(el,'放大查看',()=>{
+        const dialog=document.createElement('dialog');dialog.className='fm-zoom';
+        const big=img.cloneNode();big.loading='eager';dialog.append(big);
+        button(dialog,'关闭',()=>dialog.close());dialog.onclose=()=>dialog.remove();
+        document.body.append(dialog);dialog.showModal();
+      });
+      zoom.className='fm-enlarge';
       candidates.append(el);
     }
   }
+  async function recover(f,t){
+    const [job]=await api('Status',{jobs:[t.id]});
+    if(!job.candidates?.length||!['成功','部分完成'].includes(job.status))return describe(f,job.progress);
+    target=t.side||'front';
+    state(f).candidates={...job,side:t.side,base:inputFilm(f),expected:snapshot(f)};
+    if(active()===f)show(f);
+  }
+  const control=(job,op)=>api(op==='cancel'?'Cancel':'Control',{job,op});
   $('[data-swap]').onclick=run(f=>{const pair=pairOf(f);update(f,{front:pair.back,back:pair.front})});
   $('[data-search]').onclick=run(f=>search([f]));
   $('[data-fill]').onclick=run(()=>search(all()));
@@ -312,5 +379,5 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
     for(const item of state(f).files.values())URL.revokeObjectURL(item.url);
     drafts.delete(f);
   }
-  return {show,edited,prepare,reset,added:f=>fresh.add(f),front:f=>source(f,pairOf(f).front)};
+  return {show,edited,prepare,reset,recover,control,url:(f,side)=>source(f,pairOf(f)[side]),added:f=>fresh.add(f),front:f=>source(f,pairOf(f).front)};
 }

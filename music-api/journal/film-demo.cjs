@@ -1,4 +1,4 @@
-// Loopback-only disposable preview. Live mode is explicit and accepts only a server-side TMDB token.
+// Loopback-only preview. TMDB credentials stay on the live service.
 'use strict';
 const http = require('node:http'),
   fs = require('node:fs'),
@@ -24,7 +24,17 @@ const port = Number(process.env.FILM_DEMO_PORT || (live ? 4218 : 4217)),
   host = '127.0.0.1:' + port,
   origin = 'http://' + host;
 process.umask(0o077);
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'levia-import-')),
+const resume = process.env.FILM_DEMO_DIR;
+if (
+  resume &&
+  (!/^\/tmp\/levia-import-[a-zA-Z0-9]+$/.test(resume) ||
+    fs.realpathSync(resume) !== resume ||
+    fs.statSync(resume).uid !== process.getuid() ||
+    fs.statSync(resume).mode & 0o077 ||
+    !fs.existsSync(path.join(resume, 'studio.sqlite')))
+)
+  throw Error('需要独立的本机预览目录');
+const dir = resume || fs.mkdtempSync(path.join(os.tmpdir(), 'levia-import-')),
   site = path.join(dir, 'site'),
   dist = path.join(site, 'public');
 const preview = crypto.randomBytes(32).toString('hex');
@@ -38,8 +48,15 @@ const copy = (part) =>
       !p.includes('/films/preview') &&
       !p.includes('/film-journal/proof'),
   });
-for (const part of ['hugo.yaml', 'themes', 'assets', 'data', 'content', 'static']) copy(part);
-if (!live) fs.copyFileSync(require.resolve('./test/film-catalog.json'), catalog);
+const marker = path.join(dir, 'mode');
+const mode = live ? 'live' : 'fixture';
+if (resume && fs.readFileSync(marker, 'utf8') !== mode) throw Error('禁止混用 Live 和 Fixture 目录');
+if (!resume) fs.writeFileSync(marker, mode);
+for (const part of ['hugo.yaml', 'themes', 'assets', 'content', 'static']) copy(part);
+if (!resume) {
+  copy('data');
+  if (!live) fs.copyFileSync(require.resolve('./test/film-catalog.json'), catalog);
+}
 fs.writeFileSync(
   path.join(site, 'hugo.yaml'),
   fs
@@ -56,9 +73,15 @@ const config = {
     ? {
         fixture: false,
         tmdb: process.env.JOURNAL_TMDB_TOKEN || null,
+        tmdbKey: process.env.JOURNAL_TMDB_API_KEY || null,
         mappings: JSON.parse(process.env.JOURNAL_FILM_MAPPINGS || '{}'),
         language: process.env.JOURNAL_POSTER_LANGUAGE,
-        licenses: JSON.parse(process.env.JOURNAL_LICENSES || '{}'),
+        licenses: Object.fromEntries(
+          Object.entries(JSON.parse(process.env.JOURNAL_LICENSES || '{}')).map(([host, rule]) => [
+            host,
+            { ...rule, previewOnly: true },
+          ]),
+        ),
         ...(proxyAgent
           ? {
               posterRequest(url, hosts, options) {
@@ -111,36 +134,40 @@ const types = {
 };
 function admin() {
   const html = fs.readFileSync(path.join(dist, 'admin/index.html'), 'utf8');
-  const panel = html.match(/<section[^>]+data-admin-panel="perception-films"[\s\S]*?<\/section>/)[0];
+  const panel = html.match(
+    /<section[^>]+data-admin-panel="perception-films"[\s\S]*?<\/template>\s*<\/section>/,
+  )[0];
   const css = html.match(/href="([^"]*admin-modern[^"]*\.css[^"]*)"/)[1];
   return `<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,"><title>感知 · 电影导入预览</title><link rel="stylesheet" href="${css}">
 <style>body.admin-modern-dark{overflow:auto;height:auto;min-height:100dvh;margin:0;font:14px/1.55 "Noto Sans CJK SC",sans-serif;background:var(--admin-bg);color:var(--admin-text)}*{box-sizing:border-box}
-main{width:min(1200px,93vw);margin:clamp(16px,3vh,40px) auto 80px} .film-admin .an-head h3,.film-admin .an-head p{margin:0;line-height:1.5;letter-spacing:0} .film-admin .an-head .an-actions{width:auto;flex:none} .film-admin .an-head{display:flex;justify-content:space-between;align-items:center}
+main{width:min(1420px,94vw);margin:clamp(16px,3vh,40px) auto 80px} .film-admin .an-head h3,.film-admin .an-head p{margin:0;line-height:1.5;letter-spacing:0} .film-admin .an-head .an-actions{width:auto;flex:none} .film-admin .an-head{display:flex;justify-content:space-between;align-items:center}
 .film-admin .an-head h3{font-size:28px} .film-admin .an-actions{display:flex;gap:8px;flex-wrap:wrap} .film-admin .an-head-sub{font-size:13px;color:var(--admin-text-soft)}
-#filmAdminAuth,#filmAdminSave,#filmAdminSaveBottom,#filmAdminJournal{display:none}
+#filmAdminAuth,#filmAdminSave,#filmAdminSaveBottom,#filmAdminJournal,.film-admin [data-film-action]{display:none!important}
 @media(max-width:760px){.film-admin .an-head{flex-direction:row;align-items:center}.film-admin .an-head h3{font-size:22px}.film-admin #filmAdminReload{display:none}}</style></head>
 <body class="admin-modern-dark"><main>${panel}</main><script src="/js/perception-films-data.js"></script>
 <script type="module">
 const panel=document.querySelector('.film-admin');
 panel.hidden=false;
+const toggle=panel.querySelector('[data-theme-toggle]');
+const paint=value=>{document.documentElement.dataset.theme=value;toggle.textContent=value==='dark'?'浅色':'深色'};
+paint(localStorage.getItem('theme')||'dark');
+toggle.hidden=false;
+toggle.onclick=()=>{paint(document.documentElement.dataset.theme==='dark'?'light':'dark');localStorage.setItem('theme',document.documentElement.dataset.theme)};
 const session=async()=>({access_token:'${preview}'});
 window.Auth={session};
 window.GitHubMedia={from:()=>({getPublicUrl:p=>({data:{publicUrl:'/media/media/'+p}})})};
 const {mount}=await import(panel.dataset.editor);
 const load=async()=>({content:await (await fetch('/demo-catalog')).text(),sha:'local'});
-mount(panel,{getGhToken:()=>false,base64Decode:s=>s,ghFetch:load});
-const status=document.querySelector('#filmAdminStatus');
-new MutationObserver(()=>{if(!status.textContent.startsWith('本机'))status.textContent='${live ? '本机联网预览 · 仅写入隔离的本地片单。不会提交 GitHub。' : '本机预览 · 仅智能导入可暂存和构建。不会提交 GitHub。'}'}).observe(status,{childList:true});
-
-const open=()=>{if(document.querySelector('#filmAdminWorkspace').disabled)return requestAnimationFrame(open);
-document.querySelector('[data-film-new]').click();
-const film=new URLSearchParams(location.search).get('film');
-if(['降临','沙丘','星际穿越'].includes(film)){
+await mount(panel,{getGhToken:()=>false,base64Decode:s=>s,ghFetch:load});
+const params=new URLSearchParams(location.search);
+if(params.get('settings')==='tmdb')panel.querySelector('[data-tmdb-open]:not([hidden])')?.click();
+const film=params.get('film');
+if(film&&!document.querySelector('#filmAdminWorkspace').disabled){
+  panel.querySelector('[data-film-new]').click();
   const input=panel.querySelector('[data-query]');
   input.value=film;input.dispatchEvent(new Event('input',{bubbles:true}));
-}};
-open();
+}
 </script></body></html>`;
 }
 const server = http.createServer((req, res) => {
@@ -148,17 +175,28 @@ const server = http.createServer((req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
+  // Keep one origin for API authentication, local storage and deep links.
+  if (
+    req.socket.remoteAddress === '127.0.0.1' &&
+    req.headers.host === 'localhost:' + port &&
+    ['GET', 'HEAD'].includes(req.method) &&
+    req.url.startsWith('/')
+  ) {
+    res.writeHead(307, { Location: origin + req.url });
+    return res.end();
+  }
   if (req.headers.host !== host || req.socket.remoteAddress !== '127.0.0.1') {
     res.writeHead(403);
     return res.end();
   }
-  if (/^\/api\/journal\/(?:import|poster)[A-Za-z]+$/.test(req.url)) return service.handle(req, res);
+  if (/^\/api\/journal\/(?:import[A-Z]\w*|poster[A-Z]\w*|paper)$/.test(req.url))
+    return service.handle(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405);
     return res.end();
   }
   const route = req.url.split('?')[0];
-  if (route === '/' || route === '/admin/') {
+  if (route === '/' || route === '/admin/' || route === '/admin' || route === '/admin/index.html') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader(
       'Content-Security-Policy',

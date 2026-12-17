@@ -1,4 +1,5 @@
 'use strict';
+const { tmdbRequest } = require('./tmdb-config.cjs');
 const fs = require('node:fs'),
   path = require('node:path');
 const { request, unique, inspect } = require('./network.cjs');
@@ -8,16 +9,15 @@ const { processImage } = require('./media.cjs');
 // A search hit confers no rights. Only previously reviewed records or an explicit
 // server licence for that exact host may be processed without another review.
 async function discover(film, config, count, signal) {
-  if (!count || !config.tmdb || !/^\d+$/.test(film.tmdbId)) return [];
-  const url =
-    'https://api.themoviedb.org/3/' +
+  if (!count || !(config.tmdb || config.tmdbKey) || !/^\d+$/.test(film.tmdbId)) return [];
+  const {url,headers} = tmdbRequest(
     (film.kind === 'series' ? 'tv' : 'movie') +
     '/' +
     film.tmdbId +
-    '/images?include_image_language=null';
+    '/images?include_image_language=null', config);
   const { value } = await request(url, ['api.themoviedb.org'], {
     signal,
-    headers: { Authorization: 'Bearer ' + config.tmdb },
+    headers,
   });
   if (String(value.id) !== String(film.tmdbId)) return [];
   return (value.backdrops || [])

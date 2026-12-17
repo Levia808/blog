@@ -2,7 +2,9 @@
 // External requests are blocked. GitHub, media storage and audio use test fixtures.
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
-const catalog = require('../data/perception-films.json');
+const catalog = require('../music-api/journal/test/film-catalog.json');
+const music = require('../data/perception.json');
+const initialAlbum = music.albums.slice(0, music.startIndex).filter(a=>!a.hidden).length;
 const url = 'http://127.0.0.1:1313/perception/';
 const cd = '.collection-switch [data-section=cd]';
 const vhs = '.collection-switch [data-section=vhs]';
@@ -90,7 +92,7 @@ async function navigation(browser) {
   await page.waitForTimeout(660);
   await page.click(cd);
   await active(page,'cd');
-  assert.equal(await page.locator('.jewel[aria-current]').getAttribute('data-album'),'5');
+  assert.equal(await page.locator('.jewel[aria-current]').getAttribute('data-album'),String(initialAlbum));
   await page.click('.disc-info [data-action=inspect]');
   await page.click('[data-action=lid]');
   await page.click(vhs);
@@ -137,7 +139,7 @@ async function touch(browser) {
   assert.ok(await page.locator('.film-detail').isHidden());
   await swipe(185,255,0,175);
   await active(page,'cd');
-  assert.equal(await page.locator('.jewel[aria-current]').getAttribute('data-album'),'5');
+  assert.equal(await page.locator('.jewel[aria-current]').getAttribute('data-album'),String(initialAlbum));
   await page.close();
   console.log('Touch: emulated vertical and horizontal gestures, tap, reduced motion passed');
 }
@@ -174,7 +176,7 @@ async function audio(browser) {
   wav.writeUInt16LE(1,32); wav.writeUInt16LE(8,34); wav.write('data',36); wav.writeUInt32LE(samples,40);
   let count = 0;
   await page.route('**/api/netease/playlist?**',route=>route.fulfill({
-    headers:{'Access-Control-Allow-Origin':'*'},json:{tracks:[{id:'16967718',url:'https://fixture.invalid/test.wav'}]}
+    headers:{'Access-Control-Allow-Origin':'*'},json:{tracks:[{id:music.albums[music.startIndex].tracks[0].id,url:'https://fixture.invalid/test.wav'}]}
   }));
   await page.route('https://fixture.invalid/test.wav',route=>{
     count++;
@@ -246,6 +248,7 @@ async function admin(browser) {
   await page.click('[data-import] [data-manual]');
   page.once('dialog', dialog=>dialog.accept());
   await page.click('[data-film-action=delete]');
+  await page.click('[data-film-new]');
   await page.click('[data-film-new-kind=series]');
   await page.fill('[data-film-field=title]','本地测试');
   await page.fill('[data-film-field=detail]','第一行\n第二行');
@@ -281,7 +284,7 @@ async function manualPosters(browser) {
     if (/\/api\/journal\/|tmdb\.org/.test(request.url())) requests.push(request.url());
   });
   page.on('dialog',dialog=>dialog.accept());
-  await page.route(adminUrl, r => r.fulfill({contentType:'text/html',body:panel}));
+  await page.route(adminUrl, r => r.fulfill({contentType:'text/html; charset=utf-8',body:panel}));
   await page.goto(adminUrl);
   await page.addScriptTag({url:'/js/perception-films-data.js'});
   await page.evaluate(async data => {
@@ -300,6 +303,9 @@ async function manualPosters(browser) {
       ghFetch:async()=>({sha:'initial',content:JSON.stringify(data)})});
   },catalog);
   await page.waitForSelector('#filmAdminList button');
+  await page.locator('#filmAdminList button').nth(catalog.startIndex).click();
+  await page.click('[data-tab=art]');
+  await page.click('[data-posters] > details > summary');
   const images = await page.evaluate(()=>{
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
     canvas.width=480;canvas.height=720;
@@ -328,12 +334,18 @@ async function manualPosters(browser) {
   await page.waitForFunction(()=>document.querySelector('[data-progress]').textContent.includes('不同构图'));
   await put(1,1);
   await page.waitForFunction(()=>document.querySelector('[data-progress]').textContent.includes('过于相似'));
-  await put(1,2);
+  const retry=page.getByRole('button',{name:'重选背面文件'});
+  assert(await retry.isVisible());
+  assert.equal(await page.getByRole('button',{name:'重选正面文件'}).count(),0);
+  const [picker]=await Promise.all([page.waitForEvent('filechooser'),retry.click()]);
+  await picker.setFiles({name:'other.png',mimeType:'image/png',buffer:Buffer.from(images[2],'base64')});
   await faces.last().locator('img').waitFor({state:'visible'});
+  await retry.waitFor({state:'hidden'});
   const original=await faces.first().locator('img').getAttribute('src');
   for(const box of [faces.first(),faces.last()])await box.locator('[type=checkbox]').uncheck();
   await page.click('[data-swap]');
   assert.equal(await faces.last().locator('img').getAttribute('src'),original);
+  await faces.last().locator('summary').click();
   await faces.last().locator('select').selectOption('cover');
   await page.click('#filmAdminSave');
   await page.waitForFunction(()=>window.saved);

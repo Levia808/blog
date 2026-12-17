@@ -7,13 +7,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { create } = require('../music-api/journal/service.cjs');
-const catalog = require('../data/perception-films.json');
+const catalog = require('../music-api/journal/test/film-catalog.json');
 const origin = 'http://127.0.0.1:1313';
 const config = {
   origin,
   directory: fs.mkdtempSync(path.join(os.tmpdir(), 'paper-service-')),
   preview: 't'.repeat(64),
-  catalog: require.resolve('../data/perception-films.json'),
+  catalog: require.resolve('../music-api/journal/test/film-catalog.json'),
   sources: [],
   images: [],
 };
@@ -102,6 +102,9 @@ const config = {
       { data: catalog, token: config.preview },
     );
     await page.waitForSelector('#filmAdminList button');
+    await page.locator('#filmAdminList button').nth(2).click();
+    await page.click('[data-tab=look]');
+    await page.click('[data-page=look] > details > summary');
     const png = await page.locator('#filmAdminWorkspace').screenshot();
     await page.setInputFiles('#filmAdminCoverInput', {
       name: 'fixture.png',

@@ -19,11 +19,10 @@ const workflow = [
   'VALIDATING',
 ];
 const ready = (j) => ['READY_TO_IMPORT', 'PARTIALLY_COMPLETED'].includes(j.status);
-const hash = (x) => digest(JSON.stringify(x ?? null));
-const empty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
+const { FilmWorkspace, active, hash, patch, empty } = require('./film-workspace.cjs');
 const errorText = (e) =>
   e.remote === 401
-    ? 'TMDB 凭证无效（HTTP 401），请检查服务端 JOURNAL_TMDB_TOKEN。'
+    ? 'TMDB 凭证无效（HTTP 401），请检查 API Key 或服务端 JOURNAL_TMDB_TOKEN。'
     : e.remote === 403
       ? 'TMDB 拒绝访问（HTTP 403），请检查凭证权限。'
       : e.remote === 429
@@ -36,46 +35,7 @@ const errorText = (e) =>
               ? e.message
               : '网络或图片处理失败，可从此阶段重试。';
 const editable = ['title', 'overview', 'edition', 'editionRuntime', 'editionDate', 'spineColor', 'textColor'];
-const omitted = [
-  'id',
-  'kind',
-  'visual',
-  'hidden',
-  'collectionPoster',
-  'posterDerivatives',
-  'addedAt',
-  'backdrops',
-  'note',
-  'detail',
-  'personalNotes',
-  'watchedAt',
-  'favorite',
-  'fieldLocks',
-  'personalRating',
-  'editorial',
-  'relatedArticles',
-];
 const publicPath = (f, m) => '/media/media/perception-films/' + f.id + '/' + m.assetId + '.webp';
-function patch(before, after) {
-  const changes = [];
-  for (const [key, value] of Object.entries(after)) {
-    if (key === 'cover' || omitted.includes(key) || empty(value) || hash(before[key]) === hash(value))
-      continue;
-    if (before.fieldLocks?.[key]) continue;
-    if (['tmdbId', 'imdbId'].includes(key) && before[key]) continue;
-    changes.push({ key, old: before[key], value, selected: empty(before[key]) });
-  }
-  for (const key of ['spineColor', 'textColor', 'wearIntensity', 'medium']) {
-    if (!before.fieldLocks?.[key] && before.visual?.[key] !== after.visual[key])
-      changes.push({
-        key: 'visual.' + key,
-        old: before.visual?.[key],
-        value: after.visual[key],
-        selected: empty(before.visual?.[key]),
-      });
-  }
-  return changes;
-}
 async function colors(store, sha) {
   if (!sha) return { spineColor: '#454545', textColor: '#f6f4ee' };
   const key = 'v1-' + sha;
@@ -100,14 +60,16 @@ async function colors(store, sha) {
   );
   return store.set('film-colors', key, { spineColor, textColor });
 }
-class Imports {
+class Imports extends FilmWorkspace {
   constructor(queue, catalog, git) {
+    super();
     this.queue = queue;
     this.store = queue.store;
     this.c = queue.config;
     this.catalog = catalog;
     this.git = git;
     this.posters = queue.posters;
+    this.credentials = require('./tmdb-config.cjs').settings(this.c);
     this.provider = new Provider(this.posters);
     this.parallel = 2;
     this.running = new Map();
@@ -118,13 +80,28 @@ class Imports {
       .reverse()
       .sort((a, b) => a.created - b.created || (a.position || 0) - (b.position || 0));
     for (const j of restored) {
-      if (workflow.includes(j.status)) {
-        j.status = 'FAILED';
-        j.rev++;
-        j.message = '服务已重启，可继续上次处理。';
-        this.store.set('film-import', j.id, j);
+      // Legacy imports stopped before visual() could create a preview.
+      if (j.status === 'FAILED' && j.message === '两面构图相同或过于相似' && j.info && j.records)
+        j.posterConflict = true;
+      if (active(j)) {
+        if (j.status === 'PAUSING' || j.progressive || j.target) {
+          j.status =
+            j.status === 'PAUSING' || (this.prefs(j.owner).paused && j.kind === 'fill') ? 'PAUSED' : 'QUEUED';
+          j.rev++;
+          this.store.set('film-import', j.id, j);
+        } else {
+          j.status = 'FAILED';
+          j.rev++;
+          j.message = '服务已重启，可继续上次处理。';
+          this.store.set('film-import', j.id, j);
+        }
       }
       this.jobs.set(j.id, j);
+    }
+    const next = restored.find((j) => j.status === 'QUEUED');
+    if (next) {
+      this.parallel = this.prefs(next.owner).parallel;
+      queueMicrotask(() => this.pump());
     }
   }
   stage(j, status, message = '') {
@@ -176,6 +153,13 @@ class Imports {
     );
     return {
       protected: j.protected,
+      kind: j.kind,
+      applied: j.applied,
+      target: j.target,
+      core: j.info?.film || j.chosen,
+      previewOnly: !!this.c.livePreview,
+      posterConflict: j.status === 'FAILED' && !!j.posterConflict,
+      canConfirm: !j.posterConflict && (!!j.existing || !!(j.saved || j.film)?.cover),
       replaceable: j.replaceable,
       chosenId: j.chosen?.tmdbId,
       id,
@@ -217,7 +201,7 @@ class Imports {
       inputs.length && inputs.length <= 25 && inputs.every((s) => s.length <= 500),
       '每批 1–25 部，每行最多 500 字',
     );
-    const parallel = p.parallel ?? 2;
+    const parallel = p.parallel ?? this.prefs(owner).parallel;
     check(Number.isInteger(parallel) && parallel >= 1 && parallel <= 6, '并发需为 1–6');
     const current = [...this.jobs.values()];
     if (p.requestId) {
@@ -230,6 +214,20 @@ class Imports {
       '队列已满，请稍后再试',
       429,
     );
+    if (inputs.length === 1 && p.progressive && !p.refresh) {
+      const same = current.findLast(
+        (j) =>
+          j.owner === owner &&
+          j.progressive &&
+          !j.target &&
+          j.input === inputs[0] &&
+          j.choice === p.choice &&
+          (active(j) || (ready(j) && Date.now() - j.changed < 300000)) &&
+          !j.published,
+      );
+      if (same && !this.drafts(owner).some((d) => d.saved.tmdbId === same.chosen?.tmdbId))
+        return [this.summary(same)];
+    }
     this.parallel = parallel;
     const batch = uid();
     const jobs = inputs.map((input, position) => {
@@ -239,6 +237,9 @@ class Imports {
         input,
         batch,
         position,
+        progressive: !!p.progressive,
+        priority: inputs.length === 1 ? 1 : 2,
+        kind: inputs.length === 1 ? 'import' : 'batch',
         rev: 0,
         requestId: p.requestId,
         created: Date.now(),
@@ -256,7 +257,11 @@ class Imports {
     return jobs.map((j) => this.summary(j));
   }
   pump() {
-    for (const j of this.jobs.values()) {
+    const priority = (j) => (j.priority || 2) - Math.floor((Date.now() - j.created) / 30000);
+    const waiting = [...this.jobs.values()]
+      .filter((j) => j.status === 'QUEUED')
+      .sort((a, b) => priority(a) - priority(b));
+    for (const j of waiting) {
       if (this.running.size >= this.parallel) return;
       if (j.status !== 'QUEUED' || this.running.has(j.id)) continue;
       const controller = new AbortController();
@@ -265,17 +270,35 @@ class Imports {
       this.run(j, controller.signal)
         .catch((e) => {
           if (controller.signal.aborted) return;
+          if (e.code === 'POSTER_CONFLICT') j.posterConflict = true;
           j.retryable = ![401, 403, 404].includes(e.remote) && ![400, 403, 409].includes(e.status);
           this.stage(j, 'FAILED', errorText(e));
         })
         .finally(() => {
           this.running.delete(j.id);
+          if (j.status === 'PAUSING') {
+            const resume = j.resumeAfter;
+            delete j.resumeAfter;
+            this.stage(j, resume ? 'QUEUED' : 'PAUSED', '已保留上次进度');
+          }
           this.pump();
         });
     }
   }
   async run(j, signal) {
-    const films = this.catalog().films;
+    const films = j.target || j.update ? [...this.collection(j.owner).values()] : this.catalog().films;
+    if (j.kind === 'extras') {
+      this.stage(j, 'ENRICHING', '正在补全预告片');
+      const trailers = await this.provider.extras(j.chosen.tmdbId, signal);
+      signal.throwIfAborted();
+      const { id, tmdbId, year, originalTitle } = j.original;
+      j.film = { id, tmdbId, year, originalTitle, trailers, visual: {} };
+      j.provenance = {
+        trailers: { provider: 'tmdb', fetchedAt: new Date().toISOString(), mode: 'imported' },
+      };
+      if (!trailers.length) j.warnings = ['暂无可核验的预告片'];
+      return this.applyMissing(j, signal);
+    }
     const step = async (stage, work) => {
       signal.throwIfAborted();
       this.stage(j, stage);
@@ -303,6 +326,7 @@ class Imports {
     }
     const { existing, conflict } = duplicate(j.chosen, films);
     check(!conflict, '已收藏电影的 ID 不一致，请先人工核对。', 409);
+    if (j.target) check(existing?.id === j.target, '补全身份存在歧义，请核对片名与年份。', 409);
     if (existing) {
       j.protected = existing.fieldLocks;
       j.replaceable = sides.filter((k) => data.posters(existing)[k].url);
@@ -319,15 +343,18 @@ class Imports {
         ((v.status === 'IMPORTED' && !v.published) ||
           (v.batch === j.batch && (ready(v) || (workflow.includes(v.status) && v.claimed)))),
     );
-    if (pending) {
+    if (pending && !j.target && !j.update) {
       j.duplicateOf = pending.id;
+      j.existing ||= pending.saved?.id;
       return this.stage(j, 'ALREADY_EXISTS', '同一影片已在本批次或待发布列表中。');
     }
     j.claimed = true;
     j.base ??= hash(existing);
-    check(hash(existing) === j.base, '收藏已更新，请重新检索。', 409);
+    if (j.kind !== 'fill') check(hash(existing) === j.base, '收藏已更新，请重新检索。', 409);
     if (!j.info) {
-      const info = await step('FETCHING_METADATA', () => this.provider.details(j.chosen, signal, j.refresh));
+      const info = await step('FETCHING_METADATA', () =>
+        this.provider.details(j.chosen, signal, j.refresh, j.progressive),
+      );
       const again = duplicate(info.film, films);
       check(!again.conflict && again.existing?.id === existing?.id, '新的外部标识与收藏冲突，请核对。', 409);
       if (existing) {
@@ -341,6 +368,13 @@ class Imports {
       j.info = info;
     }
     const { film, stills, provenance, source } = j.info;
+    const mediaFilm = existing
+      ? {
+          ...film,
+          director: existing.director?.length ? existing.director : film.director,
+          kind: existing.kind || film.kind,
+        }
+      : film;
     j.stills = stills.map((s) => ({ ...s, filmId: film.id }));
     j.provenance = structuredClone(provenance);
     j.warnings = [];
@@ -352,11 +386,17 @@ class Imports {
           j.selection = {};
           return;
         }
-        const task = { film, pair, warnings: [], side: j.side };
+        const task = { film: mediaFilm, pair, warnings: [], side: j.side, fast: j.progressive };
         try {
-          if (!j.found || j.incomplete) {
+          if (!j.selection || j.incomplete) {
             await this.posters.run(task, signal, source, (msg) => {
-              if (!signal.aborted) j.message = msg;
+              if (!signal.aborted) {
+                j.message = msg;
+                if (task.found?.length) {
+                  j.found = task.found;
+                  j.rev++;
+                }
+              }
             });
             j.found = task.found;
             j.selection = task.selection;
@@ -365,11 +405,17 @@ class Imports {
             j.warnings.push(...task.warnings);
           }
           j.records ||= {};
-          for (const k of sides) {
-            if (!j.selection[k] || j.records[k]?.sourceId === j.selection[k]) continue;
-            const row = j.found.find((r) => r.sourceId === j.selection[k]);
-            j.records[k] = await this.posters.resolve(film, row, signal);
-          }
+          const results = await Promise.allSettled(
+            sides.map(async (k) => {
+              if (!j.selection[k] || j.records[k]?.sourceId === j.selection[k]) return;
+              const row = j.found.find((r) => r.sourceId === j.selection[k]);
+              const record = await this.posters.resolve(mediaFilm, row, signal);
+              signal.throwIfAborted();
+              j.records[k] = record;
+            }),
+          );
+          const failed = results.find((r) => r.status === 'rejected');
+          if (failed) throw failed.reason;
         } catch (e) {
           signal.throwIfAborted();
           j.warnings.push('海报未完全取得。' + errorText(e));
@@ -382,13 +428,11 @@ class Imports {
     await step('VALIDATING', async () => {
       const problem = data.validateCatalog({ films: [j.film] }, this.c.mediaOrigin);
       check(!problem, problem);
-      check(
-        hash(this.catalog().films.find((f) => f.id === j.existing)) === j.base,
-        '收藏已更新，请重新检索。',
-        409,
-      );
+      if (j.kind !== 'fill')
+        check(hash(this.collection(j.owner).get(j.existing)) === j.base, '收藏已更新，请重新检索。', 409);
       if (existing) this.previewUpdate(j, existing);
     });
+    if (j.kind === 'fill') return this.applyMissing(j, signal);
     this.finish(j);
   }
   previewUpdate(j, existing) {
@@ -430,7 +474,16 @@ class Imports {
       pair = data.posters(old || {});
     const records = j.records || {};
     if (Object.keys(records).length) {
-      const picked = await this.posters.selected({ ...f, visual: { posters: pair } }, records);
+      const picked = await this.posters.selected(
+        {
+          ...f,
+          ...(old
+            ? { director: old.director?.length ? old.director : f.director, kind: old.kind || f.kind }
+            : {}),
+          visual: { posters: pair },
+        },
+        records,
+      );
       for (const [k, { assetId, sourceId, reviewed, credit, contentHash }] of Object.entries(picked)) {
         check(!pair[k].locked, '原海报已锁定');
         const row = records[k];
@@ -440,6 +493,7 @@ class Imports {
           sourceId,
           credit,
           reviewed,
+          ...(row.previewOnly ? { previewOnly: true } : {}),
           contentHash,
           url: publicPath(f, { assetId }),
           mode: row.provider === 'manual' ? 'manual' : 'auto',
@@ -462,10 +516,26 @@ class Imports {
       fetchedAt: new Date().toISOString(),
     };
   }
-  async changeMedia(j, p) {
-    check(ready(j) && j.rev === p.rev && !this.running.has(j.id), '预览已经更新', 409);
-    const f = j.info.film,
-      old = this.catalog().films.find((v) => v.id === j.existing);
+  async changeMedia(j, p, signal = new AbortController().signal) {
+    const repair = j.status === 'FAILED' && j.posterConflict;
+    const fresh = () =>
+      this.jobs.get(j.id) === j &&
+      j.rev === p.rev &&
+      !this.running.has(j.id) &&
+      (ready(j) || (repair && j.status === 'FAILED'));
+    check(fresh(), '预览已经更新', 409);
+    check(
+      ['swap', 'choose', 'upload', 'refetch'].includes(p.op) && !(repair && p.op === 'swap'),
+      '请重新选择一面海报',
+    );
+    const old = this.collection(j.owner).get(j.existing);
+    const f = old
+      ? {
+          ...j.info.film,
+          kind: old.kind || j.info.film.kind,
+          director: old.director?.length ? old.director : j.info.film.director,
+        }
+      : j.info.film;
     check(hash(old) === j.base, '影片版本变化', 409);
     const side = p.side;
     check(sides.includes(side) && !data.posters(old || {})[side].locked, '该面已锁定');
@@ -497,20 +567,58 @@ class Imports {
     } else {
       let row;
       if (p.op === 'refetch') {
-        const info = await this.provider.details(j.chosen, undefined, true);
-        const t = { film: f, pair: data.posters(j.film), warnings: [], side };
-        await this.posters.run(t, new AbortController().signal, info.source, () => {});
-        draft.found = [...new Map([...draft.found, ...t.found].map((r) => [r.sourceId, r])).values()];
-        row = t.found.find((r) => r.sourceId !== draft.selection[side]) || t.found[0];
+        const pair = data.posters(j.film || old || {});
+        if (repair) {
+          for (const k of sides) {
+            const record = j.records[k];
+            if (record)
+              pair[k] = {
+                ...pair[k],
+                assetId: record.sha,
+                sourceId: record.sourceId,
+                url: publicPath(f, { assetId: record.sha }),
+              };
+          }
+        }
+        const t = {
+          film: f,
+          pair,
+          warnings: [],
+          side,
+          omit: repair ? new Set(draft.found.map((r) => r.file).filter(Boolean)) : null,
+        };
+        await this.posters.run(t, signal, repair && !j.repairSearched ? j.info.source : null, () => {});
+        signal.throwIfAborted();
+        // Keep the selected pair while paging through other artwork for a failed import.
+        if (repair && t.found.length) {
+          const selected = Object.values(draft.selection);
+          const retained = draft.found.filter((r) => selected.includes(r.sourceId));
+          const previous = draft.found.filter((r) => !selected.includes(r.sourceId));
+          draft.found = [...retained, ...t.found, ...previous].slice(0, 22);
+        } else {
+          draft.found = [...new Map([...draft.found, ...t.found].map((r) => [r.sourceId, r])).values()];
+        }
+        if (repair || pair[side].url) {
+          check(fresh() && hash(this.collection(j.owner).get(j.existing)) === j.base, '预览已更新', 409);
+          j.found = draft.found;
+          if (repair) j.repairSearched = true;
+          this.stage(j, j.status, repair ? j.message : '已更新候选，保留当前海报。');
+          return this.summary(j);
+        }
+        row = t.found[0];
       } else row = draft.found.find((r) => r.sourceId === p.sourceId);
       check(row, '缺少可用的不同构图，请手动上传。');
-      draft.records[side] = row.provider === 'manual' ? row : await this.posters.resolve(f, row);
+      draft.records[side] = row.provider === 'manual' ? row : await this.posters.resolve(f, row, signal);
       draft.selection[side] = row.sourceId;
     }
-    await this.visual(draft, old);
-    check(j.rev === p.rev && ready(j), '预览已更新', 409);
+    await this.visual(draft, old, signal);
+    const issue = data.validateCatalog({ films: [draft.film] }, this.c.mediaOrigin);
+    check(!issue, issue);
+    check(fresh() && hash(this.collection(j.owner).get(j.existing)) === j.base, '预览已更新', 409);
+    if (old) this.previewUpdate(draft, old);
     Object.assign(j, draft);
-    if (old) this.previewUpdate(j, old);
+    delete j.posterConflict;
+    delete j.repairSearched;
     this.finish(j);
     return this.summary(j);
   }
@@ -594,6 +702,7 @@ class Imports {
   }
   confirm(p, owner) {
     const entries = p.entries;
+    check(!this.publishing, '发布快照写入中，请稍后重试。', 409);
     check(
       Array.isArray(entries) &&
         entries.length &&
@@ -610,28 +719,38 @@ class Imports {
       const edit = entries[index];
       check(ready(job) && job.rev === edit.rev, '预览已变化，请重新检查。', 409);
       const j = structuredClone(job);
-      const old = catalog.films.find((f) => f.id === j.existing);
+      const prior = this.drafts(owner).find((d) => d.saved.id === j.existing);
+      const old = prior?.saved || catalog.films.find((f) => f.id === j.existing);
       check(hash(old) === j.base, '已有影片已修改，请重新核对。', 409);
       j.provenance = structuredClone(j.info.provenance);
       j.provenance.visual = job.provenance.visual;
       const f = this.merge(j, edit, old);
+      if (prior) {
+        j.base = prior.base;
+        j.supersedes = prior.id;
+        j.stagedAt = prior.stagedAt || prior.created;
+        j.position = prior.position;
+        j.records = { ...prior.records, ...j.records };
+      }
+      j.stagedAt ??= Date.now();
       if (old)
         for (const key of Object.keys(j.provenance)) {
           if (job.provenance[key]?.mode === 'retained' && hash(f[key]) === hash(old[key]))
             j.provenance[key] = job.provenance[key];
         }
       const { existing, conflict } = duplicate(f, [
-        ...catalog.films.filter((x) => x !== old),
-        ...pending.map((x) => x.saved),
+        ...catalog.films.filter((x) => x.id !== old?.id),
+        ...pending.filter((x) => x !== prior).map((x) => x.saved),
         ...selected.map((x) => x.saved),
       ]);
       check(
-        !existing && !conflict && !catalog.films.some((v) => v !== old && v.id === f.id),
+        !existing && !conflict && !catalog.films.some((v) => v.id !== old?.id && v.id === f.id),
         '影片已收藏、已暂存或身份冲突。',
         409,
       );
       const problem = data.validateCatalog({ films: [f] }, this.c.mediaOrigin);
       check(!problem, problem);
+      check(j.existing || f.cover, '请先准备可用的正面海报。');
       if (!this.c.fixture) f.importSource = 'tmdb';
       j.saved = f;
       j.missing = j.missing.filter((label) => label !== '简介' || !f.overview);
@@ -640,13 +759,28 @@ class Imports {
     const db = this.store.db;
     db.exec('BEGIN IMMEDIATE');
     try {
-      for (const j of selected) this.stage(j, 'IMPORTED', '已暂存，待发布。');
+      for (const j of selected) {
+        if (j.supersedes) {
+          const previous = structuredClone(this.jobs.get(j.supersedes));
+          this.stage(previous, 'CANCELLED', '已有新版本');
+        }
+        this.stage(j, 'IMPORTED', '已暂存，待发布。');
+      }
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
       throw e;
     }
-    for (const j of selected) this.jobs.set(j.id, j);
+    for (const j of selected) {
+      if (j.supersedes) this.jobs.set(j.supersedes, this.store.get('film-import', j.supersedes));
+      this.jobs.set(j.id, j);
+    }
+    for (const j of selected) {
+      if (j.progressive && j.saved.tmdbId && !j.saved.trailers?.length && !j.saved.fieldLocks?.trailers)
+        this.schedule(owner, j.saved, 'extras');
+      else if (this.prefs(owner).auto) this.schedule(owner, j.saved, 'fill');
+    }
+    this.pump();
     if (p.generate === true && selected.length) {
       let message;
       try {
@@ -692,6 +826,12 @@ class Imports {
       jobs.every((j) => j.status === 'IMPORTED'),
       '请先暂存',
     );
+    if (p.revs)
+      check(
+        jobs.every((j) => j.rev === p.revs[j.id]),
+        '暂存内容刚刚发生变化，请重新核对。',
+        409,
+      );
     if (jobs.every((j) => j.published)) return { sha: jobs[0].published };
     check(!this.publishing, '正在发布，请稍候', 409);
     check(
@@ -712,7 +852,14 @@ class Imports {
           )
         : this.catalog();
       const files = new Map(),
-        active = jobs.filter((j) => !j.published);
+        active = jobs
+          .filter((j) => !j.published)
+          .sort(
+            (a, b) =>
+              (a.stagedAt || a.created) - (b.stagedAt || b.created) ||
+              a.position - b.position ||
+              a.created - b.created,
+          );
       for (const j of active) {
         const f = j.saved,
           old = catalog.films.find((v) => v.id === f.id);
@@ -727,6 +874,11 @@ class Imports {
         for (const side of sides) {
           const m = data.posters(f)[side];
           if (!m.url) continue;
+          check(
+            !m.previewOnly || (this.c.livePreview && this.c.preview && !this.git),
+            '仅限本机的图片不能公开发布。',
+            403,
+          );
           if (m.url === data.posters(old || {})[side].url) {
             records.push(await this.posters.existing(old, m));
             continue;
@@ -744,7 +896,9 @@ class Imports {
           if (r.provider !== 'manual') {
             const rule = this.c.licenses?.[new URL(r.url).hostname];
             check(
-              rule?.image &&
+              ((this.c.livePreview && this.c.preview && !this.git) ||
+                (!r.previewOnly && !rule?.previewOnly)) &&
+                rule?.image &&
                 rule.storage &&
                 rule.poster &&
                 rule.credit === r.credit &&
@@ -813,7 +967,19 @@ class Imports {
     }
   }
   async perform(action, p, owner, signal) {
+    if (action === 'importDesk') return this.desk(owner, p);
+    if (action === 'importManage') return this.manage(owner, p);
+    if (action === 'importEdit') return this.edit(owner, p);
+    if (action === 'importCredentials') {
+      check(this.credentials, '此服务不支持修改 TMDB 配置。', 403);
+      return this.credentials.save(p, this.provider, signal);
+    }
     if (action === 'importConnection') return this.provider.connection(signal);
+    if (action === 'importThumbs') {
+      const r = await this.provider.search(p.input, this.catalog().films, signal);
+      await this.thumbnails(r.candidates, signal);
+      return r.candidates.slice(0, 5).map(({ tmdbId, preview }) => ({ tmdbId, preview }));
+    }
     if (action === 'importSearch') {
       let r;
       try {
@@ -822,7 +988,7 @@ class Imports {
         if (error.remote) throw Object.assign(Error(errorText(error)), { status: 502 });
         throw error;
       }
-      if (r.status === 'AMBIGUOUS') await this.thumbnails(r.candidates, signal);
+      if (r.status === 'AMBIGUOUS' && !p.instant) await this.thumbnails(r.candidates, signal);
       return r;
     }
     if (action === 'importStart') return this.start(p, owner);
@@ -844,7 +1010,7 @@ class Imports {
           ? jobs.map(({ id, status, batch, input, changed }) => ({ id, status, batch, input, changed }))
           : jobs.slice(0, 50).map((j) => this.summary(j)),
         fixture: !!this.c.fixture,
-        tmdbConfigured: !this.c.fixture && !!this.c.tmdb,
+        tmdbConfigured: !this.c.fixture && !!(this.c.tmdb || this.c.tmdbKey),
         localPreview: !!this.c.preview && !!this.c.localPublish,
         model: !!this.c.model,
         publish: !!this.git || !!this.c.localPublish,
@@ -860,8 +1026,18 @@ class Imports {
       this.stage(j, 'CANCELLED', '已撤回暂存，未删除媒体。');
       return this.summary(j);
     }
-    if (action === 'importMedia') return this.changeMedia(j, p);
+    if (action === 'importMedia') return this.changeMedia(j, p, signal);
     check(action === 'importControl' && j.status !== 'IMPORTED', '操作无效。');
+    if (p.op === 'pause' && active(j)) {
+      this.pause(j);
+      return this.summary(j);
+    }
+    if (p.op === 'resume' && ['PAUSED', 'PAUSING'].includes(j.status)) {
+      j.groupPaused = false;
+      this.resume(j);
+      this.pump();
+      return this.summary(j);
+    }
     if (p.op === 'cancel') {
       this.running.get(j.id)?.abort();
       this.stage(j, 'CANCELLED', '已取消');
@@ -880,7 +1056,9 @@ class Imports {
       } else {
         check(
           p.op === 'retry' &&
-            ((j.status === 'FAILED' && j.retryable !== false) || (j.mediaFailure && ready(j))),
+            ((j.status === 'FAILED' && j.retryable !== false) ||
+              j.status === 'NEEDS_ATTENTION' ||
+              (j.mediaFailure && ready(j))),
           '请修正输入后重新搜索。',
         );
         j.mediaFailure = false;

@@ -303,6 +303,7 @@ class Queue {
       }
       j.status = j.warnings.length ? '部分完成' : '成功';
     } catch (err) {
+      if(j.type==='posters'&&j.status==='暂停')return;
       j.status = signal.aborted ? '已取消' : err.status === 402 ? '暂停' : '失败';
       j.error = signal.aborted
         ? '已停止后续调用'

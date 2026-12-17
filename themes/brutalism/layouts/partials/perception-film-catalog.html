@@ -122,7 +122,7 @@
       {{- else if $film.director -}}
         {{- $directors = slice $film.director -}}
       {{- end -}}
-      {{- $style := dict "medium" "vhs" "spineColor" $visual.spineColor "textColor" $visual.textColor "wearIntensity" $visual.wearIntensity "posters" $public -}}
+      {{- $style := dict "medium" "vhs" "spineTitle" ($visual.spineTitle | default "") "spineColor" $visual.spineColor "textColor" $visual.textColor "wearIntensity" $visual.wearIntensity "posters" $public -}}
       {{- $clean := dict "id" $id "title" $title "kind" $kind "year" $year "director" $directors "cover" $cover "thumb" $thumb "previewPoster" $preview "tmdbCredit" (eq $film.importSource "tmdb") "backdrops" $backdrops "visual" $style -}}
       {{- range $field := slice "originalTitle" "runtime" "tmdbId" "tmdbType" "genres" "note" "caption" "watchedAt" "favorite" "detail" "relatedArticles" "relatedArticleTitles" -}}
         {{- with index $film $field -}}{{- $clean = merge $clean (dict $field .) -}}{{- end -}}

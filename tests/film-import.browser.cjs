@@ -37,6 +37,7 @@ const origin = 'http://127.0.0.1:' + Number(process.env.FILM_DEMO_PORT || 4217),
     const query = p.locator('[data-query]'),
       act = (selector) => p.locator('[data-import] ' + selector);
     await p.waitForSelector('text=本地测试片库', { state: 'visible' });
+    await p.click('[data-film-new]');
     assert.equal(await act('[data-generate]').isChecked(), false);
     assert(await act('[data-publish]').isHidden());
     const unauthorized = await p.request.post(origin + '/api/journal/importStatus', {
@@ -91,7 +92,26 @@ const origin = 'http://127.0.0.1:' + Number(process.env.FILM_DEMO_PORT || 4217),
     await shot('options');
     await act('.fi-media').getByText('交换正反面').click();
     await p.waitForFunction((x) => document.querySelector('.fi-pair img').src === x, a);
+    const { print, rows } = require('../music-api/journal/test/film-fixture.cjs');
+    const arrival = rows.find((row) => row[0] === '329865');
+    const file = async (side) => ({ name: 'test.jpg', mimeType: 'image/jpeg', buffer: await print(arrival, side, false) });
+    const upload = act('.fi-media details');
+    await upload.locator('summary').click();
+    await upload.locator('input[type=text]').first().fill('Test');
+    await upload.locator('input[type=text]').last().fill('自制测试样张');
+    await upload.locator('input[type=checkbox]').check();
+    await upload.locator('[data-side=back]').setInputFiles(await file('a'));
+    const retry = p.locator('.fi-warning button');
+    await retry.waitFor();
+    assert.equal(await front(), a);
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), retry.click()]);
+    assert.equal(await chooser.element().getAttribute('data-side'), 'back');
+    await chooser.setFiles(await file('c'));
+    await retry.waitFor({state:'hidden'});
+    assert.equal(await front(), a);
+    assert(await act('[data-confirm]').isVisible());
     await p.locator('.fi-media summary').first().click();
+    await p.click('.fi-advanced summary');
     await act('[data-generate]').check();
     await act('[data-confirm]').click();
     await p.waitForSelector('text=未配置模型');
@@ -102,7 +122,8 @@ const origin = 'http://127.0.0.1:' + Number(process.env.FILM_DEMO_PORT || 4217),
       await p.evaluate(() => window.longs),
     );
     await p.reload();
-    await act('[data-history]').click();
+    await p.click('[data-tasks]');
+    await p.locator('.fm-task').filter({hasText:'待发布'}).first().getByText('查看任务').click();
     await p.waitForSelector('text=撤回暂存');
     await p.route(
       '**/api/journal/importPublish',
@@ -164,6 +185,7 @@ const origin = 'http://127.0.0.1:' + Number(process.env.FILM_DEMO_PORT || 4217),
     });
     phone.setDefaultTimeout(12000);
     await phone.goto(origin + '/admin/');
+    await phone.click('[data-film-new]');
     await phone.fill('[data-query]', '沙丘 1984');
     await phone.waitForSelector('.fi-summary');
     assert(await phone.evaluate(() => document.documentElement.scrollWidth === innerWidth));

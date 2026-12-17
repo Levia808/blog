@@ -1,32 +1,55 @@
 {{- $editor := resources.Get "js/perception-films-admin.js" | fingerprint -}}
 {{- $connected := or hugo.IsServer site.Params.journalEnabled -}}
 <section class="admin-panel film-admin"{{ if not $connected }} data-journal-offline{{ end }} data-admin-panel="perception-films" data-editor="{{ $editor.RelPermalink }}" hidden>
-  <div class="an-head">
-    <div><p class="an-head-sub" id="filmAdminCount">影视档案</p><h3>感知-影视</h3></div>
-    <div class="an-actions">
-      <a class="btn" href="{{ "perception/#film-collection" | relLangURL }}" target="_blank" rel="noopener">查看前台</a>
-      <button class="btn" id="filmAdminAuth" type="button">GitHub 授权</button>
-      <button class="btn" id="filmAdminReload" type="button">重新加载</button>
-      <button class="btn btn-primary" id="filmAdminSave" type="button" disabled>保存并发布</button>
-    </div>
+  <div class="fm-top">
+    <h3>影视收藏 <span id="filmAdminCount"></span></h3>
+    <button class="btn" id="filmAdminAuth" type="button">GitHub 授权</button>
+    <button class="btn" id="filmAdminSave" type="button" hidden disabled>保存并发布</button>
+    <button class="btn" data-tasks type="button">任务中心</button>
+    <button class="btn btn-primary" type="button" data-film-new>添加电影</button>
   </div>
   <p id="filmAdminStatus" role="status">正在读取影视资料…</p>
   <p class="auth-error" id="filmAdminError" role="alert" hidden></p>
   <fieldset id="filmAdminWorkspace" class="film-admin-workspace" disabled hidden>
     <div class="film-admin-collection">
-      <div class="film-admin-actions">
-        <button class="btn btn-primary" type="button" data-film-new>＋ 添加影片</button>
-        <button class="btn" type="button" data-film-new-kind="series">＋ 添加剧集</button>
+      <div class="fm-bar">
+        <label class="fm-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="filmAdminQuery" placeholder="搜索片名、别名或导演" aria-label="搜索影视收藏"><kbd>/</kbd></label>
+        <select data-filter aria-label="筛选收藏"><option value="">全部状态</option><option value="incomplete">待补全</option><option value="complete">资料完整</option><option value="draft">待发布</option><option value="attention">待处理</option><option value="locked">已锁定</option></select>
+        <select data-sort aria-label="排序"><option value="">收藏顺序</option><option value="-1">年份降序</option><option value="1">年份升序</option></select>
+        <div class="fm-views" role="group" aria-label="视图">
+          <button data-view="list" type="button" aria-pressed="true" aria-label="列表视图"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
+          <button data-view="grid" type="button" aria-pressed="false" aria-label="海报网格"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
+        </div>
       </div>
-      <input class="input-modern" type="search" id="filmAdminQuery" placeholder="搜索影片、导演或类型" aria-label="搜索影视作品">
+      <div class="fm-tools">
+        <label><input type="checkbox" data-all> 全选</label>
+        <label><input type="checkbox" role="switch" data-auto> 自动补全</label>
+        <button type="button" data-tmdb-open aria-haspopup="dialog" hidden>配置 API Key</button>
+        <button type="button" data-scan>重新扫描</button>
+        <button type="button" id="filmAdminReload">重新加载</button>
+        <a href="{{ "perception/#film-collection" | relLangURL }}" target="_blank" rel="noopener">查看片架</a>
+        <button type="button" data-theme-toggle hidden>切换主题</button>
+      </div>
+      <div class="fm-tools fm-bulk" hidden data-bulk><b></b><button type="button" data-op="scan">补全所选</button><button type="button" data-op="check">检查更新</button><button type="button" data-op="retry">重试失败项</button><button type="button" data-op="clear">取消选择</button></div>
       <div id="filmAdminList" aria-label="影视作品列表"></div>
+      <p class="hint" id="filmAdminEmpty" hidden>目录目前为空，可以添加第一部影片。</p>
     </div>
-
-    {{ partial "admin-film-import.html" . }}
-    <div class="film-admin-editor" id="filmAdminEditor" hidden>
+    <aside class="fm-pane" aria-label="影视工作区" hidden>
+      <div class="fm-pane-head"><h4 tabindex="-1" data-panel-title>添加电影</h4><button type="button" aria-label="关闭面板" data-close><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+      <div data-center hidden>
+        <div class="fm-tools"><button type="button" data-group>暂停自动补全</button><label>并发 <select data-workers>{{ range seq 6 }}<option>{{ . }}</option>{{ end }}</select></label><button type="button" data-sync>刷新</button></div>
+        <button class="btn btn-primary" type="button" data-release hidden>构建本地片架</button>
+        <div data-task-list></div>
+      </div>
+      {{ partial "admin-film-import.html" . }}
+      <div class="film-admin-editor" id="filmAdminEditor" hidden>
+        <div class="fm-tabs" role="group" aria-label="影片详情">
+          <button type="button" data-tab="overview" aria-pressed="true">资料</button><button type="button" data-tab="art">海报与媒体</button><button type="button" data-tab="look">封套</button><button type="button" data-tab="journal">专题</button>
+        </div>
+        <div data-page="overview">
       <div class="film-admin-actions film-admin-edit-actions">
         <label><input type="checkbox" data-film-field="visible"> 前台显示</label>
-        <button class="btn" type="button" id="filmAdminJournal"{{ if not $connected }} disabled{{ end }}>编辑电影专题</button>
+
         <button class="btn" type="button" id="filmAdminStart" data-film-action="start">设为默认影片</button>
         <button class="btn" type="button" data-film-action="move-up">前移</button>
         <button class="btn" type="button" data-film-action="move-down">后移</button>
@@ -34,7 +57,7 @@
       </div>
 
       <div class="film-admin-media">
-        <div class="film-admin-cover-preview">
+        <div class="film-admin-cover-preview" hidden>
           <img id="filmAdminCoverPreview" alt="影片封面预览" width="180" height="270" hidden>
           <div id="filmAdminCoverPlaceholder" aria-hidden="true"><span>VHS</span></div>
           <input type="file" id="filmAdminCoverInput" accept="image/jpeg,image/png,image/webp" hidden>
@@ -61,53 +84,93 @@
             <label>版本发行日期<input data-film-field="editionDate" type="date"></label>
             <div class="film-admin-actions" data-field-locks></div>
           </details>
-          <label>侧脊颜色<input data-film-visual="spineColor" type="color" value="#454545"></label>
-          <label>文字颜色<input data-film-visual="textColor" type="color" value="#e3e0d8"></label>
-          <label>盒面细纹<input data-film-visual="wearIntensity" type="number" min="0" max="0.4" step="0.01"></label>
           <label class="film-admin-wide">相关博客文章<textarea data-film-field="relatedArticles" rows="2" placeholder="每行一条站内路径，例如 /posts/example/"></textarea></label>
           <label class="film-admin-wide">外部资料链接<textarea data-film-field="links" rows="3" placeholder="豆瓣 | https://…&#10;IMDb | https://…"></textarea></label>
         </div>
       </div>
 
+      <div data-notes></div>
+      <div class="fm-tools"><button type="button" data-one="scan">补全缺失资料</button><button type="button" data-one="check">检查更新</button></div>
+      </div>
+      <div data-page="art" hidden>
       {{ if not $connected }}
       <p class="hint">可分别上传已授权的正面和背面图片。自动检索、链接导入和专题编辑待私有服务配置后启用。</p>
       {{ end }}
       <div data-posters>
-        <h4>双面海报</h4>
+        <div data-faces></div>
+        <div class="fm-tools">
+          <button type="button" data-face="front" aria-pressed="true">正面</button>
+          <button type="button" data-face="back" aria-pressed="false">背面</button>
+          <button type="button" data-research>重新搜索</button>
+          <button type="button" data-swap>交换正反面</button>
+        </div>
+        <p role="status" data-progress></p><span data-batch></span>
+        <div data-candidates></div>
+        <details><summary>上传或导入授权海报</summary>
         {{ if $connected }}<p class="hint">新增电影填好原名、导演和年份后自动查找。手动替换前请先解锁。</p>{{ else }}<p class="hint">请先填写图片署名，确认使用许可，再分别上传两张不同构图的竖版图片。上传后自动锁定，交换或替换前请先解锁。</p>{{ end }}
         <div class="film-admin-actions">
           <button class="btn" type="button" data-search>补全本片</button>
-          <button class="btn" type="button" data-swap>交换正反面</button>
+
           <button class="btn" type="button" data-fill>批量补全缺图</button>
           <label>并发 <input type="number" min="1" max="6" value="2" data-parallel></label>
           <button class="btn" type="button" data-cancel disabled>取消任务</button>
         </div>
-        <p role="status" data-progress></p><span data-batch></span>
         <div class="film-admin-fields">
           <label>图片署名<input data-credit maxlength="320"></label>
           <label>授权依据<input data-license maxlength="1000"></label>
           <label class="film-admin-wide">图片链接<input data-url type="url" placeholder="已获授权的 HTTPS 图片地址"></label>
           <label class="film-admin-wide film-admin-check"><input type="checkbox" data-allowed> 已确认手动素材属于本片，允许存储和公开展示</label>
         </div>
-        <div data-faces></div>
-        <div data-candidates></div>
+        <div data-manual-poster></div></details>
       </div>
-      {{ partial "admin-paper-wear.html" (dict "proof" false) }}
+
       <div class="film-admin-section">
         <div><h4>剧照</h4><p class="hint">上传图片会按比例转为 WebP 并存入博客媒体库。</p></div>
         <input type="file" id="filmAdminBackdropInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
         <button class="btn" type="button" id="filmAdminBackdropChoose">添加剧照</button>
       </div>
       <div class="film-admin-backdrop-list" id="filmAdminBackdrops"></div>
-      <p class="hint">保存后影片资料和图片会写入博客仓库。隐藏仅影响前台展示，请勿填写私密内容。</p>
-      <div class="film-admin-footer">
-        <button class="btn btn-primary" type="button" id="filmAdminSaveBottom" disabled>保存并发布</button>
+      <div data-other-media></div>
+      </div>
+      <div data-page="look" hidden>
+        <div class="fm-sleeve"><div></div><strong></strong><div></div></div>
+        <button class="btn" type="button" data-three>打开三维预览</button>
+        <div data-model-view></div>
+        <div class="film-admin-fields">
+          <label class="film-admin-wide">侧脊文字<input maxlength="160" data-film-visual="spineTitle" placeholder="默认使用片名"></label>
+          <label>侧脊颜色<input data-film-visual="spineColor" type="color" value="#454545"></label>
+          <label>文字颜色<input data-film-visual="textColor" type="color" value="#e3e0d8"></label>
+          <label>盒面细纹<input data-film-visual="wearIntensity" type="number" min="0" max="0.4" step="0.01"></label>
+
+        </div>
+        <details><summary>纸张材质与印刷设置</summary>{{ partial "admin-paper-wear.html" (dict "proof" false) }}</details>
+      </div>
+      <div data-page="journal" hidden><p data-journal-state></p><button class="btn" type="button" id="filmAdminJournal"{{ if not $connected }} disabled{{ end }}>编辑电影专题</button></div>
+            <div class="film-admin-footer">
+        <button class="btn btn-primary" type="button" data-stage>暂存修改</button>
+        <button class="btn" type="button" id="filmAdminSaveBottom" disabled>保存并发布</button>
       </div>
     </div>
-    <p class="hint" id="filmAdminEmpty" hidden>目录目前为空，可以添加第一部影片。</p>
+    </aside>
   </fieldset>
-</section>
-{{- if hugo.IsServer -}}
-  {{- $proof := resources.FromString "perception/paper/index.html" (partial "paper-proof.html" . | string) -}}
-  {{- $proof.Publish -}}
-{{- end -}}
+  <dialog class="fm-credentials" data-tmdb-settings aria-labelledby="tmdbSettingsTitle" aria-describedby="tmdbSettingsHelp">
+    <form autocomplete="off" method="dialog">
+      <h4 id="tmdbSettingsTitle">配置 TMDB API Key</h4>
+      <p data-tmdb-state></p>
+      <p id="tmdbSettingsHelp">留空沿用当前值。新凭证验证通过后保存在服务端私有目录，页面不会显示原值。</p>
+      <label>API Key<input data-tmdb-key type="password" spellcheck="false" autocomplete="new-password" autocapitalize="none" placeholder="32 位 API 密钥" autofocus></label>
+      <label>读访问令牌（可选）<input data-tmdb-token type="password" spellcheck="false" autocomplete="new-password" autocapitalize="none" placeholder="API Read Access Token"></label>
+      <label class="film-admin-check"><input type="checkbox" data-tmdb-only>仅使用 API Key</label>
+      <p data-tmdb-result role="status" aria-live="polite" hidden></p>
+      <div class="fm-credential-actions">
+        <button type="button" data-tmdb-reset hidden>恢复默认配置</button>
+        <button class="btn" type="button" data-tmdb-close>取消</button>
+        <button class="btn btn-primary" type="submit" data-tmdb-save>验证并保存</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="fm-toast" hidden role="status"></div>
+  {{- $space := resources.Get "js/perception-space.js" | fingerprint -}}
+  {{- $style := resources.Get "css/perception.css" | fingerprint -}}
+  <template data-model-template data-space="{{ $space.RelPermalink }}" data-css="{{ $style.RelPermalink }}">{{ partial "perception-film-collection.html" (dict "films" (slice (dict "title" "" "director" slice)) "startIndex" 0) | htmlEscape | safeHTML }}</template>
+</section><!-- film-panel-end -->

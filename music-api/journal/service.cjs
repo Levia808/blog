@@ -41,6 +41,7 @@ function configuration(env) {
     images: parseHosts(env.JOURNAL_IMAGE_HOSTS),
     search: env.JOURNAL_SEARCH,
     tmdb: env.JOURNAL_TMDB_TOKEN,
+    tmdbKey: env.JOURNAL_TMDB_API_KEY,
     mappings: JSON.parse(env.JOURNAL_FILM_MAPPINGS || '{}'),
     language:env.JOURNAL_POSTER_LANGUAGE,
     mediaOrigin:env.JOURNAL_MEDIA_ORIGIN,
@@ -85,7 +86,7 @@ function create(config) {
   );
   check(
     !config.preview ||
-      (!config.model && !config.token && !config.search && (!config.tmdb || config.livePreview)),
+      (!config.model && !config.token && !config.search && (!(config.tmdb || config.tmdbKey) || config.livePreview)),
     '预览服务禁止付费和正式发布',
   );
   check(
@@ -93,7 +94,7 @@ function create(config) {
       (config.preview && !config.fixture && !config.model && !config.token && !config.search),
     'Live 预览必须使用独立本地模式，且禁止模型、搜索和发布凭证',
   );
-  check(!config.fixture || (!config.token && !config.tmdb && !config.model && !config.search && config.posterRequest), '测试库禁止外部服务及发布凭证');
+  check(!config.fixture || (!config.token && !config.tmdb && !config.tmdbKey && !config.model && !config.search && config.posterRequest), '测试库禁止外部服务及发布凭证');
   const store = new Store(config.directory, !!config.preview),
     queue = new Queue(store, config);
   const catalog = () => JSON.parse(fs.readFileSync(config.catalog, 'utf8')).films;
@@ -403,6 +404,7 @@ function create(config) {
       const chunks = [];
       for await (const c of req) {
         size += c.length;
+        if (action === 'importCredentials') check(size <= 8192, 'TMDB 配置过长', 413);
         check(size <= (action === 'paper' ? 34 : ['upload','posterImport','importMedia'].includes(action) ? 23 : 3) * 1024 * 1024, '请求体过大', 413);
         chunks.push(c);
       }

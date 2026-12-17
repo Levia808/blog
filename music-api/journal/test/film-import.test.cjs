@@ -139,18 +139,29 @@ test('TMDB 连接状态区分未配置、有效连接和服务端错误，响应
   const connected = await provider.connection();
   assert.equal(connected.status, 'connected');
   assert(!JSON.stringify(connected).includes(config.tmdb));
-  for (const [remote, status] of [[401, 'invalid_credentials'], [403, 'forbidden'], [429, 'rate_limited'], [503, 'unavailable']]) {
-    provider.api = async () => { throw Object.assign(Error('remote failure'), { remote }); };
+  for (const [remote, status] of [
+    [401, 'invalid_credentials'],
+    [403, 'forbidden'],
+    [429, 'rate_limited'],
+    [503, 'unavailable'],
+  ]) {
+    provider.api = async () => {
+      throw Object.assign(Error('remote failure'), { remote });
+    };
     const result = await provider.connection();
     assert.equal(result.status, status);
     assert(!JSON.stringify(result).includes(config.tmdb));
   }
-  provider.api = async () => { throw Object.assign(Error('network failure'), { code: 'ECONNRESET' }); };
+  provider.api = async () => {
+    throw Object.assign(Error('network failure'), { code: 'ECONNRESET' });
+  };
   assert.equal((await provider.connection()).status, 'unavailable');
 });
 test('Live 搜索把 TMDB 认证拒绝转为可恢复的配置提示', async (t) => {
   const { api } = setup(t);
-  api.imports.provider.api = async () => { throw Object.assign(Error('remote failure'), { status: 502, remote: 401 }); };
+  api.imports.provider.api = async () => {
+    throw Object.assign(Error('remote failure'), { status: 502, remote: 401 });
+  };
   await assert.rejects(api.imports.perform('importSearch', { input: 'The Truman Show' }, owner), {
     status: 502,
     message: /TMDB 凭证无效.*JOURNAL_TMDB_TOKEN/,
@@ -170,7 +181,10 @@ test('Fixture 与 TMDB Live 使用独立缓存命名空间，不复用测试搜�
 test('Live 预览需要显式本地开关，隔离目录允许 TMDB 但拒绝 Fixture 与发布凭证', (t) => {
   const { api, config } = setup(t);
   assert.throws(() => create({ ...config, preview: true, tmdb: 'token' }), /预览服务禁止/);
-  assert.throws(() => create({ ...config, preview: true, livePreview: true, tmdb: 'token' }), /Live 预览必须/);
+  assert.throws(
+    () => create({ ...config, preview: true, livePreview: true, tmdb: 'token' }),
+    /Live 预览必须/,
+  );
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'film-live-preview-test-'));
   const catalog = path.join(directory, 'catalog.json');
   fs.writeFileSync(catalog, fs.readFileSync(config.catalog));
@@ -482,4 +496,279 @@ test('仅部分缩略图失败后，恢复背面并复用已保存的正面', as
   const [fresh] = await done([j]);
   assert(fresh.film.visual.posters.back.url);
   assert.equal(config.requests.filter((u) => u.includes('w780/329865-a')).length, 1);
+});
+
+test('工作台只暂存实际修改，校验旧版本，锁定的空值和手记在并行补全中保留', async (t) => {
+  const { api, call, done, config } = setup(t);
+  const old = source.films[1];
+  const { normalizeFilm } = require('../../../static/js/perception-films-data.js');
+  const initial = await call('Desk', {});
+  assert.equal(initial.preferences.auto, false);
+  const base = initial.states[old.id].hash;
+  await call('Manage', { op: 'scan', ids: [old.id] });
+  const edited = { ...normalizeFilm(old), note: '私人记录', overview: '', fieldLocks: { overview: true } };
+  const staged = await call('Edit', { base, film: edited });
+  const first = await call('Desk', {});
+  assert.deepEqual(first.drafts[0].sources.note.provider, '人工');
+  assert.deepEqual(Object.keys(first.drafts[0].sources).sort(), ['fieldLocks', 'note', 'overview']);
+  assert.equal(first.drafts[0].film.relatedArticles, undefined);
+  await assert.rejects(call('Edit', { base, film: edited }), /已更新/);
+  await done([]);
+  const desk = await call('Desk', {});
+  assert.equal(desk.drafts.length, 1);
+  assert.equal(desk.drafts[0].id, staged.id);
+  assert.equal(desk.drafts[0].film.note, '私人记录');
+  assert.equal(desk.drafts[0].film.overview, '');
+  assert(!desk.states[old.id].gaps.includes('overview'));
+  assert.equal(desk.drafts[0].film.visual.spineColor, old.visual.spineColor);
+  assert(desk.drafts[0].film.visual.posters.back.url);
+  assert.equal(desk.tasks.length, 1);
+  assert.equal((await call('Desk', { known: { [staged.id]: desk.drafts[0].rev } })).drafts.length, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(config.catalog)), source);
+  assert.equal((await api.perform('importDesk', {}, 'someone-else')).drafts.length, 0);
+  const before = config.requests.length;
+  await call('Manage', { op: 'scan' });
+  await done([]);
+  assert(!config.requests.slice(before).some((url) => url.includes('/157336-')));
+});
+
+test('整组暂停、续跑和取消后的迟到响应，主动检查更新不自动改写暂存版本', async (t) => {
+  const original = source.films[1];
+  const { api, call, done } = setup(t, { catalog: { films: [original] } });
+  await call('Manage', { auto: true, paused: true, parallel: 1 });
+  const [fill] = (await call('Desk', {})).tasks;
+  assert.equal(fill.status, 'PAUSED');
+  await call('Manage', { op: 'check', ids: [original.id] });
+  await done([]);
+  const proposal = (await call('Desk', {})).tasks.find((j) => j.kind === 'check');
+  assert.equal(proposal.status, 'READY_TO_IMPORT');
+  assert.equal(api.imports.drafts(owner).length, 0);
+  await call('Manage', { paused: false });
+  await call('Control', { job: fill.id, op: 'pause' });
+  await done([]);
+  assert.equal(api.imports.get(fill.id, owner).status, 'PAUSED');
+  await call('Control', { job: fill.id, op: 'resume' });
+  await call('Control', { job: fill.id, op: 'cancel' });
+  await done([]);
+  assert.equal(api.imports.get(fill.id, owner).status, 'CANCELLED');
+  assert.equal(api.imports.drafts(owner).length, 0);
+  await call('Manage', { op: 'scan', ids: [original.id] });
+  await done([]);
+  assert.equal(api.imports.drafts(owner).length, 1);
+  await assert.rejects(call('Confirm', { entries: [proposal] }), /修改|核对/);
+});
+
+test('暂存按确认顺序写入，发布时冻结版本，后到的预告片单独暂存', async (t) => {
+  const { api, config, start, call, done } = setup(t);
+  const [a, b] = await start('降临\n盗梦空间');
+  const staged = await call('Confirm', { entries: [a, b] });
+  const [first, second] = staged;
+  const ids = [second.id, first.id];
+  const revs = Object.fromEntries(staged.map((j) => [j.id, j.rev]));
+  let release;
+  const gate = new Promise((r) => {
+    release = r;
+  });
+  config.preview = 'local';
+  config.localPublish = async (files) => {
+    await gate;
+    fs.writeFileSync(config.catalog, files.get('data/perception-films.json'));
+    return 'local-preview';
+  };
+  await assert.rejects(call('Publish', { ids, confirm: true, revs: {} }), /暂存内容/);
+  const publishing = call('Publish', { ids, confirm: true, revs });
+  await assert.rejects(call('Edit', { film: first.film }), /快照/);
+  api.imports.provider.extras = async () => [{ title: 'Test', url: 'https://example.org/demo' }];
+  api.imports.schedule(owner, first.film, 'extras');
+  api.imports.pump();
+  await wait(35);
+  assert.equal(api.imports.drafts(owner)[0].rev, first.rev);
+  release();
+  await publishing;
+  await done([]);
+  const catalog = JSON.parse(fs.readFileSync(config.catalog));
+  assert.deepEqual(catalog.films.slice(0, 5), source.films);
+  assert.equal(catalog.startIndex, source.startIndex);
+  assert.deepEqual(
+    catalog.films.slice(-2).map((x) => x.id),
+    [first.film.id, second.film.id],
+  );
+  assert.equal(catalog.films.at(-2).trailers.length, 0);
+  assert.equal(api.imports.drafts(owner).length, 1);
+  assert.equal(api.imports.drafts(owner)[0].saved.trailers[0].title, 'Test');
+});
+
+test('本地预览图片禁止进入正式发布，失败后保留已确认的草稿', async (t) => {
+  const { api, start, call } = setup(t);
+  const [j] = await start('降临');
+  await call('Confirm', { entries: [j] });
+  api.imports.get(j.id, owner).records.front.previewOnly = true;
+  api.imports.git = async (endpoint) => {
+    if (endpoint === '/git/ref/heads/main') return { object: { sha: 'head' } };
+    if (endpoint.startsWith('/contents/'))
+      return { content: Buffer.from(JSON.stringify(source)).toString('base64') };
+    assert.fail('禁止写入');
+  };
+  await assert.rejects(call('Publish', { ids: [j.id], confirm: true }), /授权/);
+  assert.equal(api.imports.drafts(owner).length, 1);
+});
+
+test('配置入口支持仅用 Key、双凭证、验证失败保留原值和跨进程恢复，凭证不会回传', async (t) => {
+  const { config, call } = setup(t);
+  await assert.rejects(call('Credentials', {}), /不支持/);
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tmdb-settings-'));
+  const apiKey = 'a'.repeat(32),
+    readToken = 'b'.repeat(96);
+  const calls = [];
+  const start = () => {
+    const server = create({
+      ...config,
+      fixture: false,
+      directory,
+      livePreview: true,
+      preview: 'test',
+      posterRequest: async (url, hosts, options) => {
+        const u = new URL(url);
+        calls.push([u.pathname, u.searchParams.has('api_key'), !!options.headers.Authorization]);
+        if (u.searchParams.get('api_key') === 'c'.repeat(32))
+          throw Object.assign(Error('rejected'), { remote: 401, status: 502 });
+        return {
+          value: {
+            success: true,
+            images: { secure_base_url: 'https://image.tmdb.org/t/p/', poster_sizes: ['w154'] },
+          },
+        };
+      },
+    });
+    t.after(() => server.store.db.close());
+    return server;
+  };
+  const api = start();
+  const initial = api.imports.desk(owner, {}).credentials;
+  const save = (p) => api.perform('importCredentials', p, owner);
+  await assert.rejects(save({ apiKey: 'bad', rev: initial.rev }), /32/);
+  assert.equal(calls.length, 0);
+  const key = await save({ apiKey, rev: initial.rev });
+  assert(key.key && !key.token);
+  await assert.rejects(save({ apiKey, rev: initial.rev }), /重新打开/);
+  const both = await save({ readToken, rev: key.rev });
+  assert(both.key && both.token);
+  assert.deepEqual(calls, [
+    ['/3/configuration', true, false],
+    ['/3/authentication', false, true],
+    ['/3/configuration', true, false],
+  ]);
+  const file = path.join(directory, 'tmdb-credentials.json');
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  await assert.rejects(save({ apiKey: 'c'.repeat(32), rev: both.rev }), /原配置已保留/);
+  assert.equal(api.imports.c.tmdbKey, apiKey);
+  const reboot = start();
+  const desk = reboot.imports.desk(owner, {});
+  assert(desk.credentials.token && desk.credentials.key && desk.configured);
+  const output = JSON.stringify(desk) + JSON.stringify(api.store.all('film-cache'));
+  assert(!output.includes(apiKey) && !output.includes(readToken));
+  const reset = await reboot.perform('importCredentials', { reset: true, rev: desk.credentials.rev }, owner);
+  assert(!reset.key && !reset.token && !reset.custom);
+  assert(!fs.existsSync(file));
+});
+
+// Let distinct thumbnails pass, then reproduce a conflict at the full-size check.
+async function conflictingImport(t) {
+  const harness = setup(t);
+  const posters = harness.api.imports.posters;
+  const resolve = posters.resolve.bind(posters);
+  const { signature } = require('../posters.cjs');
+  const { print } = require('./film-fixture.cjs');
+  const sig = await signature(await print(rows[0], 'b', false));
+  posters.resolve = async (...args) => ({ ...(await resolve(...args)), sig });
+  const [failed] = await harness.start('降临', { progressive: true });
+  posters.resolve = resolve;
+  assert.equal(failed.status, 'FAILED');
+  assert.equal(failed.message, '两面构图相同或过于相似');
+  assert(failed.posterConflict && !failed.canConfirm && !failed.film);
+  return { ...harness, failed };
+}
+test('高清构图冲突可从历史任务重选，重搜不改原图，复核通过后才允许暂存', async (t) => {
+  const { api, config, failed } = await conflictingImport(t);
+  const { id, rev, selection } = failed;
+  // Simulate records written by the previous version, before the explicit flag.
+  const legacy = api.store.get('film-import', id);
+  delete legacy.posterConflict;
+  api.store.set('film-import', id, legacy);
+  const resumed = create(config);
+  t.after(() => resumed.store.db.close());
+  const call = (name, p) => resumed.perform('import' + name, p, owner);
+  assert((await call('Desk', {})).tasks.find((j) => j.id === id).posterConflict);
+  await assert.rejects(call('Confirm', { entries: [{ id, rev }] }), /预览已变化/);
+  const lookup = { job: id, rev, side: 'back', op: 'refetch' };
+  const again = await call('Media', lookup);
+  assert(again.posterConflict && !again.canConfirm);
+  assert.deepEqual(again.selection, selection);
+  await assert.rejects(call('Media', lookup), /预览已经更新/);
+  const other = again.found.find((r) => !Object.values(selection).includes(r.sourceId));
+  assert(other);
+  const choose = { job: id, rev: again.rev, side: 'back', op: 'choose' };
+  await assert.rejects(call('Media', { ...choose, sourceId: selection.front }), /相似/);
+  const fixed = await call('Media', { ...choose, sourceId: other.sourceId });
+  assert.equal(fixed.status, 'READY_TO_IMPORT');
+  assert(!fixed.posterConflict && fixed.canConfirm);
+  assert.equal(fixed.selection.front, selection.front);
+  assert.equal(fixed.selection.back, other.sourceId);
+  assert.deepEqual(fixed.core, failed.core);
+  const [draft] = await call('Confirm', { entries: [{ id, rev: fixed.rev }] });
+  assert.equal(draft.status, 'IMPORTED');
+  while (resumed.imports.running.size) await wait(20);
+});
+test('冲突后使用本地授权文件更换正面，保留背面，取消后禁止重选', async (t) => {
+  const { call, failed } = await conflictingImport(t);
+  const { print } = require('./film-fixture.cjs');
+  const payload = {
+    job: failed.id,
+    rev: failed.rev,
+    op: 'upload',
+    side: 'front',
+    credit: '测试',
+    license: '自制样张',
+    bytes: (await print(rows[0], 'c', false)).toString('base64'),
+    mime: 'image/jpeg',
+  };
+  await assert.rejects(call('Media', payload), /授权/);
+  const fixed = await call('Media', { ...payload, allowed: true });
+  assert.equal(fixed.selection.back, failed.selection.back);
+  assert.notEqual(fixed.selection.front, failed.selection.front);
+  assert(fixed.film.visual.posters.front.locked && fixed.canConfirm && !fixed.posterConflict);
+  const cancelled = await call('Control', { job: failed.id, op: 'cancel' });
+  await assert.rejects(call('Media', { ...payload, allowed: true, rev: cancelled.rev }), /预览已经更新/);
+});
+test('重搜途中取消，迟到的结果不能恢复已取消的相似图任务', async (t) => {
+  const { call, failed, api } = await conflictingImport(t);
+  let release;
+  api.imports.posters.run = (task) =>
+    new Promise((resolve) => {
+      task.found = [];
+      release = resolve;
+    });
+  const pending = call('Media', { job: failed.id, rev: failed.rev, op: 'refetch', side: 'front' });
+  await call('Control', { job: failed.id, op: 'cancel' });
+  release();
+  await assert.rejects(pending, /预览已更新/);
+  const [stopped] = (await call('Status', { ids: [failed.id] })).jobs;
+  assert.equal(stopped.status, 'CANCELLED');
+  assert(!stopped.posterConflict);
+});
+test('改用本地文件可中止慢速候选检索，旧请求不能更改版本', async (t) => {
+  const { api, call, failed } = await conflictingImport(t);
+  const controller = new AbortController();
+  api.imports.posters.run = async (task, signal) => {
+    assert.equal(signal, controller.signal);
+    await wait(1);
+    task.found = [];
+  };
+  const lookup = { job: failed.id, rev: failed.rev, op: 'refetch', side: 'back' };
+  const pending = api.perform('importMedia', lookup, owner, controller.signal);
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+  const [original] = (await call('Status', { ids: [failed.id] })).jobs;
+  assert.equal(original.rev, failed.rev);
+  assert.deepEqual(original.selection, failed.selection);
 });

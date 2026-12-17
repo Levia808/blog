@@ -125,7 +125,9 @@ export async function mount(root, space, progress) {
     for (const [key, text] of Object.entries({title:film.title, year:film.year, code, credit})) {
       el.querySelectorAll('[data-' + key + ']').forEach(node => { node.textContent = text; });
     }
-    el.querySelector('.vhs-spine strong').style.fontSize = Math.max(11, Math.min(20, 248 / film.title.length)) + 'px';
+    const spine=el.querySelector('.vhs-spine strong');
+    spine.textContent=palette.spineTitle||film.title;
+    spine.style.fontSize = Math.max(11, Math.min(20, 248 / spine.textContent.length)) + 'px';
     el.querySelector('.tape-label em').textContent = [film.year, film.runtime && film.runtime + ' MIN'].filter(Boolean).join(' · ');
     rack.append(el);
     const model = {el, body:el.firstElementChild, rear:el.querySelector('.vhs-back'), img:el.querySelector('.vhs-art img'), tape:el.querySelector('.vhs-tape')};
