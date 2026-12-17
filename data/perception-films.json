@@ -222,198 +222,181 @@
       "posterDerivatives": false
     },
     {
-      "id": "tmdb-51533",
+      "id": "tmdb-398818",
       "kind": "movie",
-      "tmdbId": "51533",
-      "imdbId": "tt1533117",
-      "title": "让子弹飞",
-      "originalTitle": "让子弹飞",
-      "englishTitle": "Let the Bullets Fly",
+      "tmdbId": "398818",
+      "imdbId": "tt5726616",
+      "title": "请以你的名字呼唤我",
+      "originalTitle": "Call Me by Your Name",
+      "englishTitle": "Call Me by Your Name",
       "alternativeTitles": [
-        "Rang zidan fei",
-        "Let The Bullets Fly",
-        "讓子彈飛",
-        "Balas em Fúria",
-        "さらば復讐の狼たちよ",
-        "Let the Bullets Fly",
-        "Let the Bullets Fly - Tödliche Kugeln",
-        "Mermiler Uçuşuyor",
-        "Rang zi dan fei",
-        "양자탄비",
-        "Пусть летят пули",
-        "Нека куршумите полетят",
-        "Niech zatańczą kule",
-        "Nhượng Tử Đạn Phi",
-        "Furia gloanțelor",
-        "Άσε τις σφαίρες να πετούν",
-        "คนท้าใหญ่"
+        "Chiamami col tuo nome",
+        "Skrivena ljubav",
+        "君の名前で僕を呼んで",
+        "Vadink mane savo vardu",
+        "Strigă-mă pe numele tău",
+        "Zovi me svojim imenom",
+        "Зови меня своим именем",
+        "Poklici me po svojem imenu",
+        "Më thirr me emrin tënd",
+        "Llámame por tu nombre",
+        "Chama-me Pelo Teu Nome",
+        "Me Chame Pelo Seu Nome",
+        "Tamte dni, tamte noce",
+        "Να με φωνάζεις με τ' όνομά σου",
+        "Dej mi své jméno",
+        "콜 미 바이 유어 네임",
+        "Məni Öz Adınla Çağır",
+        "请以你的名字呼唤我",
+        "CMBYN",
+        "نادني باسمك",
+        "Կոչիր Ինձ Քո Անունով",
+        "Kochir indz qo anunov",
+        "هل من الأفضل الكلام أم الموت؟",
+        "الدنيا بعينك",
+        "მომმართე შენი სახელით",
+        "зови",
+        "Назови меня своим именем",
+        "Beni Adınla Çağır",
+        "Να με Φωνάζεις με τ' Όνομά σου",
+        "Appelle-moi par ton nom"
       ],
-      "year": 2010,
-      "releaseDate": "2010-12-20",
+      "year": 2017,
+      "releaseDate": "2017-10-01",
       "runtime": 132,
       "genres": [
-        "动作",
-        "喜剧"
+        "爱情",
+        "剧情"
       ],
       "countries": [
-        "China",
-        "Hong Kong SAR China"
+        "Brazil",
+        "France",
+        "Italy",
+        "United States"
       ],
-      "originalLanguage": "zh",
-      "overview": "民国年间，花钱捐得县长的马邦德携妻赴任途中，遭到悍匪张麻子一伙伏击。为了保住性命，马邦德谎称自己只是师爷，并以鹅城丰厚的油水为诱饵，怂恿张麻子冒充县长前去上任。张麻子带着兄弟来到鹅城，却发现这里早已被豪绅黄四郎牢牢把持。原本只想捞些实利的张麻子不肯按黄四郎的规矩办事，反而处处与其针锋相对。一个是冒名上任的悍匪，一个是只手遮天的地头蛇，夹在两人之间的马邦德也不得不左右周旋，一场围绕权势、利益与人心的明争暗斗就此展开……",
-      "tagline": "让子弹飞一会儿。",
+      "originalLanguage": "en",
+      "overview": "在八十年代的意大利里维埃拉，每年夏天，十七岁的少年埃利奥都会跟家人在这里。今年，和他们共享假日时光的，还有来自美国的奥利弗，高大英俊热情开朗的奥利弗很快就获得了埃利奥一家人的喜爱。随着时间的推移，埃利奥和奥利弗之间渐渐产生了致命的吸引力，但性别和年龄的桎梏让他们迟迟无法跨出那关键的一步，与此同时，单纯善良的少女马奇娅也向埃利奥奉献着自己的感情和身体。最终，汹涌的激情冲破了埃利奥和奥利弗之间的防线，两人开始了一段注定不会有结果的恋情。",
+      "tagline": "请以你的名字呼唤我 我亦将如此",
       "companies": [
-        "JCE Movies",
-        "Beijing Bu Yi Le Hu Film Company",
-        "Emei Film Studio",
-        "China Film Group Corporation"
+        "La Cinéfacture",
+        "Frenesy Film",
+        "M.Y.R.A. Entertainment",
+        "RT Features",
+        "Water's End Productions"
       ],
       "director": [
-        "姜文"
+        "卢卡·瓜达尼诺"
       ],
       "credits": {
         "writers": [
-          "姜文",
-          "李不空",
-          "述平",
-          "危笑",
-          "朱苏进",
-          "郭俊立"
+          "詹姆斯·伊沃里"
         ],
         "cinematographers": [
-          "赵非"
+          "萨永普·穆克迪普罗"
         ],
         "editors": [
-          "曹伟杰",
-          "姜文"
+          "Walter Fasano"
         ],
         "composers": [
-          "久石让",
-          "舒楠"
+          "Sufjan Stevens"
         ],
         "cast": [
           {
-            "name": "姜文",
-            "character": "Pocky Zhang"
+            "name": "提莫西·查拉梅",
+            "character": "Elio"
           },
           {
-            "name": "周润发",
-            "character": "Huang Silang"
+            "name": "艾米·汉莫",
+            "character": "Oliver"
           },
           {
-            "name": "葛优",
-            "character": "Old Tang"
+            "name": "迈克尔·斯图巴",
+            "character": "Mr. Perlman"
           },
           {
-            "name": "刘嘉玲",
-            "character": "Magistrate's wife"
+            "name": "阿蜜拉·卡萨",
+            "character": "Annella"
           },
           {
-            "name": "邵兵",
-            "character": "The Second"
+            "name": "Esther Garrel",
+            "character": "Marzia"
           },
           {
-            "name": "廖凡",
-            "character": "The Third"
+            "name": "Victoire du Bois",
+            "character": "Chiara"
           },
           {
-            "name": "杜奕衡",
-            "character": "The Four"
+            "name": "Vanda Capriolo",
+            "character": "Mafalda"
           },
           {
-            "name": "李静",
-            "character": "The Five"
+            "name": "安东尼奥·里莫尔迪",
+            "character": "Anchise"
           },
           {
-            "name": "张默",
-            "character": "The Six"
+            "name": "Elena Bucci",
+            "character": "Bambi"
           },
           {
-            "name": "危笑",
-            "character": "The Seven"
+            "name": "Marco Sgrosso",
+            "character": "Nico"
           },
           {
-            "name": "周韵",
-            "character": "Sister Hua"
+            "name": "André Aciman",
+            "character": "Mounir"
           },
           {
-            "name": "陈坤",
-            "character": "Huwan"
-          },
-          {
-            "name": "姜武",
-            "character": "Master Wu"
-          },
-          {
-            "name": "冯小刚",
-            "character": "Master Tang"
-          },
-          {
-            "name": "胡军",
-            "character": "Fake Zhang Mazi"
-          },
-          {
-            "name": "姚橹",
-            "character": "Hu Qian"
+            "name": "Peter Spears",
+            "character": "Isaac"
           }
         ]
       },
       "ratings": [
         {
           "provider": "tmdb",
-          "value": 7.7,
+          "value": 8.07,
           "scale": 10,
-          "voteCount": 382,
-          "sourceUrl": "https://www.themoviedb.org/movie/51533",
-          "fetchedAt": "2026-12-17T08:35:24.295Z"
+          "voteCount": 13117,
+          "sourceUrl": "https://www.themoviedb.org/movie/398818",
+          "fetchedAt": "2026-12-17T12:43:41.272Z"
         }
       ],
       "links": [
         {
           "label": "TMDB",
-          "url": "https://www.themoviedb.org/movie/51533"
+          "url": "https://www.themoviedb.org/movie/398818"
         },
         {
           "label": "IMDb",
-          "url": "https://www.imdb.com/title/tt1533117/"
+          "url": "https://www.imdb.com/title/tt5726616/"
         }
       ],
-      "trailers": [
-        {
-          "url": "https://www.youtube.com/watch?v=zBMOxRYe3Dc",
-          "title": "英皇電影《讓子彈飛》預告片",
-          "platform": "YouTube",
-          "official": false,
-          "language": "zh",
-          "publishedAt": "2010-12-01T07:37:31.000Z",
-          "sourceUrl": "https://www.themoviedb.org/movie/51533"
-        }
-      ],
-      "cover": "/media/media/perception-films/tmdb-51533/dab5cd947c310210ee590119c951cc9c48783c78d1f0d1bf75d16babd2684b25.webp",
+      "trailers": [],
+      "cover": "https://blog-go3.pages.dev/media/media/perception-films/tmdb-398818/fd19d0c219b275bcd617c9df77812e1546bbb273b90d11b58823b85b2cd710e7.webp",
       "visual": {
         "medium": "vhs",
         "wearIntensity": 0.12,
-        "spineColor": "#a99151",
+        "spineColor": "#37858e",
         "textColor": "#0b0b0b",
         "posters": {
           "front": {
-            "assetId": "dab5cd947c310210ee590119c951cc9c48783c78d1f0d1bf75d16babd2684b25",
-            "sourceId": "p-1131e63253f4ad4055a0591c4015c7e8083def3270ea3f6e0a99239f8c4e9771",
+            "assetId": "fd19d0c219b275bcd617c9df77812e1546bbb273b90d11b58823b85b2cd710e7",
+            "sourceId": "p-ea36c38c8d3ee7353597a177c71d3ef6e42a30db18bfb7abe6f324a97d4ce7ef",
             "mode": "auto",
-            "locked": false,
+            "locked": true,
             "fit": "contain",
             "focalPoint": {
               "x": 0.5,
               "y": 0.5
             },
-            "url": "/media/media/perception-films/tmdb-51533/dab5cd947c310210ee590119c951cc9c48783c78d1f0d1bf75d16babd2684b25.webp",
-            "credit": "TMDB",
+            "url": "https://blog-go3.pages.dev/media/media/perception-films/tmdb-398818/fd19d0c219b275bcd617c9df77812e1546bbb273b90d11b58823b85b2cd710e7.webp",
             "reviewed": true,
-            "contentHash": "970c95ffeaa798294b5de4fef91b6175882896b7bec670c28cff942d711febe8"
+            "credit": "TMDB",
+            "contentHash": "2b1f0071fc602975d0565feefedcff3a6560a954a9d0cf5a87f47aa7c455db28"
           },
           "back": {
-            "assetId": "4753bc40a0500c142d91230f7852eaffa048750925434f6d5d2a6cb46d81024a",
-            "sourceId": "p-31808467d284fab9ea9ec155b4439b5cb61f84872ca26a005687d2741d5e6245",
+            "assetId": null,
+            "sourceId": null,
             "mode": "auto",
             "locked": false,
             "fit": "contain",
@@ -421,14 +404,11 @@
               "x": 0.5,
               "y": 0.5
             },
-            "url": "/media/media/perception-films/tmdb-51533/4753bc40a0500c142d91230f7852eaffa048750925434f6d5d2a6cb46d81024a.webp",
-            "credit": "TMDB",
-            "reviewed": true,
-            "contentHash": "bba830f38ee5834f31fedf33e2de362374ded7f305b2c5a19cb5644d7140f68f"
+            "url": ""
           }
         }
       },
-      "addedAt": "2026-12-17T08:36:51.124Z",
+      "addedAt": "2026-12-17T12:44:00.279Z",
       "hidden": false,
       "fieldLocks": {},
       "importSource": "tmdb",
@@ -437,7 +417,8 @@
       "backdrops": [],
       "relatedArticles": [],
       "favorite": false,
-      "watchedAt": null
+      "watchedAt": null,
+      "posterDerivatives": false
     }
   ]
 }
