@@ -1,6 +1,6 @@
-import { posterEditor } from '/js/perception-posters-admin.js?v=workspace-1217';
-import { filmImport, filmApi, labels, fields, active } from '/js/perception-import.js';
-import { filmPaper } from '/js/perception-paper-admin.js';
+import { posterEditor } from '/js/perception-posters-admin.js?v={{ .posters }}';
+import { filmImport, filmApi, labels, fields, active } from '/js/perception-import.js?v={{ .importer }}';
+import { filmPaper } from '/js/perception-paper-admin.js?v={{ .paper }}';
 
 const kindLabels = { movie: '电影', series: '剧集', animation: '动画', documentary: '纪录片', short: '短片' };
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];

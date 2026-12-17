@@ -2,6 +2,7 @@
 'use strict';
 const { chromium } = require('playwright'),
   assert = require('node:assert/strict'),
+  { createHash } = require('node:crypto'),
   fs = require('node:fs'),
   path = require('node:path');
 const origin = 'http://127.0.0.1:' + Number(process.env.FILM_DEMO_PORT || 4217),
@@ -33,10 +34,20 @@ const origin = 'http://127.0.0.1:' + Number(process.env.FILM_DEMO_PORT || 4217),
         window.longs.push(...list.getEntries().map((e) => e.duration)),
       ).observe({ type: 'longtask', buffered: true });
     });
+    // The PWA can still serve the previous editor's unversioned imports.
+    const scripts = new Set();
+    p.on('request', (request) => {
+      if (request.resourceType() === 'script') scripts.add(request.url());
+    });
     await p.goto(origin + '/admin/');
     const query = p.locator('[data-query]'),
       act = (selector) => p.locator('[data-import] ' + selector);
     await p.waitForSelector('text=本地测试片库', { state: 'visible' });
+    for (const name of ['perception-import', 'perception-posters-admin', 'perception-paper-admin']) {
+      const file = 'js/' + name + '.js';
+      const hash = createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../static', file))).digest('hex');
+      assert(scripts.has(origin + '/' + file + '?v=' + hash), 'Missing content version for ' + file);
+    }
     await p.click('[data-film-new]');
     assert.equal(await act('[data-generate]').isChecked(), false);
     assert(await act('[data-publish]').isHidden());
