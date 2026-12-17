@@ -220,6 +220,224 @@
       "favorite": false,
       "watchedAt": null,
       "posterDerivatives": false
+    },
+    {
+      "id": "tmdb-51533",
+      "kind": "movie",
+      "tmdbId": "51533",
+      "imdbId": "tt1533117",
+      "title": "让子弹飞",
+      "originalTitle": "让子弹飞",
+      "englishTitle": "Let the Bullets Fly",
+      "alternativeTitles": [
+        "Rang zidan fei",
+        "Let The Bullets Fly",
+        "讓子彈飛",
+        "Balas em Fúria",
+        "さらば復讐の狼たちよ",
+        "Let the Bullets Fly",
+        "Let the Bullets Fly - Tödliche Kugeln",
+        "Mermiler Uçuşuyor",
+        "Rang zi dan fei",
+        "양자탄비",
+        "Пусть летят пули",
+        "Нека куршумите полетят",
+        "Niech zatańczą kule",
+        "Nhượng Tử Đạn Phi",
+        "Furia gloanțelor",
+        "Άσε τις σφαίρες να πετούν",
+        "คนท้าใหญ่"
+      ],
+      "year": 2010,
+      "releaseDate": "2010-12-20",
+      "runtime": 132,
+      "genres": [
+        "动作",
+        "喜剧"
+      ],
+      "countries": [
+        "China",
+        "Hong Kong SAR China"
+      ],
+      "originalLanguage": "zh",
+      "overview": "民国年间，花钱捐得县长的马邦德携妻赴任途中，遭到悍匪张麻子一伙伏击。为了保住性命，马邦德谎称自己只是师爷，并以鹅城丰厚的油水为诱饵，怂恿张麻子冒充县长前去上任。张麻子带着兄弟来到鹅城，却发现这里早已被豪绅黄四郎牢牢把持。原本只想捞些实利的张麻子不肯按黄四郎的规矩办事，反而处处与其针锋相对。一个是冒名上任的悍匪，一个是只手遮天的地头蛇，夹在两人之间的马邦德也不得不左右周旋，一场围绕权势、利益与人心的明争暗斗就此展开……",
+      "tagline": "让子弹飞一会儿。",
+      "companies": [
+        "JCE Movies",
+        "Beijing Bu Yi Le Hu Film Company",
+        "Emei Film Studio",
+        "China Film Group Corporation"
+      ],
+      "director": [
+        "姜文"
+      ],
+      "credits": {
+        "writers": [
+          "姜文",
+          "李不空",
+          "述平",
+          "危笑",
+          "朱苏进",
+          "郭俊立"
+        ],
+        "cinematographers": [
+          "赵非"
+        ],
+        "editors": [
+          "曹伟杰",
+          "姜文"
+        ],
+        "composers": [
+          "久石让",
+          "舒楠"
+        ],
+        "cast": [
+          {
+            "name": "姜文",
+            "character": "Pocky Zhang"
+          },
+          {
+            "name": "周润发",
+            "character": "Huang Silang"
+          },
+          {
+            "name": "葛优",
+            "character": "Old Tang"
+          },
+          {
+            "name": "刘嘉玲",
+            "character": "Magistrate's wife"
+          },
+          {
+            "name": "邵兵",
+            "character": "The Second"
+          },
+          {
+            "name": "廖凡",
+            "character": "The Third"
+          },
+          {
+            "name": "杜奕衡",
+            "character": "The Four"
+          },
+          {
+            "name": "李静",
+            "character": "The Five"
+          },
+          {
+            "name": "张默",
+            "character": "The Six"
+          },
+          {
+            "name": "危笑",
+            "character": "The Seven"
+          },
+          {
+            "name": "周韵",
+            "character": "Sister Hua"
+          },
+          {
+            "name": "陈坤",
+            "character": "Huwan"
+          },
+          {
+            "name": "姜武",
+            "character": "Master Wu"
+          },
+          {
+            "name": "冯小刚",
+            "character": "Master Tang"
+          },
+          {
+            "name": "胡军",
+            "character": "Fake Zhang Mazi"
+          },
+          {
+            "name": "姚橹",
+            "character": "Hu Qian"
+          }
+        ]
+      },
+      "ratings": [
+        {
+          "provider": "tmdb",
+          "value": 7.7,
+          "scale": 10,
+          "voteCount": 382,
+          "sourceUrl": "https://www.themoviedb.org/movie/51533",
+          "fetchedAt": "2026-12-17T08:35:24.295Z"
+        }
+      ],
+      "links": [
+        {
+          "label": "TMDB",
+          "url": "https://www.themoviedb.org/movie/51533"
+        },
+        {
+          "label": "IMDb",
+          "url": "https://www.imdb.com/title/tt1533117/"
+        }
+      ],
+      "trailers": [
+        {
+          "url": "https://www.youtube.com/watch?v=zBMOxRYe3Dc",
+          "title": "英皇電影《讓子彈飛》預告片",
+          "platform": "YouTube",
+          "official": false,
+          "language": "zh",
+          "publishedAt": "2010-12-01T07:37:31.000Z",
+          "sourceUrl": "https://www.themoviedb.org/movie/51533"
+        }
+      ],
+      "cover": "/media/media/perception-films/tmdb-51533/dab5cd947c310210ee590119c951cc9c48783c78d1f0d1bf75d16babd2684b25.webp",
+      "visual": {
+        "medium": "vhs",
+        "wearIntensity": 0.12,
+        "spineColor": "#a99151",
+        "textColor": "#0b0b0b",
+        "posters": {
+          "front": {
+            "assetId": "dab5cd947c310210ee590119c951cc9c48783c78d1f0d1bf75d16babd2684b25",
+            "sourceId": "p-1131e63253f4ad4055a0591c4015c7e8083def3270ea3f6e0a99239f8c4e9771",
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": "/media/media/perception-films/tmdb-51533/dab5cd947c310210ee590119c951cc9c48783c78d1f0d1bf75d16babd2684b25.webp",
+            "credit": "TMDB",
+            "reviewed": true,
+            "contentHash": "970c95ffeaa798294b5de4fef91b6175882896b7bec670c28cff942d711febe8"
+          },
+          "back": {
+            "assetId": "4753bc40a0500c142d91230f7852eaffa048750925434f6d5d2a6cb46d81024a",
+            "sourceId": "p-31808467d284fab9ea9ec155b4439b5cb61f84872ca26a005687d2741d5e6245",
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": "/media/media/perception-films/tmdb-51533/4753bc40a0500c142d91230f7852eaffa048750925434f6d5d2a6cb46d81024a.webp",
+            "credit": "TMDB",
+            "reviewed": true,
+            "contentHash": "bba830f38ee5834f31fedf33e2de362374ded7f305b2c5a19cb5644d7140f68f"
+          }
+        }
+      },
+      "addedAt": "2026-12-17T08:36:51.124Z",
+      "hidden": false,
+      "fieldLocks": {},
+      "importSource": "tmdb",
+      "note": "",
+      "detail": "",
+      "backdrops": [],
+      "relatedArticles": [],
+      "favorite": false,
+      "watchedAt": null
     }
   ]
 }
