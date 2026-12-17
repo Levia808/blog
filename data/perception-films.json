@@ -1,4 +1,218 @@
 {
   "startIndex": 0,
-  "films": []
+  "films": [
+    {
+      "id": "tmdb-399174",
+      "kind": "movie",
+      "tmdbId": "399174",
+      "imdbId": "tt5104604",
+      "title": "犬之岛",
+      "originalTitle": "Isle of Dogs",
+      "englishTitle": "Isle of Dogs",
+      "alternativeTitles": [
+        "Inugashima",
+        "犬ヶ島 (Isle of Dogs)",
+        "犬ヶ島",
+        "Inu ga Shima",
+        "Ilha dos Cachorros",
+        "Ilha dos Cães",
+        "L'Île aux chiens",
+        "Островът на кучетата",
+        "Остров собак",
+        "Köpek Adası",
+        "Isle of Dogs - Ataris Reise",
+        "Kutyák szigete",
+        "犬之島",
+        "개들의 섬",
+        "Острів собак",
+        "犬之岛",
+        "L'isola dei cani",
+        "Το Νησί Των Σκύλων",
+        "Isla de perros",
+        "Psí ostrov",
+        "Острво паса",
+        "Insula câinilor",
+        "Wyspa psów",
+        "جزیره‌ی سگ‌ها",
+        "Pseći otok",
+        "Koerte saar",
+        "אי הכלבים",
+        "Suņu sala",
+        "ไอลย์ ออฟ ด็อกส์ เกาะเซ็ตซีโร่หมา",
+        "Šunų sala"
+      ],
+      "year": 2018,
+      "releaseDate": "2018-03-23",
+      "runtime": 101,
+      "genres": [
+        "冒险",
+        "喜剧",
+        "动画"
+      ],
+      "countries": [
+        "United States",
+        "Germany"
+      ],
+      "originalLanguage": "en",
+      "overview": "韦斯·安德森以神奇的定格动画构想出一个反乌托邦的未来日本。犬类病毒爆发后，巨崎市所有的狗被放逐至一座庞大的垃圾岛。当12岁的小男孩、市长的养子阿塔里为拯救爱犬点点踏上征程，他遇到了一群杂种狗朋友，共同展开了一场史诗般的营救征程。影片创新性地融合英语与日语对白，汇聚布莱恩·科兰斯顿、格蕾塔·葛韦格、杰夫·高布伦、斯嘉丽·约翰逊、小野洋子、兰金·科尤等跨文化配音阵容。这部关于忠诚与反抗的寓言，将安德森标志性的主题——局外人之间的友谊、反叛的冒险——与动画叙事的无限可能巧妙结合。[标准收藏]",
+      "tagline": "不离不弃 不负众汪",
+      "companies": [
+        "Studio Babelsberg",
+        "American Empirical Pictures",
+        "Indian Paintbrush",
+        "Scott Rudin Productions"
+      ],
+      "director": [
+        "韦斯·安德森"
+      ],
+      "credits": {
+        "writers": [
+          "韦斯·安德森",
+          "罗曼·科波拉",
+          "杰森·薛兹曼",
+          "野村训市"
+        ],
+        "cinematographers": [
+          "Tristan Oliver"
+        ],
+        "editors": [
+          "Edward Bursch",
+          "Ralph Foster"
+        ],
+        "composers": [
+          "亚历山大·德斯普拉特"
+        ],
+        "cast": [
+          {
+            "name": "布莱恩·克兰斯顿",
+            "character": "Chief (voice)"
+          },
+          {
+            "name": "科宇·兰金",
+            "character": "Atari Kobayashi (voice)"
+          },
+          {
+            "name": "鲍勃·巴拉班",
+            "character": "King (voice)"
+          },
+          {
+            "name": "爱德华·诺顿",
+            "character": "Rex (voice)"
+          },
+          {
+            "name": "比尔·默瑞",
+            "character": "Boss (voice)"
+          },
+          {
+            "name": "杰夫·高布伦",
+            "character": "Duke (voice)"
+          },
+          {
+            "name": "野村训市",
+            "character": "Mayor Kobayashi (voice)"
+          },
+          {
+            "name": "费舍尔·史蒂文斯",
+            "character": "Scrap (voice)"
+          },
+          {
+            "name": "高山明",
+            "character": "Major Domo (voice)"
+          },
+          {
+            "name": "格蕾塔·葛韦格",
+            "character": "Tracy Walker (voice)"
+          },
+          {
+            "name": "渡边谦",
+            "character": "Head Surgeon (voice)"
+          },
+          {
+            "name": "弗兰西斯·麦克多蒙德",
+            "character": "Interpreter Nelson (voice)"
+          },
+          {
+            "name": "村上虹郎",
+            "character": "Editor Hiroshi (voice)"
+          },
+          {
+            "name": "哈维·凯特尔",
+            "character": "Gondo (voice)"
+          },
+          {
+            "name": "列维·施瑞博尔",
+            "character": "Spots (voice)"
+          },
+          {
+            "name": "斯嘉丽·约翰逊",
+            "character": "Nutmeg (voice)"
+          }
+        ]
+      },
+      "ratings": [
+        {
+          "provider": "tmdb",
+          "value": 7.848,
+          "scale": 10,
+          "voteCount": 5736,
+          "sourceUrl": "https://www.themoviedb.org/movie/399174",
+          "fetchedAt": "2026-12-17T07:08:16.289Z"
+        }
+      ],
+      "links": [
+        {
+          "label": "TMDB",
+          "url": "https://www.themoviedb.org/movie/399174"
+        },
+        {
+          "label": "IMDb",
+          "url": "https://www.imdb.com/title/tt5104604/"
+        }
+      ],
+      "trailers": [],
+      "cover": "",
+      "visual": {
+        "medium": "vhs",
+        "wearIntensity": 0.12,
+        "spineColor": "#6a5846",
+        "textColor": "#fcfaf5",
+        "posters": {
+          "front": {
+            "assetId": null,
+            "sourceId": null,
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": ""
+          },
+          "back": {
+            "assetId": null,
+            "sourceId": null,
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": ""
+          }
+        }
+      },
+      "addedAt": "2026-12-17T07:09:01.295Z",
+      "hidden": false,
+      "fieldLocks": {},
+      "importSource": "tmdb",
+      "note": "",
+      "detail": "",
+      "backdrops": [],
+      "relatedArticles": [],
+      "favorite": false,
+      "watchedAt": null
+    }
+  ]
 }
