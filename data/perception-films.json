@@ -634,6 +634,227 @@
       "relatedArticles": [],
       "favorite": false,
       "watchedAt": null
+    },
+    {
+      "id": "tmdb-1423191",
+      "kind": "movie",
+      "tmdbId": "1423191",
+      "imdbId": "tt35538033",
+      "title": "生化危机：爆发夜",
+      "originalTitle": "Resident Evil",
+      "englishTitle": "Resident Evil",
+      "alternativeTitles": [
+        "Biohazard",
+        "เรสซิเดนท์ อีวิล",
+        "Resident Evil: Noche cero",
+        "ᱨᱮᱥᱤᱰᱮᱱᱴ ᱤᱵᱷᱟᱞ",
+        "Absoliutus blogis",
+        "Ölümcül Deney",
+        "ريزدنت إيفل",
+        "Resident Evil",
+        "레지던트 이블: 0번째 밤",
+        "Resident Evil: Оселя Зла",
+        "Vùng Đất Quỷ Dữ",
+        "Заразно зло",
+        "バイオハザード",
+        "Обитель зла",
+        "惡靈古堡：爆發夜",
+        "האויב שבפנים",
+        "生化危机：爆发夜",
+        "A kaptár",
+        "生化危機",
+        "ბოროტების სავანე",
+        "Nezūdošais ļaunums",
+        "Nevidno zlo",
+        "Укаранелае зло",
+        "رزیدنت ایول",
+        "রেসিডেন্ট ইভিল",
+        "रेसिडेंट ईविल",
+        "Kubu Iblis",
+        "生化危机系列",
+        "Притајено зло",
+        "Şər Yuvası"
+      ],
+      "year": 2026,
+      "releaseDate": "2026-09-16",
+      "runtime": 94,
+      "genres": [
+        "恐怖",
+        "科幻",
+        "冒险"
+      ],
+      "countries": [
+        "United States",
+        "Germany",
+        "France"
+      ],
+      "originalLanguage": "en",
+      "overview": "奉命奔赴浣熊市的医疗速递员布莱恩，意外深陷全城失控的病毒浩劫。浣熊市彻底沦陷，异变怪物横行肆虐、嗜血猎捕，身陷末日绝境的他，能否在这场惊魂噩梦中突围求生，搏出一线生机？",
+      "tagline": "A new era of evil.",
+      "companies": [
+        "Constantin Film",
+        "Subconscious",
+        "Vertigo Entertainment",
+        "Davis Films",
+        "Columbia Pictures",
+        "PlayStation Productions",
+        "TriStar Pictures"
+      ],
+      "director": [
+        "扎克·克雷格"
+      ],
+      "credits": {
+        "writers": [
+          "谢伊·哈滕",
+          "扎克·克雷格"
+        ],
+        "cinematographers": [
+          "达留什·沃尔斯基"
+        ],
+        "editors": [
+          "Joe Murphy"
+        ],
+        "composers": [
+          "Hays Holladay",
+          "Ryan Holladay"
+        ],
+        "cast": [
+          {
+            "name": "奥斯汀·艾布拉姆斯",
+            "character": "Bryan"
+          },
+          {
+            "name": "扎克·切利",
+            "character": "Carl"
+          },
+          {
+            "name": "卡莉·瑞斯",
+            "character": "Maxine"
+          },
+          {
+            "name": "保罗·沃尔特·豪瑟",
+            "character": "Paul"
+          },
+          {
+            "name": "威尔·梅瑞克",
+            "character": "Dave"
+          },
+          {
+            "name": "Andrea Miltner",
+            "character": "Pedestrian"
+          },
+          {
+            "name": "卡雷尔·多布里",
+            "character": "Farmer"
+          },
+          {
+            "name": "Zoé Bellas",
+            "character": "Birdie"
+          },
+          {
+            "name": "Chris Lew Kum Hoi",
+            "character": "Stanley"
+          },
+          {
+            "name": "格里芬·纽曼",
+            "character": "Wade"
+          },
+          {
+            "name": "乔·玛蒂娜",
+            "character": "Andrea Vasquez"
+          },
+          {
+            "name": "Emily Piggford",
+            "character": "Dr. Maria Stokes"
+          },
+          {
+            "name": "Johnno Wilson",
+            "character": "Officer Wilson"
+          },
+          {
+            "name": "Isla McRae",
+            "character": "RV Girl"
+          },
+          {
+            "name": "James Beaumont",
+            "character": "Surgeon"
+          },
+          {
+            "name": "萨拉·帕克斯顿",
+            "character": "Michelle (voice)"
+          }
+        ]
+      },
+      "ratings": [
+        {
+          "provider": "tmdb",
+          "value": 7.521,
+          "scale": 10,
+          "voteCount": 2972,
+          "sourceUrl": "https://www.themoviedb.org/movie/1423191",
+          "fetchedAt": "2026-12-17T12:55:03.416Z"
+        }
+      ],
+      "links": [
+        {
+          "label": "TMDB",
+          "url": "https://www.themoviedb.org/movie/1423191"
+        },
+        {
+          "label": "IMDb",
+          "url": "https://www.imdb.com/title/tt35538033/"
+        }
+      ],
+      "trailers": [],
+      "cover": "/media/media/perception-films/tmdb-1423191/c1dbd7306c3f22bfc4b288371a0b9c28cb0885dd27e98cfc4ff9dcb2a7b3feb0.webp",
+      "visual": {
+        "medium": "vhs",
+        "wearIntensity": 0.12,
+        "spineColor": "#788792",
+        "textColor": "#0b0b0b",
+        "posters": {
+          "front": {
+            "assetId": "c1dbd7306c3f22bfc4b288371a0b9c28cb0885dd27e98cfc4ff9dcb2a7b3feb0",
+            "sourceId": "p-c18301d9a1908d0cb40af9e367c48996bb90072234baf167323b28ba2c4eaae9",
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": "/media/media/perception-films/tmdb-1423191/c1dbd7306c3f22bfc4b288371a0b9c28cb0885dd27e98cfc4ff9dcb2a7b3feb0.webp",
+            "credit": "TMDB",
+            "reviewed": true,
+            "contentHash": "48aa2c72bfdbbeb5746edf71042f239e4a9a7d721f945715f0798b0a62ddde0a"
+          },
+          "back": {
+            "assetId": "de3052c6a38674267b8b2dfbcbdf4c1b8cdd1e8de19f86801eb18f0ae851dbbd",
+            "sourceId": "p-a3e28b15b32ada64ce9ebdf884a154871f913d5c1ec30910055362d7da81bdd4",
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": "/media/media/perception-films/tmdb-1423191/de3052c6a38674267b8b2dfbcbdf4c1b8cdd1e8de19f86801eb18f0ae851dbbd.webp",
+            "credit": "TMDB",
+            "reviewed": true,
+            "contentHash": "1807e9e0b5be784ab5bfd38e4b6d63ed677ee524435717f4d2e2d2a69c6adde8"
+          }
+        }
+      },
+      "addedAt": "2026-12-17T12:55:35.698Z",
+      "hidden": false,
+      "fieldLocks": {},
+      "importSource": "tmdb",
+      "note": "",
+      "detail": "",
+      "backdrops": [],
+      "relatedArticles": [],
+      "favorite": false,
+      "watchedAt": null
     }
   ]
 }
