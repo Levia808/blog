@@ -419,6 +419,221 @@
       "favorite": false,
       "watchedAt": null,
       "posterDerivatives": false
+    },
+    {
+      "id": "tmdb-157336",
+      "kind": "movie",
+      "tmdbId": "157336",
+      "imdbId": "tt0816692",
+      "title": "星际穿越",
+      "originalTitle": "Interstellar",
+      "englishTitle": "Interstellar",
+      "alternativeTitles": [
+        "星际穿越",
+        "星際啟示錄",
+        "Interestelar",
+        "Csillagok Között",
+        "インターステラー",
+        "ინტერსტელარი",
+        "Hố Đen Tử Thần",
+        "Ulduzlararası",
+        "Interstellaire",
+        "Интерстеллар",
+        "Интерстелар",
+        "بين النجوم",
+        "Інтэрстэлар",
+        "میان‌ ستاره‌ ای",
+        "इंटरस्टेलर",
+        "ਇੰਟਰਸਟੈਲਰ",
+        "Tähtedevaheline",
+        "בין כוכבים",
+        "ვარსკვლავთშორისი",
+        "Tarp žvaigždžių",
+        "ഇന്റർസ്റ്റെല്ലാർ",
+        "قائم بين النجوم",
+        "اینتر استلار",
+        "Одод хооронд",
+        "इन्टरस्टेलर",
+        "Interstellar: Călătorind Prin Univers",
+        "Medzvezdje",
+        "இன்டர்‌ஸ்டெலர்",
+        "Інтерстеллар",
+        "انٹرسٹیلر"
+      ],
+      "year": 2014,
+      "releaseDate": "2014-11-04",
+      "runtime": 169,
+      "genres": [
+        "冒险",
+        "剧情",
+        "科幻"
+      ],
+      "countries": [
+        "United Kingdom",
+        "United States"
+      ],
+      "originalLanguage": "en",
+      "overview": "一支先驱者团队肩负人类历史上最重要的使命。前飞行员、如今务农的库珀不得不离开家人和濒临崩溃的地球，率领探险队前往银河系之外，寻找人类在星辰间延续未来的可能。",
+      "tagline": "人类生于地球，却注定不应死于此处。",
+      "companies": [
+        "Legendary Pictures",
+        "Syncopy",
+        "Lynda Obst Productions"
+      ],
+      "director": [
+        "克里斯托弗·诺兰"
+      ],
+      "credits": {
+        "writers": [
+          "乔纳森·诺兰",
+          "克里斯托弗·诺兰"
+        ],
+        "cinematographers": [
+          "Hoyte van Hoytema"
+        ],
+        "editors": [
+          "李·史密斯"
+        ],
+        "composers": [
+          "汉斯·季默"
+        ],
+        "cast": [
+          {
+            "name": "马修·麦康纳",
+            "character": "Cooper"
+          },
+          {
+            "name": "安妮·海瑟薇",
+            "character": "Brand"
+          },
+          {
+            "name": "迈克尔·凯恩",
+            "character": "Professor Brand"
+          },
+          {
+            "name": "杰西卡·查斯坦",
+            "character": "Murph"
+          },
+          {
+            "name": "卡西·阿弗莱克",
+            "character": "Tom"
+          },
+          {
+            "name": "韦斯·本特利",
+            "character": "Doyle"
+          },
+          {
+            "name": "托弗·戈瑞斯",
+            "character": "Getty"
+          },
+          {
+            "name": "麦肯基·弗依",
+            "character": "Murph (10 Yrs.)"
+          },
+          {
+            "name": "艾伦·伯斯汀",
+            "character": "Murph (older)"
+          },
+          {
+            "name": "约翰·利思戈",
+            "character": "Donald"
+          },
+          {
+            "name": "威廉·欧文",
+            "character": "TARS (voice)"
+          },
+          {
+            "name": "大卫·吉亚西",
+            "character": "Romilly"
+          },
+          {
+            "name": "提莫西·查拉梅",
+            "character": "Tom (15 Yrs.)"
+          },
+          {
+            "name": "马特·达蒙",
+            "character": "Mann"
+          },
+          {
+            "name": "乔什·斯图沃特",
+            "character": "CASE (voice)"
+          },
+          {
+            "name": "利亚·凯恩斯",
+            "character": "Lois"
+          }
+        ]
+      },
+      "ratings": [
+        {
+          "provider": "tmdb",
+          "value": 8.495,
+          "scale": 10,
+          "voteCount": 42295,
+          "sourceUrl": "https://www.themoviedb.org/movie/157336",
+          "fetchedAt": "2026-12-17T12:48:41.910Z"
+        }
+      ],
+      "links": [
+        {
+          "label": "TMDB",
+          "url": "https://www.themoviedb.org/movie/157336"
+        },
+        {
+          "label": "IMDb",
+          "url": "https://www.imdb.com/title/tt0816692/"
+        }
+      ],
+      "trailers": [],
+      "cover": "/media/media/perception-films/tmdb-157336/2fa8881ffcc675a9b0d5ba5c32385453f9ca82396384a90a227e68ebbabc926d.webp",
+      "visual": {
+        "medium": "vhs",
+        "wearIntensity": 0.12,
+        "spineColor": "#8f6e75",
+        "textColor": "#ffffff",
+        "posters": {
+          "front": {
+            "assetId": "2fa8881ffcc675a9b0d5ba5c32385453f9ca82396384a90a227e68ebbabc926d",
+            "sourceId": "p-a51b097680128e050f7b0ebc6e4b79f98740ad318a26fbd4a079c7bf9bee982d",
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": "/media/media/perception-films/tmdb-157336/2fa8881ffcc675a9b0d5ba5c32385453f9ca82396384a90a227e68ebbabc926d.webp",
+            "credit": "TMDB",
+            "reviewed": true,
+            "contentHash": "14fc0f39fe1faa63dffbc92af81d3cf91e84b29996d323fd20da2152d70fa448"
+          },
+          "back": {
+            "assetId": "8542e3532d749016f0c387dbfa7c275424f181e0dcf0c46f06c35b47c421875f",
+            "sourceId": "p-b8fe2c74b7c42f6567464ca81320a44d01895d14e3fc33cada36a401a68f6509",
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": "/media/media/perception-films/tmdb-157336/8542e3532d749016f0c387dbfa7c275424f181e0dcf0c46f06c35b47c421875f.webp",
+            "credit": "TMDB",
+            "reviewed": true,
+            "contentHash": "2da33721fd73e77e5f0350cfceb4fbda595ccf1e9b2325d0a7817c92df32f70c"
+          }
+        }
+      },
+      "addedAt": "2026-12-17T12:49:24.044Z",
+      "hidden": false,
+      "fieldLocks": {},
+      "importSource": "tmdb",
+      "note": "",
+      "detail": "",
+      "backdrops": [],
+      "relatedArticles": [],
+      "favorite": false,
+      "watchedAt": null
     }
   ]
 }
