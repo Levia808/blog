@@ -2,6 +2,53 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { server } = require('../music-api/server.js');
 
+test('record import retries the same NetEase artwork when a CDN node or resize fails', async t => {
+  const request = global.fetch;
+  const path = '/-aAWuK0-91lgZmDGx7V_kA==/109951172658442765.jpg';
+  const album = { id: 213252, name: '21', picUrl: 'http://p1.music.126.net' + path };
+  const song = { id: 2117027, name: 'Lovesong', artists: [{ name: 'Adele' }], album };
+  const jpeg = Buffer.from('ffd8ffabcd', 'hex');
+  const attempts = [];
+  let failures = 1;
+  t.mock.method(global, 'fetch', async (input, options) => {
+    const url = new URL(input);
+    assert.equal(options.headers.Cookie, undefined);
+    assert.equal(options.redirect, 'error');
+    if (url.pathname === '/api/song/detail/') return Response.json({ code: 200, songs: [song] });
+    attempts.push(url.href);
+    if (failures-- > 0) {
+      if (attempts.length === 1) throw new DOMException('CDN timeout', 'TimeoutError');
+      return new Response('unavailable', { status: 503 });
+    }
+    return new Response(jpeg, { headers: { 'Content-Type': 'image/jpg' } });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/netease/record?url=';
+  const lookup = () => request(base + encodeURIComponent('https://music.163.com/song?id=2117027'));
+  const first = await lookup();
+  assert.equal(first.status, 200);
+  const { record } = await first.json();
+  assert.equal(record.title, 'Lovesong');
+  assert.equal(record.artist, 'Adele');
+  assert.equal(record.tracks[0].id, '2117027');
+  assert.equal(record.cover, 'data:image/jpeg;base64,' + jpeg.toString('base64'));
+  assert.deepEqual(attempts, ['p1', 'p2'].map(host => 'https://' + host + '.music.126.net' + path + '?param=720y720'));
+  attempts.length = 0;
+  failures = 2;
+  album.picUrl = 'https://p2.music.126.net' + path;
+  assert.equal((await lookup()).status, 200);
+  assert.deepEqual(attempts, [
+    'https://p2.music.126.net' + path + '?param=720y720',
+    'https://p1.music.126.net' + path + '?param=720y720',
+    'https://p2.music.126.net' + path + '?param=600y600',
+  ]);
+  attempts.length = 0;
+  album.picUrl = 'https://untrusted.invalid' + path;
+  assert.equal((await lookup()).status, 502);
+  assert.deepEqual(attempts, []);
+});
+
 test('record import recognizes PNG bytes served as image/jpg without accepting non-images', async t => {
   const request = global.fetch;
   const song = {id:209400, name:'小步舞曲', album:{picUrl:'https://p2.music.126.net/cover.jpg'}};

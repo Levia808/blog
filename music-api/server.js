@@ -423,18 +423,30 @@ function coverUrl(song) {
 }
 
 async function fetchSongCover(value, { forRecord = false } = {}) {
-  const size = forRecord ? 720 : 256;
-  const maxBytes = forRecord ? 2 * 1024 * 1024 : MAX_SONG_COVER_BYTES;
   const url = parseShareUrl(value);
   if (!url || !/^p\d{1,2}\.music\.126\.net$/.test(url.hostname)) return '';
   url.protocol = 'https:';
-  url.searchParams.set('param', size + 'y' + size);
+  if (!forRecord) return readCoverImage(url, 256);
 
+  // The same artwork path is served by multiple NetEase nodes. Keep 720px unless both fail.
+  const primary = url.hostname;
+  const alternate = primary === 'p1.music.126.net' ? 'p2.music.126.net' : 'p1.music.126.net';
+  for (const [host, size, timeout] of [[primary, 720, 4000], [alternate, 720, 6500], [primary, 600, 4000]]) {
+    url.hostname = host;
+    const cover = await readCoverImage(url, size, { forRecord, timeout });
+    if (cover) return cover;
+  }
+  return '';
+}
+
+async function readCoverImage(url, size, { forRecord = false, timeout = 4000 } = {}) {
+  const maxBytes = forRecord ? 2 * 1024 * 1024 : MAX_SONG_COVER_BYTES;
+  url.searchParams.set('param', size + 'y' + size);
   try {
     const image = await fetch(url, {
       headers: { ...NETEASE_HEADERS, Accept: 'image/jpeg,image/png,image/webp' },
       redirect: 'error',
-      signal: AbortSignal.timeout(4000)
+      signal: AbortSignal.timeout(timeout)
     });
     const type = (image.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase().replace(/^image\/jpg$/, 'image/jpeg');
     if (!image.ok || !['image/jpeg', 'image/png', 'image/webp'].includes(type)
