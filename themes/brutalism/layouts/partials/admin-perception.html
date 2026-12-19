@@ -1,4 +1,4 @@
-{{- $editor := resources.Get "js/perception-admin.js" | fingerprint -}}
+{{- $editor := slice (resources.Get "js/perception-admin.js") (resources.Get "js/perception-admin-catalog.js") | resources.Concat "js/perception-admin.js" | fingerprint -}}
 {{- $covers := dict -}}
 {{- range resources.Match "perception/*.webp" -}}
   {{- $covers = merge $covers (dict (path.BaseName .Name) (. | fingerprint).RelPermalink) -}}

@@ -329,11 +329,10 @@ export function mount(panel, api) {
     lock(true);
     message('正在读取唱片…');
     try {
-      const file = await api.ghFetch(api.path, {cache:'no-store'});
-      const data = JSON.parse(api.base64Decode(file.content));
-      if (!file.sha || !Array.isArray(data.albums) || data.albums.some(a => !Array.isArray(a.tracks))) throw new Error('唱片数据格式不正确。');
+      const { source: data, sha: version } = await readCatalog(api);
+      if (!version || !Array.isArray(data.albums) || data.albums.some(a => !Array.isArray(a.tracks))) throw new Error('唱片数据格式不正确。');
       albums = data.albums;
-      sha = file.sha;
+      sha = version;
       first = albums[data.startIndex];
       if (!first || first.hidden) first = albums.find(album => !album.hidden);
       current = first || albums[0];

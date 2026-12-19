@@ -3,7 +3,7 @@
   "importer" (partial "asset-version.html" "static/js/perception-import.js")
   "paper" (partial "asset-version.html" "static/js/perception-paper-admin.js")
 -}}
-{{- $editor := resources.Get "js/perception-films-admin.js" | resources.ExecuteAsTemplate "js/perception-films-admin.js" $versions | fingerprint -}}
+{{- $editor := slice (resources.Get "js/perception-films-admin.js" | resources.ExecuteAsTemplate "js/perception-films-template.js" $versions) (resources.Get "js/perception-admin-catalog.js") | resources.Concat "js/perception-films-admin.js" | fingerprint -}}
 {{- $connected := or hugo.IsServer site.Params.journalEnabled -}}
 {{- $direct := and (not $connected) site.Params.filmSearchEnabled -}}
 <section class="admin-panel film-admin"{{ if $direct }} data-film-remote{{ else if not $connected }} data-journal-offline{{ end }} data-admin-panel="perception-films" data-editor="{{ $editor.RelPermalink }}" hidden>

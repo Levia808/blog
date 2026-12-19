@@ -2,6 +2,33 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { server } = require('../music-api/server.js');
 
+test('anonymous record catalog rate limit keeps the exact public version for saving', async () => {
+  const source = require('node:fs').readFileSync(require.resolve('../assets/js/perception-admin-catalog.js'), 'utf8');
+  const bytes = Buffer.from('{"albums":[{"title":"测试唱片"}]}\n');
+  let requests = 0;
+  const read = require('node:vm').runInNewContext(source + '\nreadCatalog', {
+    Blob, crypto, TextDecoder, AbortSignal,
+    async fetch(url, options) {
+      requests++;
+      assert.equal(url, 'https://raw.githubusercontent.com/test/blog/main/data/perception.json');
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.headers, undefined);
+      return new Response(bytes);
+    },
+  });
+  const api = {
+    path: '/repos/test/blog/contents/data/perception.json',
+    getGhToken: () => false,
+    async ghFetch() { throw Object.assign(Error('API rate limit exceeded'), { status: 403 }); },
+  };
+  const result = await read(api);
+  assert.equal(result.source.albums[0].title, '测试唱片');
+  assert.equal(result.sha, require('node:crypto').createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex'));
+  await assert.rejects(read({ ...api, getGhToken: () => true }), /rate limit/);
+  await assert.rejects(read({ ...api, path: '/repos/test/blog/contents/data/other.json' }), /rate limit/);
+  assert.equal(requests, 1);
+});
+
 test('record import retries the same NetEase artwork when a CDN node or resize fails', async t => {
   const request = global.fetch;
   const path = '/-aAWuK0-91lgZmDGx7V_kA==/109951172658442765.jpg';
