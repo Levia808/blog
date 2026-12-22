@@ -1,0 +1,29 @@
+<script>
+  function bootScene(start) {
+    const canvas = document.querySelector('canvas');
+    const report = state => parent.postMessage('about-scene:' + state, '*');
+    const fail = error => {
+      console.error(document.title, error);
+      report('error');
+    };
+    canvas.addEventListener('webglcontextlost', fail, { once: true });
+    let firstFrame = true;
+    try {
+      start(draw => requestAnimationFrame(time => {
+        try {
+          draw(time);
+          if (firstFrame) {
+            firstFrame = false;
+            report('ready');
+          }
+        } catch (error) {
+          fail(error);
+        }
+      }));
+      const alert = document.querySelector('[role="alert"]');
+      if (alert) fail(alert.textContent);
+    } catch (error) {
+      fail(error);
+    }
+  }
+</script>

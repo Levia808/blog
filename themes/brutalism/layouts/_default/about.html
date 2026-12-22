@@ -142,7 +142,7 @@
 
   const controls = document.querySelector('.scene-controls');
   const fruit = document.getElementById('apple-scene');
-  const hill = document.getElementById('hill-scene');
+  const scenes = Array.from(document.querySelectorAll('.about-scene'));
   const edge = document.querySelector('.scene-nav-edge');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let current = fruit;
@@ -153,7 +153,7 @@
   }
   const headers = Array.from(document.querySelectorAll('#siteHeader, #siteHeaderMobile, .pwa-app-header'));
   document.addEventListener('pointermove', event => {
-    if (hill.hidden || event.pointerType !== 'mouse' || event.buttons) return;
+    if (current === fruit || event.pointerType !== 'mouse' || event.buttons) return;
     const overNav = headers.some(header => header.contains(event.target));
     const inReach = event.target === edge && headers.some(header => event.clientY < header.offsetHeight);
     document.body.classList.toggle('scene-nav-open', overNav || inReach);
@@ -164,38 +164,40 @@
   document.documentElement.addEventListener('pointerleave', hideNavigation);
   window.addEventListener('blur', hideNavigation);
 
-  function closeHill() {
+  function closeFrame() {
     hideNavigation();
     clearTimeout(loadTimer);
     frame?.remove();
     frame = null;
-    hill.dataset.state = 'loading';
+    current.dataset.state = 'loading';
   }
-  function hillFailed() {
-    closeHill();
-    hill.dataset.state = 'error';
+  function frameFailed() {
+    closeFrame();
+    current.dataset.state = 'error';
   }
-  function openHill() {
+  function openFrame() {
     frame = document.createElement('iframe');
-    frame.title = '寂静山丘 · The Quiet Hillside';
+    frame.title = current.dataset.title;
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.allowFullscreen = true;
-    frame.src = hill.dataset.src;
-    hill.prepend(frame);
-    loadTimer = setTimeout(hillFailed, 30000);
+    frame.src = current.dataset.src;
+    current.prepend(frame);
+    loadTimer = setTimeout(frameFailed, 30000);
   }
   window.addEventListener('message', event => {
     if (!frame || event.source !== frame.contentWindow) return;
-    if (event.data === 'quiet-hillside:error') hillFailed();
-    if (event.data === 'quiet-hillside:ready') {
+    if (event.data === 'about-scene:error') frameFailed();
+    if (event.data === 'about-scene:ready') {
       clearTimeout(loadTimer);
-      hill.dataset.state = 'ready';
+      current.dataset.state = 'ready';
     }
   });
-  hill.querySelector('button').addEventListener('click', () => {
-    hill.dataset.state = 'loading';
-    openHill();
-  });
+  for (const scene of scenes) {
+    scene.querySelector('.hill-error button')?.addEventListener('click', () => {
+      current.dataset.state = 'loading';
+      openFrame();
+    });
+  }
 
   let motion, direction;
   async function slide(entering) {
@@ -231,8 +233,8 @@
     let centered = await slide(false);
     while (!centered) {
       current.hidden = true;
-      if (current === hill) closeHill();
-      current = current === fruit ? hill : fruit;
+      if (current !== fruit) closeFrame();
+      current = scenes[(scenes.indexOf(current) + direction + scenes.length) % scenes.length];
       current.inert = true;
       current.hidden = false;
       if (current === fruit && apple.loaded && !apple.hidden) {
@@ -243,7 +245,7 @@
       }
       centered = await slide(true);
     }
-    if (current === hill && !frame && hill.dataset.state === 'loading') openHill();
+    if (current !== fruit && !frame && current.dataset.state === 'loading') openFrame();
     if (current === fruit && apple.loaded) {
       preview.style.setProperty('--fill', '86%');
       revealApple();

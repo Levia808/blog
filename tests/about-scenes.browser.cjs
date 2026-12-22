@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   try {
     const page = await browser.newPage({ viewport: { width: 1050, height: 710 } });
-    const origin = 'http://127.0.0.1:1313';
+    const origin = process.env.ABOUT_ORIGIN || 'http://127.0.0.1:1313';
     await page.route('**/*', route => new URL(route.request().url()).origin === origin
       ? route.continue() : route.abort());
     // Hold the second document so a return during loading is deterministic.
@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
     await page.goto(origin + '/about/', { waitUntil: 'domcontentloaded' });
     const fruit = page.locator('#apple-scene');
     const hill = page.locator('#hill-scene');
+    const autumn = page.locator('#autumn-scene');
     const next = page.getByRole('button', { name: '下一个场景' });
     const previous = page.getByRole('button', { name: '上一个场景' });
     await page.waitForFunction(() => document.querySelector('#apple').modelIsVisible);
@@ -96,6 +97,30 @@ const assert = require('node:assert/strict');
     await scene.locator('canvas').evaluate(canvas => canvas.dispatchEvent(new Event('webglcontextlost')));
     await hill.locator('.hill-error').waitFor({ state: 'visible' });
     assert.equal(await hill.locator('iframe').count(), 0);
+
+    await next.click();
+    await idle.waitFor();
+    await navHidden();
+    await page.waitForFunction(() => document.querySelector('#autumn-scene').dataset.state !== 'loading');
+    assert.equal(await autumn.getAttribute('data-state'), 'ready');
+    assert.equal((await autumn.boundingBox()).y, 0);
+    assert.equal(await page.locator('.about-scene iframe').count(), 1);
+    await page.mouse.move(230, 5);
+    await navShown();
+    await page.mouse.move(230, 190);
+    await navHidden();
+    const lake = page.frameLocator('#autumn-scene iframe');
+    await lake.locator('#camera').click();
+    await lake.locator('#shots').waitFor({ state: 'visible' });
+    await next.click();
+    await idle.waitFor();
+    await navShown();
+    assert.ok(await fruit.isVisible());
+    assert.equal(await page.locator('.about-scene iframe').count(), 0);
+    await previous.click();
+    await idle.waitFor();
+    assert.ok(await autumn.isVisible());
+    await navHidden();
   } finally {
     await browser.close();
   }
