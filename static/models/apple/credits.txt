@@ -1,0 +1,12 @@
+Food Apple 01 by Oliver Harries, Poly Haven
+https://polyhaven.com/a/food_apple_01
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Original mesh, 4K base color and normal maps, 2K roughness and ambient
+occlusion maps. Packed into GLB with material color and IOR adjustments.
+The studio lighting map was created for this page. The WebP poster is
+rendered from the interactive model with the initial camera settings.
+
+Viewer: @google/model-viewer 4.4.0
+https://github.com/google/model-viewer
+See /vendor/licenses/model-viewer.txt and notices in the bundled module.

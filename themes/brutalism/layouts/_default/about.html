@@ -1,0 +1,40 @@
+{{- define "main" }}
+<style>
+  body.site-has-nav { height: 100dvh; min-height: 0; }
+  #main {
+    display: grid;
+    place-items: center;
+    container-type: size;
+    background: var(--swiss-bg);
+  }
+  #apple {
+    display: block;
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+    --progress-bar-height: 0;
+  }
+  #apple [slot="poster"] { display: block; width: 100%; height: 100%; }
+  #apple:focus-visible { outline-offset: -4px; }
+</style>
+<model-viewer id="apple" src="{{ "models/apple/apple.glb" | relURL }}"
+  alt="一颗带梗的红苹果，可拖动或用方向键旋转，滚轮或双指缩放，双击复位"
+  camera-controls touch-action="none" disable-pan disable-tap interaction-prompt="none"
+  camera-orbit="-19deg 71.67deg 0.426m" min-camera-orbit="auto 0deg 0.25m" max-camera-orbit="auto 180deg 0.56m"
+  field-of-view="20deg" min-field-of-view="16deg" max-field-of-view="20deg" zoom-sensitivity="0.45"
+  environment-image="{{ "models/apple/studio.jpg" | relURL }}" tone-mapping="linear" exposure="58">
+  <img slot="poster" src="{{ "models/apple/apple.webp" | relURL }}" alt="一颗带梗的红苹果" fetchpriority="high" draggable="false">
+</model-viewer>
+<script type="module" src="{{ "vendor/model-viewer-4.4.0.min.js" | relURL }}"></script>
+<script type="module">
+  const apple = document.getElementById('apple');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) apple.interpolationDecay = 0;
+  function resetView() {
+    apple.cameraOrbit = apple.getAttribute('camera-orbit');
+    apple.fieldOfView = apple.getAttribute('field-of-view');
+  }
+  apple.addEventListener('dblclick', resetView);
+  apple.addEventListener('keydown', event => {
+    if (event.key === 'Home') resetView();
+  });
+</script>
+{{- end }}
