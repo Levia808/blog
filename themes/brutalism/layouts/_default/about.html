@@ -7,14 +7,53 @@
     container-type: size;
     background: var(--swiss-bg);
   }
-  #apple {
-    display: block;
-    width: min(100cqw, 100cqh);
+  #apple, .apple-preview {
+    grid-area: 1 / 1;
+    width: 100cqw;
     height: min(100cqw, 100cqh);
-    --progress-bar-height: 0;
   }
-  #apple [slot="poster"] { display: block; width: 100%; height: 100%; }
+  #apple { display: block; --progress-bar-height: 0; }
   #apple:focus-visible { outline-offset: -4px; }
+  .apple-preview {
+    display: grid;
+    position: relative;
+    pointer-events: none;
+    background: var(--swiss-bg);
+  }
+  .apple-preview > * {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+  }
+  .apple-preview svg { display: none; }
+  .apple-preview.is-loading svg {
+    display: block;
+    color: var(--swiss-ink);
+    animation: apple-breathe 2.2s ease-in-out infinite alternate;
+  }
+  .apple-trace {
+    stroke: #ac3225;
+    stroke-dasharray: 19 81;
+    animation: apple-outline 2.8s linear infinite;
+  }
+  @keyframes apple-outline { to { stroke-dashoffset: -100; } }
+  @keyframes apple-breathe { from { opacity: .55; } to { opacity: 1; } }
+  .apple-preview.is-loading img {
+    mask: linear-gradient(transparent 46%, black 54%) center var(--fill, 12%) / 100% 200% no-repeat;
+    transition: mask-position .55s ease-out;
+  }
+  .apple-preview.is-ready {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .38s ease-out, visibility 0s .38s;
+  }
+  .apple-preview.is-ready svg, .apple-preview.is-ready .apple-trace { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .apple-preview.is-ready, .apple-preview.is-loading img { transition: none; }
+    .apple-preview.is-loading svg, .apple-trace { animation: none; }
+  }
 </style>
 <model-viewer id="apple" src="{{ "models/apple/apple.glb" | relURL }}"
   alt="一颗带梗的红苹果，可拖动或用方向键旋转，滚轮或双指缩放，双击复位"
@@ -22,12 +61,54 @@
   camera-orbit="-19deg 71.67deg 0.426m" min-camera-orbit="auto 0deg 0.25m" max-camera-orbit="auto 180deg 0.56m"
   field-of-view="20deg" min-field-of-view="16deg" max-field-of-view="20deg" zoom-sensitivity="0.45"
   environment-image="{{ "models/apple/studio.jpg" | relURL }}" tone-mapping="linear" exposure="58">
-  <img slot="poster" src="{{ "models/apple/apple.webp" | relURL }}" alt="一颗带梗的红苹果" fetchpriority="high" draggable="false">
 </model-viewer>
-<script type="module" src="{{ "vendor/model-viewer-4.4.0.min.js" | relURL }}"></script>
-<script type="module">
+<div class="apple-preview">
+  <svg viewBox="0 0 1024 1024" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <defs>
+      <path id="apple-contour" pathLength="100"
+        d="M523 221 C447 218 370 238 294 297 C253 327 223 371 206 407 C191 445 180 483 179 521 C173 596 195 677 277 747 C353 807 429 821 505 823 C581 828 658 812 734 763 C818 696 842 613 847 539 C850 463 829 386 751 310 C675 243 599 231 523 221Z"/>
+    </defs>
+    <use href="#apple-contour" stroke-opacity=".44"/>
+    <use class="apple-trace" href="#apple-contour" stroke-width="3"/>
+    <path stroke-opacity=".68" d="M523 367 Q544 304 590 245 l12 8 Q555 306 535 370 M394 353 C459 322 500 401 572 368 Q622 337 669 343"/>
+    <g stroke-opacity=".25" stroke-width="1.6">
+      <path d="M495 363 C345 213 149 489 305 723 Q386 819 495 822 M549 371 C722 201 881 613 665 773 Q608 816 543 822"/>
+      <path d="M510 367 C420 305 369 732 510 822 M541 373 C634 300 664 743 530 822"/>
+      <path d="M215 390 C172 523 857 556 813 390 M178 539 C188 714 829 745 847 539 M236 705 C320 814 697 827 790 705"/>
+    </g>
+  </svg>
+  <img src="{{ "models/apple/apple.webp" | relURL }}" alt="一颗带梗的红苹果" fetchpriority="high" draggable="false">
+</div>
+<script type="module" async>
   const apple = document.getElementById('apple');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) apple.interpolationDecay = 0;
+  const preview = document.querySelector('.apple-preview');
+  preview.classList.add('is-loading');
+  apple.setAttribute('aria-busy', 'true');
+  function showPoster() {
+    preview.classList.remove('is-loading', 'is-ready');
+    preview.removeAttribute('aria-hidden');
+    apple.removeAttribute('aria-busy');
+    apple.hidden = true;
+  }
+  apple.addEventListener('error', showPoster);
+  apple.addEventListener('progress', ({ detail }) => {
+    preview.style.setProperty('--fill', (12 + detail.totalProgress * 74) + '%');
+  });
+  apple.addEventListener('poster-dismissed', () => {
+    if (apple.hidden) return;
+    apple.removeAttribute('aria-busy');
+    preview.setAttribute('aria-hidden', 'true');
+    preview.classList.add('is-ready');
+  }, { once: true });
+
+  // Keep the 50.4 mm bounding sphere inside the horizontal field at maximum zoom.
+  new ResizeObserver(([{ contentRect: { width, height } }]) => {
+    if (!width || !height) return;
+    const halfAngle = Math.atan(Math.tan(8 * Math.PI / 180) * width / height);
+    const distance = Math.max(0.25, 0.053 / Math.sin(halfAngle));
+    apple.setAttribute('min-camera-orbit', 'auto 0deg ' + distance + 'm');
+  }).observe(apple);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) apple.setAttribute('interpolation-decay', '0');
   function resetView() {
     apple.cameraOrbit = apple.getAttribute('camera-orbit');
     apple.fieldOfView = apple.getAttribute('field-of-view');
@@ -36,5 +117,13 @@
   apple.addEventListener('keydown', event => {
     if (event.key === 'Home') resetView();
   });
+  // The viewer can report a loaded model even when WebGL is unavailable.
+  const probe = document.createElement('canvas').getContext('webgl2');
+  if (probe) {
+    probe.getExtension('WEBGL_lose_context')?.loseContext();
+    import('{{ "vendor/model-viewer-4.4.0.min.js" | relURL }}').catch(showPoster);
+  } else {
+    showPoster();
+  }
 </script>
 {{- end }}
