@@ -2,6 +2,7 @@
 <style>
   body.site-has-nav { height: 100dvh; min-height: 0; }
   #main {
+    position: relative;
     display: grid;
     place-items: center;
     container-type: size;
@@ -97,11 +98,13 @@
   const preview = document.querySelector('.apple-preview');
   preview.classList.add('is-loading');
   apple.setAttribute('aria-busy', 'true');
+  let onAppleReady;
   function showPoster() {
     preview.classList.remove('is-loading', 'is-ready');
     preview.removeAttribute('aria-hidden');
     apple.removeAttribute('aria-busy');
     apple.hidden = true;
+    onAppleReady?.();
   }
   apple.addEventListener('error', showPoster);
   apple.addEventListener('progress', ({ detail }) => {
@@ -112,6 +115,7 @@
     apple.removeAttribute('aria-busy');
     preview.setAttribute('aria-hidden', 'true');
     preview.classList.add('is-ready');
+    onAppleReady?.();
   }
   apple.addEventListener('poster-dismissed', revealApple, { once: true });
 
@@ -174,6 +178,7 @@
   function frameFailed() {
     closeFrame();
     current.dataset.state = 'error';
+    if (phase === 'loading' || phase === 'ready') reveal(180);
   }
   function openFrame() {
     frame = document.createElement('iframe');
@@ -191,69 +196,104 @@
     if (event.data === 'about-scene:ready') {
       clearTimeout(loadTimer);
       current.dataset.state = 'ready';
+      sceneReady();
     }
   });
-  for (const scene of scenes) {
-    scene.querySelector('.hill-error button')?.addEventListener('click', () => {
-      current.dataset.state = 'loading';
+  const flight = document.querySelector('.scene-flight');
+  const veil = flight.querySelector('.scene-veil');
+  const animator = import('{{ (resources.Get "js/about-swallow.js" | minify | fingerprint).RelPermalink }}')
+    .catch(() => null);
+  let target = fruit, phase = 'idle', fade, bird;
+  onAppleReady = () => { if (current === fruit) sceneReady(); };
+
+  function shade(to, duration, done) {
+    const from = getComputedStyle(veil).opacity;
+    if (fade) {
+      fade.onfinish = null;
+      fade.cancel();
+    }
+    veil.style.opacity = to;
+    fade = veil.animate({ opacity: [from, String(to)] }, {
+      duration: reduced.matches ? 0 : duration, easing: 'ease-in-out'
+    });
+    fade.onfinish = done;
+  }
+
+  function reveal(duration) {
+    phase = 'reveal';
+    shade(0, duration, () => {
+      bird?.stop();
+      bird = null;
+      flight.hidden = true;
+      frame?.contentWindow.postMessage('about-scene:play', '*');
+      current.inert = false;
+      phase = 'idle';
+      controls.removeAttribute('aria-busy');
+      controls.querySelector('[role=status]').textContent = current.getAttribute('aria-label');
+    });
+  }
+
+  function sceneReady() {
+    if (phase !== 'loading') return;
+    phase = 'ready';
+    if (bird) bird.ready();
+    else reveal(240);
+  }
+
+  function switchScene() {
+    current.hidden = true;
+    if (current !== fruit) closeFrame();
+    current = target;
+    current.inert = true;
+    current.hidden = false;
+    phase = 'loading';
+    if (current !== fruit) {
       openFrame();
-    });
+    } else if (apple.loaded && !apple.hidden) {
+      resetView();
+      apple.jumpCameraToGoal();
+      revealApple();
+    } else if (apple.hidden || preview.classList.contains('is-ready')) {
+      sceneReady();
+    }
   }
 
-  let motion, direction;
-  async function slide(entering) {
-    if (reduced.matches) return entering;
-    const offscreen = 'translateX(' + (entering ? direction : -direction) * 100 + '%)';
-    motion = current.animate({
-      transform: entering ? [offscreen, 'none'] : ['none', offscreen]
-    }, {
-      duration: entering ? 510 : 340,
-      easing: entering ? 'cubic-bezier(.16,1,.3,1)' : 'cubic-bezier(.55,0,.85,.45)'
-    });
-    await motion.finished;
-    const centered = entering === (motion.playbackRate > 0);
-    motion = null;
-    return centered;
-  }
-
-  controls.hidden = false;
-  controls.addEventListener('click', async event => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    const requested = Number(button.dataset.direction);
-    if (motion) {
-      if (direction !== requested) {
-        direction = requested;
-        motion.reverse();
-      }
+  function goTo(scene) {
+    target = scene;
+    if (phase === 'cover' && current === target) {
+      reveal(160);
       return;
     }
-    direction = requested;
-    controls.setAttribute('aria-busy', 'true');
+    // A new destination under an opaque veil can reuse the same uninterrupted flight.
+    if (phase === 'loading') {
+      switchScene();
+      return;
+    }
+    phase = 'cover';
     current.inert = true;
-    let centered = await slide(false);
-    while (!centered) {
-      current.hidden = true;
-      if (current !== fruit) closeFrame();
-      current = scenes[(scenes.indexOf(current) + direction + scenes.length) % scenes.length];
-      current.inert = true;
-      current.hidden = false;
-      if (current === fruit && apple.loaded && !apple.hidden) {
-        resetView();
-        apple.jumpCameraToGoal();
-        preview.style.setProperty('--fill', '12%');
-        preview.classList.remove('is-ready');
-      }
-      centered = await slide(true);
-    }
-    if (current !== fruit && !frame && current.dataset.state === 'loading') openFrame();
-    if (current === fruit && apple.loaded) {
-      preview.style.setProperty('--fill', '86%');
-      revealApple();
-    }
-    current.inert = false;
-    controls.removeAttribute('aria-busy');
-    controls.querySelector('[role=status]').textContent = current.getAttribute('aria-label');
+    controls.setAttribute('aria-busy', 'true');
+    flight.hidden = false;
+    bird?.stop();
+    bird = null;
+    animator.then(module => {
+      if (!module || (phase !== 'cover' && phase !== 'loading') || bird) return;
+      bird = module.startSwallow(flight, reduced, duration => {
+        if (phase === 'ready') reveal(duration);
+      });
+    });
+    shade(1, 240, switchScene);
+  }
+
+  for (const scene of scenes) {
+    scene.querySelector('.hill-error button')?.addEventListener('click', () => goTo(scene));
+  }
+  controls.hidden = false;
+  controls.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const index = scenes.indexOf(target) + Number(button.dataset.direction);
+    const next = scenes[(index + scenes.length) % scenes.length];
+    if (target === current || next === current) goTo(next);
   });
 </script>
 {{- end }}

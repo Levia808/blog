@@ -12,7 +12,7 @@
     display: none;
   }
   .landscape-scene:not([hidden]) ~ .scene-nav-edge { display: block; }
-  body:has(.landscape-scene:not([hidden])):not(.scene-nav-open):not(:has(.scene-nav-edge:focus))
+  body:has(:is(.landscape-scene, .scene-flight):not([hidden])):not(.scene-nav-open):not(:has(.scene-nav-edge:focus))
     :is(#siteHeader, #siteHeaderMobile, .pwa-app-header):not(:focus-within) {
     translate: 0 calc(-100% - 1px);
     transition-duration: .24s, .18s, .18s;
@@ -65,38 +65,23 @@
     height: 100%;
     pointer-events: none;
     opacity: .001;
-    transition: opacity .46s ease-out;
   }
   .landscape-scene[data-state="ready"] iframe { pointer-events: auto; opacity: 1; }
-  .hill-loader {
-    width: min(70cqw, 65cqh, 420px);
-    color: var(--swiss-ink);
-    transition: opacity .3s ease-out;
+  .scene-flight, .scene-veil {
+    position: absolute;
+    inset: 0;
     pointer-events: none;
   }
-  .landscape-scene:not([data-state="loading"]) .hill-loader { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
-  .landscape-scene:not([data-state="loading"]) .hill-loader * { animation: none; }
-  .autumn-leaf {
-    transform-origin: 200px 104px;
-    animation: leaf-drift 2.8s ease-in-out infinite alternate;
-  }
-  @keyframes leaf-drift {
-    from { transform: translate(-14px, -6px) rotate(-14deg); }
-    to { transform: translate(14px, 4px) rotate(12deg); }
-  }
-  .atrium-light { animation: atrium-glow 2.8s ease-in-out infinite alternate; }
-  @keyframes atrium-glow { from { opacity: .2; } to { opacity: 1; } }
-  .hill-sun { animation: hillside-day 2.8s ease-in-out infinite alternate; }
-  .hill-wind { animation: hillside-wind 3s linear infinite; stroke-dasharray: 22 78; }
-  @keyframes hillside-day { from { transform: translate(-23px, 19px); } to { transform: translate(35px, -7px); } }
-  @keyframes hillside-wind { to { stroke-dashoffset: -100; } }
+  .scene-flight { overflow: clip; }
+  .scene-veil { background: #fff; opacity: 0; }
+  .scene-flight canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  [data-theme="dark"] .scene-veil { background: #000; }
   .hill-error { display: none; text-align: center; }
   .hill-error button { padding: 10px 18px; color: inherit; border: 1px solid var(--swiss-line-strong); background: var(--swiss-bg); cursor: pointer; }
   .landscape-scene[data-state="error"] .hill-error { display: block; }
   @media (prefers-reduced-motion: reduce) {
-    .scene-controls svg, .landscape-scene iframe,
+    .scene-controls svg,
     body :is(#siteHeader, #siteHeaderMobile, .pwa-app-header) { transition: none !important; }
-    .hill-wind, .hill-sun, .autumn-leaf, .atrium-light { animation: none; }
   }
 </style>
 {{- $landscapes := slice
@@ -107,8 +92,13 @@
   {{- $source := resources.Get (printf "about/%s.html" .slug) -}}
   {{- $bridge := partial .style . | string -}}
   {{- $page := $source.Content -}}
-  {{- if ne .id "atrium" -}}
-    {{- $bridge = printf "%s%s" $bridge (partial "about-frame.html" .) -}}
+  {{- $bridge = printf "%s%s" $bridge (partial "about-frame.html" .) -}}
+  {{- if eq .id "atrium" -}}
+    {{- /* Keep the atrium's own asynchronous startup and first-frame signal. */ -}}
+    {{- $loop := "s.setAnimationLoop(R=>{" -}}
+    {{- if ne (strings.Count $loop $page) 1 }}{{ errorf "Check The Luminous Atrium's render loop" }}{{ end -}}
+    {{- $page = replace $page $loop (printf "%sif(holdingScene && document.body.dataset.ready==='true')return;" $loop) -}}
+  {{- else -}}
     {{- /* Scope frame reporting to the supplied module, away from browser-injected scripts. */ -}}
     {{- $module := `<script type="module">` -}}
     {{- $page = replace $page $module (printf "%s\nbootScene(requestAnimationFrame => {\n" $module) -}}
@@ -121,38 +111,15 @@
   {{- end -}}
   {{- $scene := resources.FromString (printf "scenes/%s.html" .slug) (replace $page "</head>" (printf "%s</head>" $bridge)) | fingerprint -}}
 <div class="about-scene landscape-scene" id="{{ .id }}-scene" role="group" aria-label="{{ .label }}" data-title="{{ .label }} · {{ .title }}" data-src="{{ $scene.RelPermalink }}" data-state="loading" hidden>
-  <svg class="hill-loader" viewBox="0 0 400 200" stroke="currentColor" stroke-width="1.35" fill="none" stroke-linejoin="round" role="img" aria-label="正在载入{{ .label }}">
-    {{ if eq .id "atrium" }}
-    <path d="M54 164H346 M115 164V62L200 25 285 62V164 M115 62H285 M135 164V72H265V164 M162 164V112A38 38 0 0 1 238 112V164"/>
-    <g class="atrium-light" stroke="#c89541">
-      <path d="M201 26L149 156H189L221 35Z" fill="#c89541" fill-opacity=".18" stroke="none"/>
-      <circle cx="190" cy="108" r="2"/><circle cx="209" cy="131" r="1.5"/><circle cx="168" cy="142" r="1"/>
-    </g>
-    <path d="M93 164Q92 138 68 126Q93 126 93 150Q94 119 107 113Q112 128 93 150 M303 164Q304 132 334 118Q335 139 303 150Q302 130 290 126Q286 141 303 154"/>
-    <path opacity=".45" d="M115 164L70 181H330L285 164 M163 164L141 181 M238 164L260 181"/>
-    {{ else if eq .id "autumn" }}
-    <path d="M28 126 Q76 100 113 110 L140 121 M259 117 Q316 84 375 122 M84 110 V73 M74 101 L84 75 L94 101 M302 102 V56 M287 98 L302 58 L317 98 M327 101 V71 M317 97 L327 72 L337 97"/>
-    <g class="autumn-leaf">
-      <path fill="#d97840" stroke="none" d="M200 46 210 66 219 62 215 86 229 75 232 81 248 77 241 92 247 95 219 114 223 122 201 119 179 122 182 114 154 95 160 92 153 77 169 81 172 75 186 86 181 62 190 66Z"/>
-      <path d="M200 134V68 M175 93L200 112 225 93"/>
-    </g>
-    <path d="M46 137H154 M246 137H354 M118 160H282" opacity=".4"/>
-    <ellipse class="hill-wind" pathLength="100" cx="200" cy="139" rx="94" ry="10"/>
-    {{ else }}
-    <circle class="hill-sun" cx="144" cy="56" r="19" fill="#d97840" stroke="none"/>
-    <path d="M9 147 Q112 96 191 105 L191 83 L211 64 L245 71 L263 92 V111 Q329 122 391 154 M191 83 L232 91 L245 71 M232 91 V110 L191 105 M232 110 L263 111 M210 107 V92 L220 94 V109"/>
-    <path opacity=".55" d="M36 156 Q129 109 204 113 Q255 116 316 145 M75 164 Q131 129 185 127 T290 159 M121 170 Q193 123 260 170"/>
-    <path class="hill-wind" pathLength="100" d="M16 105 Q105 40 174 80 T385 113" stroke-width="1" opacity=".6"/>
-    <path class="hill-wind" pathLength="100" style="animation-delay:-1.25s" d="M32 90 Q102 48 193 65 T365 90" opacity=".4"/>
-    <path d="M106 114 V77 M98 105 L106 87 L114 105 M102 93 L106 82 L110 93 M307 122 V92 M300 115 L307 99 L314 115"/>
-    {{ end }}
-  </svg>
   <div class="hill-error" role="alert">
     <p>{{ .label }}未能载入，请检查网络或浏览器的硬件加速设置。</p>
     <button type="button">重新加载</button>
   </div>
 </div>
 {{ end }}
+<div class="scene-flight" aria-hidden="true" hidden>
+  <div class="scene-veil"></div>
+</div>
 <div class="scene-nav-edge" tabindex="-1"></div>
 <div class="scene-controls" role="group" aria-label="切换场景" hidden>
   <button type="button" data-direction="-1" aria-label="上一个场景" title="上一个场景">

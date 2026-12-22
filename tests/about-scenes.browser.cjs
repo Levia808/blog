@@ -30,24 +30,61 @@ const assert = require('node:assert/strict');
     const navShown = () => page.waitForFunction(() => document.querySelector('#siteHeader').getBoundingClientRect().top === 0);
     const navHidden = () => page.waitForFunction(() => document.querySelector('#siteHeader').getBoundingClientRect().bottom <= 0);
     await navShown();
-    for (const scene of [fruit, hill]) {
-      await next.click();
-      await scene.evaluate(async el => {
-        while (!el.getAnimations().some(a => a.currentTime > 65)) {
-          await new Promise(requestAnimationFrame);
-        }
-      });
-      await previous.evaluate(button => button.click());
-      await idle.waitFor();
-      assert.ok(await fruit.isVisible());
-      assert.equal(await hill.locator('iframe').count(), 0);
-    }
+    const flight = page.locator('.scene-flight');
+    const veil = flight.locator('.scene-veil');
+    const bird = flight.locator('canvas');
+    await next.click();
+    await page.waitForFunction(() => {
+      const opacity = +getComputedStyle(document.querySelector('.scene-veil')).opacity;
+      return opacity > .05 && opacity < 1;
+    });
+    await previous.evaluate(button => button.click());
+    await idle.waitFor();
+    assert.ok(await fruit.isVisible());
+    assert.ok(await flight.isHidden());
+    assert.equal(await hill.locator('iframe').count(), 0);
+
     await next.evaluate(button => { button.click(); button.click(); });
     assert.ok(await fruit.isVisible());
     assert.ok(await hill.isHidden());
-    await hill.locator('.hill-loader').waitFor({ state: 'visible' });
-    assert.ok(await fruit.isHidden());
+    await bird.waitFor({ state: 'visible' });
     await hill.locator('iframe').waitFor({ state: 'attached' });
+    assert.ok(await fruit.isHidden());
+    assert.equal(await veil.evaluate(el => getComputedStyle(el).opacity), '1');
+    assert.ok(await hill.evaluate(el => el.inert));
+    assert.deepEqual(await flight.boundingBox(), { x: 0, y: 0, width: 1050, height: 710 });
+    // The held request outlasts the entrance and a lap. The same bird must keep flying.
+    const positions = await bird.evaluate(async el => {
+      const buffer = document.createElement('canvas');
+      buffer.width = 105;
+      buffer.height = 71;
+      const ctx = buffer.getContext('2d', { willReadFrequently: true });
+      const samples = [];
+      const start = performance.now();
+      while (performance.now() - start < 3400) {
+        ctx.clearRect(0, 0, 105, 71);
+        ctx.drawImage(el, 0, 0, 105, 71);
+        const pixels = ctx.getImageData(0, 0, 105, 71).data;
+        let x = 0, y = 0, mass = 0;
+        for (let i = 0; i < pixels.length / 4; i++) {
+          const alpha = pixels[i * 4 + 3];
+          x += (i % 105) * alpha;
+          y += Math.floor(i / 105) * alpha;
+          mass += alpha;
+        }
+        if (mass) samples.push([x / mass, y / mass, mass]);
+        await new Promise(resolve => setTimeout(resolve, 70));
+      }
+      return samples;
+    });
+    assert.ok(positions.length > 10);
+    assert.ok(positions[0][0] > 65);
+    const xs = positions.map(p => p[0]), ys = positions.map(p => p[1]);
+    assert.ok(Math.min(...xs) < 40 && Math.max(...xs) > 65);
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 10);
+    const weights = positions.map(p => p[2]);
+    assert.ok(Math.max(...weights) > Math.min(...weights) * 2);
+    assert.equal(await veil.evaluate(el => getComputedStyle(el).opacity), '1');
     await navHidden();
     const bounds = await hill.boundingBox();
     assert.equal(bounds.y, 0);
@@ -70,7 +107,13 @@ const assert = require('node:assert/strict');
     await nav.locator('.nf-logo').focus();
     await navShown();
     await previous.click();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.scene-veil');
+      return el.style.opacity === '0' && +getComputedStyle(el).opacity > 0;
+    });
     await idle.waitFor();
+    assert.ok(await flight.isHidden());
+    assert.equal(await bird.count(), 0);
     await navShown();
     release();
     assert.equal(await hill.locator('iframe').count(), 0);
@@ -91,10 +134,12 @@ const assert = require('node:assert/strict');
     });
     await next.click();
     await storageError;
+    await idle.waitFor();
     await page.waitForFunction(() => document.querySelector('#hill-scene').dataset.state !== 'loading');
     assert.equal(await hill.getAttribute('data-state'), 'ready');
     const scene = page.frameLocator('#hill-scene iframe');
     await scene.locator('#clockButton').waitFor({ state: 'visible' });
+    await page.frames().find(frame => frame.url().includes('quiet-hillside')).waitForFunction(() => !holdingScene);
     assert.ok(await scene.locator('body > h1').isHidden());
     await scene.locator('canvas').evaluate(canvas => canvas.dispatchEvent(new Event('webglcontextlost')));
     await hill.locator('.hill-error').waitFor({ state: 'visible' });
@@ -112,6 +157,7 @@ const assert = require('node:assert/strict');
     await page.mouse.move(230, 190);
     await navHidden();
     const lake = page.frameLocator('#autumn-scene iframe');
+    await page.frames().find(frame => frame.url().includes('autumn-haven')).waitForFunction(() => !holdingScene);
     assert.ok(await lake.locator('main > header').isHidden());
     await lake.locator('#camera').click();
     await lake.locator('#shots').waitFor({ state: 'visible' });
@@ -123,6 +169,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.about-scene iframe').count(), 1);
     const garden = page.frameLocator('#atrium-scene iframe');
     assert.equal(await garden.locator('body').getAttribute('data-ready'), 'true');
+    await page.frames().find(frame => frame.url().includes('luminous-atrium')).waitForFunction(() => !holdingScene);
     await garden.locator('#settings').click();
     await garden.locator('#view').selectOption({ index: 1 });
     await garden.locator('#close').click();

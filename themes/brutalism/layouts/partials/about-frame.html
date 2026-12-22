@@ -1,4 +1,10 @@
 <script>
+  // Give the GPU back to the flight once the first scene frame has been painted.
+  let holdingScene = window !== parent;
+  window.addEventListener('message', event => {
+    if (event.source === parent && event.data === 'about-scene:play') holdingScene = false;
+  });
+  {{ if ne .id "atrium" }}
   function bootScene(start) {
     const canvas = document.querySelector('canvas');
     const report = state => parent.postMessage('about-scene:' + state, '*');
@@ -9,7 +15,8 @@
     canvas.addEventListener('webglcontextlost', fail, { once: true });
     let firstFrame = true;
     try {
-      start(draw => requestAnimationFrame(time => {
+      start(draw => requestAnimationFrame(function render(time) {
+        if (!firstFrame && holdingScene) return requestAnimationFrame(render);
         try {
           draw(time);
           if (firstFrame) {
@@ -26,4 +33,5 @@
       fail(error);
     }
   }
+  {{ end }}
 </script>
