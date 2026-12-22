@@ -76,6 +76,26 @@ const assert = require('node:assert/strict');
     await page.locator('.apple-preview').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('.scene-controls [role=status]').textContent(), '红苹果');
     assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth), 1050);
+
+    // Extension scripts can raise SecurityError while the sandboxed scene renders normally.
+    await page.unroute('**/scenes/quiet-hillside.*.html');
+    const storageError = page.waitForEvent('pageerror', {
+      predicate: error => error.message.includes('sessionStorage')
+    });
+    await page.addInitScript(() => {
+      if (window !== top) {
+        document.addEventListener('DOMContentLoaded', () => { void window.sessionStorage; });
+      }
+    });
+    await next.click();
+    await storageError;
+    await page.waitForFunction(() => document.querySelector('#hill-scene').dataset.state !== 'loading');
+    assert.equal(await hill.getAttribute('data-state'), 'ready');
+    const scene = page.frameLocator('#hill-scene iframe');
+    await scene.locator('#clockButton').waitFor({ state: 'visible' });
+    await scene.locator('canvas').evaluate(canvas => canvas.dispatchEvent(new Event('webglcontextlost')));
+    await hill.locator('.hill-error').waitFor({ state: 'visible' });
+    assert.equal(await hill.locator('iframe').count(), 0);
   } finally {
     await browser.close();
   }

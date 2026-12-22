@@ -18,14 +18,29 @@
   }
 </style>
 <script>
-  function reportScene(state) {
-    parent.postMessage('quiet-hillside:' + state, '*');
-  }
-  window.addEventListener('error', () => reportScene('error'), { once: true });
-  window.addEventListener('DOMContentLoaded', () => {
+  function bootHillside(start) {
     const canvas = document.querySelector('canvas');
-    canvas.addEventListener('webglcontextlost', () => reportScene('error'));
-    // The scene schedules its first draw during module initialization.
-    requestAnimationFrame(() => requestAnimationFrame(() => reportScene('ready')));
-  });
+    const report = state => parent.postMessage('quiet-hillside:' + state, '*');
+    const fail = error => {
+      console.error('The Quiet Hillside', error);
+      report('error');
+    };
+    canvas.addEventListener('webglcontextlost', fail, { once: true });
+    let firstFrame = true;
+    try {
+      start(draw => requestAnimationFrame(time => {
+        try {
+          draw(time);
+          if (firstFrame) {
+            firstFrame = false;
+            report('ready');
+          }
+        } catch (error) {
+          fail(error);
+        }
+      }));
+    } catch (error) {
+      fail(error);
+    }
+  }
 </script>

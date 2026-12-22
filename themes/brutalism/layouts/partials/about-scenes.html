@@ -1,6 +1,10 @@
 {{- $source := resources.Get "about/quiet-hillside.html" -}}
 {{- $bridge := partial "about-hillside.html" . | string -}}
-{{- $scene := resources.FromString "scenes/quiet-hillside.html" (replace $source.Content "</head>" (printf "%s</head>" $bridge)) | fingerprint -}}
+{{- /* Scope the frame callback to the supplied module. Never intercept scripts injected by the browser. */ -}}
+{{- $module := `<script type="module">` -}}
+{{- $page := replace $source.Content $module (printf "%s\nbootHillside(requestAnimationFrame => {\n" $module) -}}
+{{- $page = replace $page "</script>" "\n});\n</script>" -}}
+{{- $scene := resources.FromString "scenes/quiet-hillside.html" (replace $page "</head>" (printf "%s</head>" $bridge)) | fingerprint -}}
 <style>
   /* Keep the canvas at a constant size while the header moves over it. */
   #main:has(#hill-scene:not([hidden])) { padding-top: 0; }
