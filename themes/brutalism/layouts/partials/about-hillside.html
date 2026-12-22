@@ -1,5 +1,6 @@
 {{/* Adapt the standalone scene inside its sandbox, leaving the supplied file intact. */}}
 <style>
+  body > h1 { display: none; }
   body { --edge: max(28px, env(safe-area-inset-left)); --foot: 25px; }
   #clockButton, #settings, section, aside { right: auto; left: var(--edge); }
   #clockButton, #settings { bottom: var(--foot); }

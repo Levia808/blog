@@ -1,0 +1,27 @@
+<style>
+  /* Keep the bottom of the settings panel clear of the outer scene arrows. */
+  :root:not(:fullscreen) section { max-height: calc(100dvh - 106px - env(safe-area-inset-top)); }
+  @media (max-width: 768px) {
+    :root:not(:fullscreen) section { max-height: calc(100dvh - 158px - env(safe-area-inset-top)); }
+  }
+</style>
+<script>
+  // The atrium creates its canvas asynchronously and marks the first rendered frame itself.
+  const reportAtrium = state => parent.postMessage('about-scene:' + state, '*');
+  document.addEventListener('webglcontextlost', event => {
+    if (event.target.matches('#stage canvas')) reportAtrium('error');
+  }, true);
+  document.addEventListener('DOMContentLoaded', () => {
+    const opening = document.getElementById('opening');
+    const check = () => {
+      if (document.body.dataset.ready === 'true') reportAtrium('ready');
+      else if (!opening.querySelector('progress')) reportAtrium('error');
+      else return;
+      observer.disconnect();
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { attributeFilter: ['data-ready'] });
+    observer.observe(opening, { childList: true });
+    check();
+  });
+</script>

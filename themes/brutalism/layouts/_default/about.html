@@ -182,7 +182,8 @@
     frame.allowFullscreen = true;
     frame.src = current.dataset.src;
     current.prepend(frame);
-    loadTimer = setTimeout(frameFailed, 30000);
+    // The atrium embeds its textures and geometry in the 15 MB document.
+    loadTimer = setTimeout(frameFailed, current.id === 'atrium-scene' ? 120000 : 30000);
   }
   window.addEventListener('message', event => {
     if (!frame || event.source !== frame.contentWindow) return;
