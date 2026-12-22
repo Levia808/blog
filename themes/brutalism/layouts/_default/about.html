@@ -5,7 +5,17 @@
     display: grid;
     place-items: center;
     container-type: size;
+    overflow: clip;
     background: var(--swiss-bg);
+  }
+  .about-scene {
+    grid-area: 1 / 1;
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100cqw;
+    height: 100cqh;
+    overflow: clip;
   }
   #apple, .apple-preview {
     grid-area: 1 / 1;
@@ -55,6 +65,7 @@
     .apple-preview.is-loading svg, .apple-trace { animation: none; }
   }
 </style>
+<div class="about-scene" id="apple-scene" aria-label="红苹果" role="group">
 <model-viewer id="apple" src="{{ "models/apple/apple.glb" | relURL }}"
   alt="一颗带梗的红苹果，可拖动或用方向键旋转，滚轮或双指缩放，双击复位"
   camera-controls touch-action="none" disable-pan disable-tap interaction-prompt="none"
@@ -79,6 +90,8 @@
   </svg>
   <img src="{{ "models/apple/apple.webp" | relURL }}" alt="一颗带梗的红苹果" fetchpriority="high" draggable="false">
 </div>
+</div>
+{{ partial "about-scenes.html" . }}
 <script type="module" async>
   const apple = document.getElementById('apple');
   const preview = document.querySelector('.apple-preview');
@@ -94,12 +107,13 @@
   apple.addEventListener('progress', ({ detail }) => {
     preview.style.setProperty('--fill', (12 + detail.totalProgress * 74) + '%');
   });
-  apple.addEventListener('poster-dismissed', () => {
+  function revealApple() {
     if (apple.hidden) return;
     apple.removeAttribute('aria-busy');
     preview.setAttribute('aria-hidden', 'true');
     preview.classList.add('is-ready');
-  }, { once: true });
+  }
+  apple.addEventListener('poster-dismissed', revealApple, { once: true });
 
   // Keep the 50.4 mm bounding sphere inside the horizontal field at maximum zoom.
   new ResizeObserver(([{ contentRect: { width, height } }]) => {
@@ -125,5 +139,118 @@
   } else {
     showPoster();
   }
+
+  const controls = document.querySelector('.scene-controls');
+  const fruit = document.getElementById('apple-scene');
+  const hill = document.getElementById('hill-scene');
+  const edge = document.querySelector('.scene-nav-edge');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let current = fruit;
+  let frame, loadTimer;
+
+  function hideNavigation() {
+    document.body.classList.remove('scene-nav-open');
+  }
+  const headers = Array.from(document.querySelectorAll('#siteHeader, #siteHeaderMobile, .pwa-app-header'));
+  document.addEventListener('pointermove', event => {
+    if (hill.hidden || event.pointerType !== 'mouse' || event.buttons) return;
+    const overNav = headers.some(header => header.contains(event.target));
+    const inReach = event.target === edge && headers.some(header => event.clientY < header.offsetHeight);
+    document.body.classList.toggle('scene-nav-open', overNav || inReach);
+  }, { passive: true });
+  edge.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse') event.preventDefault();
+  });
+  document.documentElement.addEventListener('pointerleave', hideNavigation);
+  window.addEventListener('blur', hideNavigation);
+
+  function closeHill() {
+    hideNavigation();
+    clearTimeout(loadTimer);
+    frame?.remove();
+    frame = null;
+    hill.dataset.state = 'loading';
+  }
+  function hillFailed() {
+    closeHill();
+    hill.dataset.state = 'error';
+  }
+  function openHill() {
+    frame = document.createElement('iframe');
+    frame.title = '寂静山丘 · The Quiet Hillside';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.allowFullscreen = true;
+    frame.src = hill.dataset.src;
+    hill.prepend(frame);
+    loadTimer = setTimeout(hillFailed, 30000);
+  }
+  window.addEventListener('message', event => {
+    if (!frame || event.source !== frame.contentWindow) return;
+    if (event.data === 'quiet-hillside:error') hillFailed();
+    if (event.data === 'quiet-hillside:ready') {
+      clearTimeout(loadTimer);
+      hill.dataset.state = 'ready';
+    }
+  });
+  hill.querySelector('button').addEventListener('click', () => {
+    hill.dataset.state = 'loading';
+    openHill();
+  });
+
+  let motion, direction;
+  async function slide(entering) {
+    if (reduced.matches) return entering;
+    const offscreen = 'translateX(' + (entering ? direction : -direction) * 100 + '%)';
+    motion = current.animate({
+      transform: entering ? [offscreen, 'none'] : ['none', offscreen]
+    }, {
+      duration: entering ? 510 : 340,
+      easing: entering ? 'cubic-bezier(.16,1,.3,1)' : 'cubic-bezier(.55,0,.85,.45)'
+    });
+    await motion.finished;
+    const centered = entering === (motion.playbackRate > 0);
+    motion = null;
+    return centered;
+  }
+
+  controls.hidden = false;
+  controls.addEventListener('click', async event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const requested = Number(button.dataset.direction);
+    if (motion) {
+      if (direction !== requested) {
+        direction = requested;
+        motion.reverse();
+      }
+      return;
+    }
+    direction = requested;
+    controls.setAttribute('aria-busy', 'true');
+    current.inert = true;
+    let centered = await slide(false);
+    while (!centered) {
+      current.hidden = true;
+      if (current === hill) closeHill();
+      current = current === fruit ? hill : fruit;
+      current.inert = true;
+      current.hidden = false;
+      if (current === fruit && apple.loaded && !apple.hidden) {
+        resetView();
+        apple.jumpCameraToGoal();
+        preview.style.setProperty('--fill', '12%');
+        preview.classList.remove('is-ready');
+      }
+      centered = await slide(true);
+    }
+    if (current === hill && !frame && hill.dataset.state === 'loading') openHill();
+    if (current === fruit && apple.loaded) {
+      preview.style.setProperty('--fill', '86%');
+      revealApple();
+    }
+    current.inert = false;
+    controls.removeAttribute('aria-busy');
+    controls.querySelector('[role=status]').textContent = current.getAttribute('aria-label');
+  });
 </script>
 {{- end }}

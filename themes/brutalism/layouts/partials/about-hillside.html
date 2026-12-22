@@ -1,0 +1,31 @@
+{{/* Adapt the standalone scene inside its sandbox, leaving the supplied file intact. */}}
+<style>
+  body { --edge: max(28px, env(safe-area-inset-left)); --foot: 25px; }
+  #clockButton, #settings, section, aside { right: auto; left: var(--edge); }
+  #clockButton, #settings { bottom: var(--foot); }
+  #clockButton { left: calc(var(--edge) + 56px); }
+  section, aside {
+    bottom: calc(var(--foot) + 58px);
+    max-height: calc(100dvh - var(--foot) - 72px);
+  }
+  #guide { bottom: calc(var(--foot) + 56px); }
+  @media (max-width: 768px) {
+    body { --edge: max(16px, env(safe-area-inset-left)); --foot: 78px; }
+  }
+  @media (max-width: 360px) {
+    #clockButton { padding: 0 10px; }
+    #clockButton svg { display: none; }
+  }
+</style>
+<script>
+  function reportScene(state) {
+    parent.postMessage('quiet-hillside:' + state, '*');
+  }
+  window.addEventListener('error', () => reportScene('error'), { once: true });
+  window.addEventListener('DOMContentLoaded', () => {
+    const canvas = document.querySelector('canvas');
+    canvas.addEventListener('webglcontextlost', () => reportScene('error'));
+    // The scene schedules its first draw during module initialization.
+    requestAnimationFrame(() => requestAnimationFrame(() => reportScene('ready')));
+  });
+</script>

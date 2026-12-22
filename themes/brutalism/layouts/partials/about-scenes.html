@@ -1,0 +1,118 @@
+{{- $source := resources.Get "about/quiet-hillside.html" -}}
+{{- $bridge := partial "about-hillside.html" . | string -}}
+{{- $scene := resources.FromString "scenes/quiet-hillside.html" (replace $source.Content "</head>" (printf "%s</head>" $bridge)) | fingerprint -}}
+<style>
+  /* Keep the canvas at a constant size while the header moves over it. */
+  #main:has(#hill-scene:not([hidden])) { padding-top: 0; }
+  body :is(#siteHeader, #siteHeaderMobile, .pwa-app-header) {
+    transition: translate .32s cubic-bezier(.22,.7,.24,1), background-color .18s, border-color .18s;
+  }
+  .scene-nav-edge {
+    grid-area: 1 / 1;
+    place-self: start stretch;
+    position: relative;
+    height: calc(18px + env(safe-area-inset-top));
+    display: none;
+  }
+  #hill-scene:not([hidden]) + .scene-nav-edge { display: block; }
+  body:has(#hill-scene:not([hidden])):not(.scene-nav-open):not(:has(.scene-nav-edge:focus))
+    :is(#siteHeader, #siteHeaderMobile, .pwa-app-header):not(:focus-within) {
+    translate: 0 calc(-100% - 1px);
+    transition-duration: .24s, .18s, .18s;
+  }
+  /* Let the parent see the first move out of the header before the iframe takes over. */
+  .scene-nav-open .scene-nav-edge { height: 100%; }
+  .scene-controls {
+    grid-area: 1 / 1;
+    place-self: end;
+    position: relative;
+    display: flex;
+    margin: 0 max(28px, env(safe-area-inset-right)) 25px 0;
+    color: var(--swiss-ink);
+    background: color-mix(in srgb, var(--swiss-bg) 66%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--swiss-line);
+    border-radius: var(--swiss-radius);
+  }
+  .scene-controls button {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 46px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .scene-controls button + button { border-left: 1px solid var(--swiss-line); }
+  .scene-controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+  .scene-controls svg { transition: transform .2s var(--swiss-ease); }
+  .scene-controls [role=status] { position: absolute; clip-path: inset(50%); white-space: nowrap; }
+  @media (hover: hover) {
+    .scene-controls button:hover { background: color-mix(in srgb, var(--swiss-surface) 42%, transparent); }
+    .scene-controls button:first-child:hover svg { transform: translateX(-3px); }
+    .scene-controls button:last-of-type:hover svg { transform: translateX(3px); }
+  }
+  @media (max-width: 768px) {
+    .scene-controls { margin: 0 max(16px, env(safe-area-inset-right)) 78px 0; }
+    .scene-controls button { width: 46px; }
+  }
+  #hill-scene iframe {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: .001;
+    transition: opacity .46s ease-out;
+  }
+  #hill-scene[data-state="ready"] iframe { pointer-events: auto; opacity: 1; }
+  .hill-loader {
+    width: min(70cqw, 65cqh, 420px);
+    color: var(--swiss-ink);
+    transition: opacity .3s ease-out;
+    pointer-events: none;
+  }
+  #hill-scene:not([data-state="loading"]) .hill-loader { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+  #hill-scene:not([data-state="loading"]) .hill-loader * { animation: none; }
+  .hill-sun { animation: hillside-day 2.8s ease-in-out infinite alternate; }
+  .hill-wind { animation: hillside-wind 3s linear infinite; stroke-dasharray: 22 78; }
+  @keyframes hillside-day { from { transform: translate(-23px, 19px); } to { transform: translate(35px, -7px); } }
+  @keyframes hillside-wind { to { stroke-dashoffset: -100; } }
+  .hill-error { display: none; text-align: center; }
+  .hill-error button { padding: 10px 18px; color: inherit; border: 1px solid var(--swiss-line-strong); background: var(--swiss-bg); cursor: pointer; }
+  #hill-scene[data-state="error"] .hill-error { display: block; }
+  @media (prefers-reduced-motion: reduce) {
+    .scene-controls svg, #hill-scene iframe,
+    body :is(#siteHeader, #siteHeaderMobile, .pwa-app-header) { transition: none !important; }
+    .hill-wind, .hill-sun { animation: none; }
+  }
+</style>
+<div class="about-scene" id="hill-scene" role="group" aria-label="寂静山丘" data-src="{{ $scene.RelPermalink }}" data-state="loading" hidden>
+  <svg class="hill-loader" viewBox="0 0 400 200" stroke="currentColor" stroke-width="1.35" fill="none" stroke-linejoin="round" role="img" aria-label="正在载入寂静山丘">
+    <circle class="hill-sun" cx="144" cy="56" r="19" fill="#d97840" stroke="none"/>
+    <path d="M9 147 Q112 96 191 105 L191 83 L211 64 L245 71 L263 92 V111 Q329 122 391 154 M191 83 L232 91 L245 71 M232 91 V110 L191 105 M232 110 L263 111 M210 107 V92 L220 94 V109"/>
+    <path opacity=".55" d="M36 156 Q129 109 204 113 Q255 116 316 145 M75 164 Q131 129 185 127 T290 159 M121 170 Q193 123 260 170"/>
+    <path class="hill-wind" pathLength="100" d="M16 105 Q105 40 174 80 T385 113" stroke-width="1" opacity=".6"/>
+    <path class="hill-wind" pathLength="100" style="animation-delay:-1.25s" d="M32 90 Q102 48 193 65 T365 90" opacity=".4"/>
+    <path d="M106 114 V77 M98 105 L106 87 L114 105 M102 93 L106 82 L110 93 M307 122 V92 M300 115 L307 99 L314 115"/>
+  </svg>
+  <div class="hill-error" role="alert">
+    <p>山丘未能载入，请检查网络或浏览器的硬件加速设置。</p>
+    <button type="button">重新加载</button>
+  </div>
+</div>
+<div class="scene-nav-edge" tabindex="-1"></div>
+<div class="scene-controls" role="group" aria-label="切换场景" hidden>
+  <button type="button" data-direction="-1" aria-label="上一个场景" title="上一个场景">
+    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+  </button>
+  <button type="button" data-direction="1" aria-label="下一个场景" title="下一个场景">
+    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+  </button>
+  <span role="status">红苹果</span>
+</div>
