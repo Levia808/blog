@@ -295,6 +295,14 @@ const assert = require('node:assert/strict');
     const lake = page.frameLocator('#autumn-scene iframe');
     await page.frames().find(frame => frame.url().includes('autumn-haven')).waitForFunction(() => !holdingScene);
     assert.ok(await lake.locator('main > header').isHidden());
+    // A selection in the parent can tint the entire iframe, including WebGL pixels.
+    // Sample an empty corner, out of the path of moving leaves and the navigation.
+    await next.focus();
+    const corner = () => page.screenshot({ clip: { x: 14, y: 120, width: 12, height: 12 } });
+    const original = await corner();
+    await page.keyboard.press('Control+a');
+    assert.ok(original.equals(await corner()), 'selecting the parent page must not tint the scene');
+    await page.evaluate(() => getSelection().removeAllRanges());
     const lakePanel = await openPanel(lake);
     const camera = await openPicker(lakePanel, '镜头');
     assert.equal(await camera.locator('[aria-selected=true]').textContent(), '初始视角');

@@ -8,7 +8,11 @@
     container-type: size;
     overflow: clip;
     background: var(--swiss-bg);
+    /* Parent-page selections can paint a gray highlight over an entire scene iframe. */
+    -webkit-user-select: none;
+    user-select: none;
   }
+  #main .about-scene iframe::selection { background: transparent; }
   .about-scene {
     grid-area: 1 / 1;
     position: relative;
