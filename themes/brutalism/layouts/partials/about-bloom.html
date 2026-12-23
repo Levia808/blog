@@ -1,0 +1,15 @@
+<script>
+  // The scene already knows the world height visible at its focal plane.
+  function panBloom(camera, target, dx, dy, height) {
+    const m = camera.matrixWorld.elements;
+    const scale = height / innerHeight;
+    const shift = (value, axis) =>
+      Math.max(-180, Math.min(180, value + (dy * m[axis + 4] - dx * m[axis]) * scale));
+    target.tx = shift(target.tx, 0);
+    target.ty = shift(target.ty, 1);
+    target.tz = shift(target.tz, 2);
+  }
+  document.addEventListener('contextmenu', event => {
+    if (event.target instanceof HTMLCanvasElement) event.preventDefault();
+  });
+</script>

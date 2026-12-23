@@ -1,0 +1,52 @@
+{{/* Inside the viewer's own document so sliders, audio and pointer gestures keep their native handlers. */}}
+<style>{{ (resources.Get "css/about-panel.css" | minify).Content | safeCSS }}</style>
+<div id="scene-panel" role="region" aria-label="场景设置" inert>
+  <div class="panel-main">
+    <div class="panel-top">
+      <strong>场景设置</strong>
+      <button class="panel-close" type="button" aria-label="关闭设置" title="关闭设置 (Esc)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      </button>
+    </div>
+    <div class="panel-fields">
+      {{ if eq .id "apple" }}
+        <label>自动环绕<input type="checkbox" id="apple-spin"></label>
+        <label><span>旋转速度</span><input type="range" id="apple-speed" min="2" max="30" step="1" value="10" disabled><output for="apple-speed">10°/s</output></label>
+      {{ end }}
+    </div>
+    <button class="panel-hide" type="button" title="隐藏控件 (H)">隐藏控件<span>轻触画面恢复</span></button>
+  </div>
+  {{ if ne .id "apple" }}
+    <div class="panel-submenu" inert>
+      <div class="panel-picker">
+        <div class="picker-heading">
+          <button class="picker-back" type="button" aria-label="返回场景设置" title="返回 (Esc)">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+          </button>
+          <strong id="picker-title"></strong>
+        </div>
+        <div id="picker-options" role="listbox" aria-labelledby="picker-title"></div>
+      </div>
+    </div>
+  {{ end }}
+</div>
+<script>
+(() => {
+  // Touch ranges don't retain :active. Leave capture, scrolling and value changes to the browser.
+  const panel = document.getElementById('scene-panel');
+  let sliding;
+  function finish(event) {
+    if (!sliding || (event.pointerId != null && sliding.pointerId !== event.pointerId)) return;
+    sliding.target.removeAttribute('data-sliding');
+    sliding = null;
+  }
+  panel.addEventListener('pointerdown', event => {
+    if (sliding || !event.isPrimary || event.button !== 0 || !event.target.matches('input[type="range"]:enabled')) return;
+    sliding = { target: event.target, pointerId: event.pointerId };
+    event.target.setAttribute('data-sliding', '');
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) {
+    window.addEventListener(name, finish);
+  }
+})();
+</script>

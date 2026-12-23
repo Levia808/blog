@@ -19,44 +19,7 @@
   }
   /* Let the parent see the first move out of the header before the iframe takes over. */
   .scene-nav-open .scene-nav-edge { height: 100%; }
-  .scene-controls {
-    grid-area: 1 / 1;
-    place-self: end;
-    position: relative;
-    display: flex;
-    margin: 0 max(28px, env(safe-area-inset-right)) 25px 0;
-    color: var(--swiss-ink);
-    background: color-mix(in srgb, var(--swiss-bg) 66%, transparent);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--swiss-line);
-    border-radius: var(--swiss-radius);
-  }
-  .scene-controls button {
-    display: grid;
-    place-items: center;
-    width: 50px;
-    height: 46px;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .scene-controls button + button { border-left: 1px solid var(--swiss-line); }
-  .scene-controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-  .scene-controls svg { transition: transform .2s var(--swiss-ease); }
-  .scene-controls [role=status] { position: absolute; clip-path: inset(50%); white-space: nowrap; }
-  @media (hover: hover) {
-    .scene-controls button:hover { background: color-mix(in srgb, var(--swiss-surface) 42%, transparent); }
-    .scene-controls button:first-child:hover svg { transform: translateX(-3px); }
-    .scene-controls button:last-of-type:hover svg { transform: translateX(3px); }
-  }
-  @media (max-width: 768px) {
-    .scene-controls { margin: 0 max(16px, env(safe-area-inset-right)) 78px 0; }
-    .scene-controls button { width: 46px; }
-  }
+  {{ (resources.Get "css/about-controls.css" | minify).Content | safeCSS }}
   .landscape-scene iframe {
     position: absolute;
     inset: 0;
@@ -80,14 +43,15 @@
   .hill-error button { padding: 10px 18px; color: inherit; border: 1px solid var(--swiss-line-strong); background: var(--swiss-bg); cursor: pointer; }
   .landscape-scene[data-state="error"] .hill-error { display: block; }
   @media (prefers-reduced-motion: reduce) {
-    .scene-controls svg,
     body :is(#siteHeader, #siteHeaderMobile, .pwa-app-header) { transition: none !important; }
   }
 </style>
+{{/* New scenes: see ABOUT-SCENE-UI-REFERENCE.md at the repository root. */}}
 {{- $landscapes := slice
     (dict "id" "hill" "slug" "quiet-hillside" "label" "寂静山丘" "title" "The Quiet Hillside" "style" "about-hillside.html")
     (dict "id" "autumn" "slug" "autumn-haven" "label" "秋日湖畔" "title" "Autumn Haven" "style" "about-autumn.html")
-    (dict "id" "atrium" "slug" "luminous-atrium" "label" "微光庭院" "title" "The Luminous Atrium" "style" "about-atrium.html") -}}
+    (dict "id" "atrium" "slug" "luminous-atrium" "label" "微光庭院" "title" "The Luminous Atrium" "style" "about-atrium.html")
+    (dict "id" "bloom" "slug" "bloom-signal" "label" "花与信号灯" "title" "Bloom Signal" "style" "about-bloom.html") -}}
 {{- range $landscapes -}}
   {{- $source := resources.Get (printf "about/%s.html" .slug) -}}
   {{- $bridge := partial .style . | string -}}
@@ -100,15 +64,42 @@
     {{- $page = replace $page $loop (printf "%sif(holdingScene && document.body.dataset.ready==='true')return;" $loop) -}}
   {{- else -}}
     {{- /* Scope frame reporting to the supplied module, away from browser-injected scripts. */ -}}
-    {{- $module := `<script type="module">` -}}
-    {{- $page = replace $page $module (printf "%s\nbootScene(requestAnimationFrame => {\n" $module) -}}
+    {{- $module := cond (eq .id "bloom") "<script>" `<script type="module">` -}}
+    {{- if or (ne (strings.Count $module $page) 1) (ne (strings.Count "</script>" $page) 1) -}}
+      {{- errorf "Check %s scene entry point" .title -}}
+    {{- end -}}
+    {{- $page = replace $page $module (printf "%s\nbootScene((requestAnimationFrame, failScene) => {\n" $module) -}}
     {{- $page = replace $page "</script>" "\n});\n</script>" -}}
+    {{- $edits := dict -}}
     {{- if eq .id "autumn" -}}
-      {{- /* Three.js setAnimationLoop schedules through its context instead of a bare RAF. */ -}}
-      {{- if ne (strings.Count ".setContext(self)" $page) 1 }}{{ errorf "Check Autumn Haven's animation context" }}{{ end -}}
-      {{- $page = replace $page ".setContext(self)" ".setContext({requestAnimationFrame,cancelAnimationFrame:window.cancelAnimationFrame.bind(window)})" -}}
+      {{- /* Keep the original capture, pinch and shot cancellation paths. Only primary taps can ripple.
+            Clone the target so panning never changes the home preset. */ -}}
+      {{- $edits = dict
+        ".setContext(self)" ".setContext({requestAnimationFrame,cancelAnimationFrame:window.cancelAnimationFrame.bind(window)})"
+        "let r={...Li},s={...Li}" "let r={...Li,target:Li.target.clone()},s={...Li}"
+        "n.yaw=pi.lerp(n.yaw,r.yaw,M)" "n.target.lerp(r.target,M),n.yaw=pi.lerp(n.yaw,r.yaw,M)"
+        "v.button===0&&(e.setPointerCapture(v.pointerId)," "(v.button===0||v.button===2)&&(e.setPointerCapture(v.pointerId),"
+        "p=f.size===1?" "p=v.button===0&&f.size===1?"
+        "if(p=null,h(),f.size===1)r.yaw-=" "if(p=null,h(),f.size===1&&v.buttons===2)panLake(i,r.target,w.x-M.x,w.y-M.y);else if(f.size===1)r.yaw-="
+      -}}
+    {{- else if eq .id "bloom" -}}
+      {{- /* Drop the original toolbar styles. Keep native damping, pinch zoom and keyboard input. */ -}}
+      {{- $page = replaceRE `(?s)#tools \{.*?</style>` "#tools{display:none}</style>" $page 1 -}}
+      {{- $edits = dict
+        `lk().catch(e=>{console.error(e),document.body.textContent="场景加载失败，请检查 WebGL 2 支持和贴图文件。"})` "lk().catch(failScene)"
+        "const o={x:0,y:0,zoom:1},r={...o}" "const home={x:0,y:0,zoom:1,tx:0,ty:0,tz:0},o={...home},r={...home}"
+        "Object.assign(r,{x:0,y:0,zoom:1})" "Object.assign(r,home)"
+        "R=o.x;Qn.position.set(" "R=o.x;s.set(12+o.tx,36+o.ty,o.tz);Qn.position.set("
+        "zn.onpointerdown=z=>{zn.setPointerCapture" "zn.onpointerdown=z=>{if(z.button!==0&&z.button!==2)return;zn.setPointerCapture"
+        "S?d(0,0,y()/g):d((D.x-z.x)" "S?d(0,0,y()/g):z.buttons===2?(panBloom(Qn,r,z.x-D.x,z.y-D.y,O/o.zoom),H()):d((D.x-z.x)"
+      -}}
+    {{- end -}}
+    {{- range $from, $to := $edits -}}
+      {{- if ne (strings.Count $from $page) 1 }}{{ errorf "Check %s scene integration at %q" $source.Name $from }}{{ end -}}
+      {{- $page = replace $page $from $to -}}
     {{- end -}}
   {{- end -}}
+  {{- $page = replace $page "</body>" (printf "%s</body>" (partial "about-scene-ui.html" .)) -}}
   {{- $scene := resources.FromString (printf "scenes/%s.html" .slug) (replace $page "</head>" (printf "%s</head>" $bridge)) | fingerprint -}}
 <div class="about-scene landscape-scene" id="{{ .id }}-scene" role="group" aria-label="{{ .label }}" data-title="{{ .label }} · {{ .title }}" data-src="{{ $scene.RelPermalink }}" data-state="loading" hidden>
   <div class="hill-error" role="alert">
@@ -121,12 +112,31 @@
   <div class="scene-veil"></div>
 </div>
 <div class="scene-nav-edge" tabindex="-1"></div>
-<div class="scene-controls" role="group" aria-label="切换场景" hidden>
-  <button type="button" data-direction="-1" aria-label="上一个场景" title="上一个场景">
-    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
-  </button>
-  <button type="button" data-direction="1" aria-label="下一个场景" title="下一个场景">
-    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
-  </button>
+<div class="scene-controls" role="group" aria-label="场景控制" hidden>
+  <div class="scene-tools" role="group" aria-label="场景工具" inert>
+    <button type="button" data-tool="settings" aria-label="场景设置" title="场景设置 (S)" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+    </button>
+    <button type="button" data-tool="reset" aria-label="恢复视角" title="恢复视角 (R)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8.2 8.2 0 1 1 2 7"/></svg>
+    </button>
+    <button type="button" data-tool="full" aria-label="全屏" title="全屏 (F)" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/><path d="M10 4v6H4m16 0h-6V4m0 16v-6h6M4 14h6v6"/></svg>
+    </button>
+    <button type="button" data-tool="pause" aria-label="暂停场景动态" inert>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="pause-icon" d="M7 5h3v14H7zM14 5h3v14h-3z"/>
+        <path class="play-icon" d="M7 4.5 19 12 7 19.5Z"/>
+      </svg>
+    </button>
+  </div>
+  <div class="scene-switch" role="group" aria-label="切换场景">
+    <button type="button" data-direction="-1" aria-label="上一个场景" title="上一个场景">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+    </button>
+    <button type="button" data-direction="1" aria-label="下一个场景" title="下一个场景">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg>
+    </button>
+  </div>
   <span role="status">红苹果</span>
 </div>

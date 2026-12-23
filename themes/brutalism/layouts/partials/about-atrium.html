@@ -1,9 +1,6 @@
 <style>
-  /* Keep the bottom of the settings panel clear of the outer scene arrows. */
-  :root:not(:fullscreen) section { max-height: calc(100dvh - 106px - env(safe-area-inset-top)); }
-  @media (max-width: 768px) {
-    :root:not(:fullscreen) section { max-height: calc(100dvh - 158px - env(safe-area-inset-top)); }
-  }
+  body > aside { display: contents; }
+  body > aside > :is(#settings, section) { display: none !important; }
 </style>
 <script>
   // The atrium creates its canvas asynchronously and marks the first rendered frame itself.

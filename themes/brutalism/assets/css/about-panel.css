@@ -1,0 +1,354 @@
+/* Only the surface is translucent. Keep controls legible as the scene behind them changes. */
+.scene-controls, #scene-panel {
+  --scene-glass: rgb(248 248 248 / 30%);
+  --scene-filter: blur(18px) contrast(.52) brightness(1.38);
+  --scene-left: max(28px, env(safe-area-inset-left));
+  --scene-right: max(28px, env(safe-area-inset-right));
+  --scene-foot: max(24px, env(safe-area-inset-bottom));
+}
+[data-theme="dark"] :is(.scene-controls,#scene-panel) {
+  --scene-glass: rgb(12 12 12 / 30%);
+  --scene-filter: blur(18px) brightness(.49);
+}
+@media (max-width: 768px) {
+  .scene-controls, #scene-panel {
+    --scene-left: max(16px, env(safe-area-inset-left));
+    --scene-right: max(16px, env(safe-area-inset-right));
+    --scene-foot: max(16px, env(safe-area-inset-bottom));
+  }
+}
+/* Leave the mobile navigation handle its own row on narrow phones. */
+@media (max-width: 519px) {
+  #main:not(:fullscreen) .scene-controls, #scene-panel:not([data-full]) {
+    --scene-foot: max(78px, env(safe-area-inset-bottom) + 72px);
+  }
+}
+#scene-panel {
+  --thumb-spring: .36s cubic-bezier(.22,1.58,.38,1);
+  --ink: #121212;
+  --surface: #f8f8f8;
+  --muted: #1c1c1c;
+  --hairline: rgb(18 18 18 / 15%);
+  color-scheme: light;
+  position: absolute;
+  z-index: 1;
+  left: var(--scene-left);
+  bottom: calc(var(--scene-foot) + 64px);
+  box-sizing: border-box;
+  width: min(320px, 100% - var(--scene-left) - var(--scene-right));
+  max-height: calc(100% - var(--scene-foot) - 84px - env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--scene-glass);
+  -webkit-backdrop-filter: var(--scene-filter);
+  backdrop-filter: var(--scene-filter);
+  border: 1px solid var(--hairline);
+  border-radius: 22px;
+  padding: 0;
+  font: 13px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-align: left;
+  transform-origin: 26px bottom;
+  transition: opacity .22s ease-out, transform .32s cubic-bezier(.18,.78,.22,1), visibility 0s;
+}
+[data-theme="dark"] #scene-panel {
+  --ink: #e8e8e8;
+  --surface: #101010;
+  --muted: #dadada;
+  --hairline: rgb(232 232 232 / 16%);
+  color-scheme: dark;
+}
+#scene-panel[inert] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px) scale(.965);
+  transition: opacity .15s ease-in, transform .18s ease-in, visibility 0s .18s;
+}
+#scene-panel :is(.panel-main,#picker-options) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline) transparent;
+}
+#scene-panel .panel-main {
+  padding: 0 20px;
+  transition: filter .2s ease-out, opacity .2s ease-out;
+}
+#scene-panel .panel-main[inert] {
+  filter: blur(6px);
+  opacity: .55;
+  pointer-events: none;
+  transition-duration: .14s;
+}
+#scene-panel :is(.panel-top,.panel-hide,label,.panel-options) {
+  align-items: center;
+  margin: 0;
+  min-height: 40px;
+  font: inherit;
+}
+#scene-panel :is(.panel-top,.panel-hide,.panel-options) {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+#scene-panel .panel-top {
+  border-bottom: 1px solid var(--hairline);
+  min-height: 54px;
+}
+#scene-panel strong { font-weight: 600; font-size: 14px; }
+#scene-panel .panel-fields { padding: 8px 0; }
+/* Every slider starts at the same point, independent of the length of its label or value. */
+#scene-panel label {
+  display: grid;
+  grid-template-columns: 4.8em minmax(0, 1fr) 3.5em;
+  column-gap: 12px;
+  height: auto;
+}
+#scene-panel label > :is(select, input[type="checkbox"]) {
+  grid-column: 2 / -1;
+  justify-self: end;
+}
+#scene-panel :is(button,select,input) {
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#scene-panel :is(button,select) { min-height: 36px; }
+#scene-panel button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: color .15s, background-color .15s, transform .15s;
+}
+#scene-panel button:active { transform: scale(.96); }
+#scene-panel .panel-close { width: 44px; height: 44px; margin-right: -14px; border-radius: 50%; }
+#scene-panel .panel-hide {
+  min-height: 52px;
+  width: 100%;
+  border-radius: 0;
+  border-top: 1px solid var(--hairline);
+  justify-content: space-between;
+}
+#scene-panel :is(.panel-hide span, output) {
+  float: none;
+  width: auto;
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+#scene-panel output { text-align: right; white-space: nowrap; }
+#scene-panel select { text-align: right; text-align-last: right; max-width: 100%; }
+#scene-panel .panel-choice { position: relative; }
+#scene-panel .panel-choice select {
+  appearance: none;
+  box-sizing: border-box;
+  padding-right: 20px;
+}
+#scene-panel .panel-choice > button {
+  position: absolute;
+  inset: 0 -10px;
+  justify-content: flex-end;
+  padding-right: 13px;
+}
+#scene-panel .panel-choice > button::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#scene-panel .panel-choice:has(:disabled) { --field-alpha: .58; }
+#scene-panel button:disabled { cursor: default; }
+/* Keep the second level out of the scrolling and blurred first level. */
+#scene-panel .panel-submenu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 22px;
+  transition: opacity .16s ease-out .1s, visibility 0s;
+}
+#scene-panel .panel-submenu[inert] {
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .12s ease-in, visibility 0s .12s;
+}
+#scene-panel .panel-picker {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--scene-glass);
+  transform-origin: top center;
+  transition: transform .33s cubic-bezier(.2,1.35,.35,1) .1s;
+}
+#scene-panel .panel-submenu[inert] .panel-picker {
+  transform: translateY(-8px) scale(.955);
+  transition: transform .14s ease-in;
+}
+#scene-panel .picker-heading {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--hairline);
+}
+#scene-panel .picker-back {
+  position: absolute;
+  left: 4px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+#scene-panel .picker-back svg { transition: transform .32s cubic-bezier(.2,1.45,.38,1) .1s; }
+#scene-panel .panel-submenu[inert] .picker-back svg {
+  transform: rotate(-90deg) scale(.6);
+  transition: transform .14s ease-in;
+}
+#scene-panel #picker-options { padding: 6px; }
+#scene-panel [role="option"] {
+  box-sizing: border-box;
+  justify-content: space-between;
+  padding: 0 14px;
+  width: 100%;
+  min-height: 40px;
+}
+#scene-panel [aria-selected="true"] {
+  font-weight: 600;
+  background: var(--ink);
+  color: var(--surface);
+  outline-color: var(--surface);
+}
+#scene-panel [aria-selected="true"]::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: translate(-3px,-2px) rotate(45deg);
+}
+#scene-panel option { background: var(--surface); color: var(--ink); }
+#scene-panel label:has(:disabled) { color: var(--muted); }
+#scene-panel input:disabled { cursor: default; }
+#scene-panel input[type="checkbox"] {
+  position: relative;
+  appearance: none;
+  width: 30px;
+  height: 18px;
+  background: color-mix(in srgb, var(--ink) 29%, transparent);
+  border-radius: 10px;
+  transition: background-color .18s;
+}
+#scene-panel input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform var(--thumb-spring);
+}
+#scene-panel input[type="checkbox"]:checked { background: var(--ink); }
+#scene-panel input[type="checkbox"]:checked::before { transform: translateX(12px); }
+#scene-panel input[type="range"] {
+  appearance: none;
+  min-width: 0;
+  height: 40px;
+  width: 100%;
+  touch-action: pan-y;
+  background: linear-gradient(var(--hairline),var(--hairline)) center / 100% 2px no-repeat;
+}
+#scene-panel input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform var(--thumb-spring);
+}
+#scene-panel input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform var(--thumb-spring);
+}
+/* Blur the content itself. A backdrop over translucent glass would leave sharp text behind it. */
+#scene-panel:not([inert]):has([data-sliding]) {
+  --field-blur: blur(6px);
+  --field-alpha: .55;
+}
+#scene-panel :is(
+  .panel-top, .panel-hide,
+  .panel-fields > :not(:has(input[type="range"])),
+  label:has(input[type="range"]) > *
+) {
+  filter: var(--field-blur, none);
+  opacity: var(--field-alpha, 1);
+  transition: filter .18s ease-out, opacity .18s ease-out, background-color .15s, transform .15s;
+}
+#scene-panel input[type="range"][data-sliding] {
+  filter: none;
+  opacity: 1;
+  background: transparent;
+  outline: none;
+}
+#scene-panel input[data-sliding]::-webkit-slider-thumb { transform: scale(1.33); }
+#scene-panel input[data-sliding]::-moz-range-thumb { transform: scale(1.33); }
+#scene-panel .panel-options {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  gap: 2px;
+  padding: 3px;
+  margin: 4px 0;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+#scene-panel .panel-options::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 4px) / var(--count) - 2px);
+  transform: translateX(calc(var(--slot, 0) * (100% + 2px)));
+  border-radius: 10px;
+  background: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .16s, transform .4s cubic-bezier(.22,1.3,.36,1);
+}
+#scene-panel .panel-options:has([data-chosen])::before { opacity: 1; }
+#scene-panel .panel-options button { position: relative; flex: 1; min-width: 0; min-height: 34px; }
+#scene-panel button[data-chosen] { color: var(--surface); outline-color: var(--surface); }
+#scene-panel :focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (hover: hover) {
+  #scene-panel button:enabled:not([data-chosen],[aria-selected="true"]):hover { background: var(--hairline); }
+}
+@media (max-width: 768px) {
+  #scene-panel :is(label,select,input[type="range"],.panel-options button,[role="option"]) { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #scene-panel, #scene-panel *, #scene-panel *::before { transition: none !important; }
+  #scene-panel input[type="range"]::-webkit-slider-thumb { transition: none; }
+  #scene-panel input[type="range"]::-moz-range-thumb { transition: none; }
+  #scene-panel button:active { transform: none; }
+}

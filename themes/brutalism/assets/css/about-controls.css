@@ -1,0 +1,129 @@
+#main:fullscreen {
+  padding: 0 !important;
+  width: 100%;
+  height: 100%;
+}
+#main:fullscreen .scene-nav-edge { display: none; }
+/* The collapsed music handle otherwise covers fields at the left edge. */
+body:has(.scene-tools [aria-expanded="true"]) .fp-wheel-player.is-collapsed .fp-wheel-anchor {
+  visibility: hidden;
+}
+/* The gap between the two groups belongs to the scene, including during a fade. */
+.scene-controls {
+  grid-area: 1 / 1;
+  place-self: end stretch;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 var(--scene-right) var(--scene-foot) var(--scene-left);
+  color: var(--swiss-ink);
+  pointer-events: none;
+  transition: visibility 0s;
+}
+.scene-controls[inert] {
+  visibility: hidden;
+  transition-delay: .18s;
+}
+.scene-tools, .scene-switch {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background: var(--scene-glass);
+  border: 1px solid var(--swiss-line);
+  border-radius: 999px;
+  -webkit-backdrop-filter: var(--scene-filter);
+  backdrop-filter: var(--scene-filter);
+  transition: transform .32s var(--swiss-ease), opacity .22s ease-out, visibility 0s;
+}
+.scene-controls:not([inert]) > :is(.scene-tools,.scene-switch):not([inert]) { pointer-events: auto; }
+/* During a scene change only input is suspended. Both groups stay in place. */
+.scene-controls[inert] > div,
+.about-scene:not([hidden]):is([data-state="error"], :has(#apple[hidden])) ~ .scene-controls:not([aria-busy]) .scene-tools {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: transform .18s ease-in, opacity .15s ease-in, visibility 0s .18s;
+}
+@starting-style {
+  .scene-tools, .scene-switch { opacity: 0; transform: translateY(8px); }
+}
+.scene-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .16s, color .16s;
+}
+.scene-controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.scene-controls button[aria-expanded="true"] { background: var(--swiss-ink); color: var(--swiss-bg); }
+.scene-controls svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .2s var(--swiss-ease), scale .14s ease-out;
+}
+.scene-controls [data-tool="full"][aria-pressed="false"] path + path,
+.scene-controls [data-tool="full"][aria-pressed="true"] path:first-child { display: none; }
+.scene-controls [data-tool="pause"] {
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  min-width: 0;
+  transition: width .48s cubic-bezier(.22,1.52,.38,1), opacity .16s ease-out .06s, background-color .16s;
+}
+.scene-controls [data-tool="pause"][inert] {
+  width: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: width .32s cubic-bezier(.38,-.16,.22,1), opacity .14s ease-in;
+}
+/* A 44px slot overshoots by 4px. On exit only the edge of the capsule rebounds. */
+@supports (transition-timing-function: linear(0, 1)) {
+  .scene-controls [data-tool="pause"] {
+    transition-timing-function: linear(0, .09 6%, .46 16%, .83 27%, 1 36%, 1.09 46%, 1.07 54%, .99 73%, .985 80%, 1), ease-out, ease;
+  }
+  .scene-controls [data-tool="pause"][inert] {
+    transition-timing-function: linear(0, -.035 10%, .1 22%, .72 43%, .97 56%, 1 62%, .945 78%, .96 85%, 1), ease-in;
+  }
+}
+.scene-controls [data-tool="pause"] svg {
+  transition: transform .42s cubic-bezier(.2,1.48,.38,1) .06s, scale .14s ease-out;
+}
+.scene-controls [data-tool="pause"][inert] svg {
+  transform: rotate(-100deg) scale(.4);
+  transition: transform .2s ease-in, scale .14s ease-out;
+}
+.scene-controls [data-tool="pause"] path {
+  transform-origin: center;
+  transition: transform .3s cubic-bezier(.2,1.45,.38,1), opacity .14s;
+}
+.scene-controls [data-paused] .pause-icon {
+  opacity: 0;
+  transform: rotate(65deg) scale(.5);
+}
+.scene-controls [data-tool="pause"]:not([data-paused]) .play-icon {
+  opacity: 0;
+  transform: rotate(-65deg) scale(.5);
+}
+.scene-controls [role=status] { position: absolute; clip-path: inset(50%); white-space: nowrap; }
+@media (hover: hover) {
+  .scene-controls button:not([aria-expanded="true"]):hover { background-color: var(--swiss-line); }
+  .scene-controls [data-direction="-1"]:hover svg { transform: translateX(-2px); }
+  .scene-controls [data-direction="1"]:hover svg { transform: translateX(2px); }
+}
+.scene-controls button:active svg { scale: .9; }
+@media (prefers-reduced-motion: reduce) {
+  .scene-controls, .scene-controls * { transition: none !important; }
+  .scene-controls button svg { scale: none !important; transform: none !important; }
+}

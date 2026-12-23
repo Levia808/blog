@@ -1,24 +1,16 @@
 <style>
-  main > header { display: none; }
-  /* Reserve the blog's scene switcher outside the standalone camera controls. */
-  :root:not(:fullscreen) { --bottom: 22px; }
-  :root:not(:fullscreen) #views { right: calc(max(28px, env(safe-area-inset-right)) + 120px); }
-  @media (max-width: 1320px) {
-    :root:not(:fullscreen) #guide { display: none; }
-  }
-  @media (max-width: 768px) {
-    :root:not(:fullscreen) { --bottom: 78px; --pad: max(16px, env(safe-area-inset-left)); }
-    :root:not(:fullscreen) #views {
-      right: max(16px, env(safe-area-inset-right));
-      bottom: calc(var(--bottom) + 56px);
-    }
-    :root:not(:fullscreen) #shots { max-height: calc(100dvh - 212px); }
-    :root:not(:fullscreen) #preferences { max-height: calc(100dvh - 152px); }
-  }
-  @media (max-width: 390px) {
-    :root:not(:fullscreen) nav button[aria-pressed=true] { padding: 0 8px; }
-  }
-  @media (max-width: 350px) {
-    :root:not(:fullscreen) nav button[aria-pressed=true] span { display: none; }
-  }
+  body > main { display: none !important; }
 </style>
+<script>
+  // Project a screen drag onto the orthographic camera's right and up axes.
+  function panLake(camera, target, dx, dy) {
+    const m = camera.matrixWorld.elements;
+    const scale = (camera.top - camera.bottom) / (camera.zoom * innerHeight);
+    target.x = Math.max(-9, Math.min(9, target.x + (dy * m[4] - dx * m[0]) * scale));
+    target.y = Math.max(-.5, Math.min(9, target.y + (dy * m[5] - dx * m[1]) * scale));
+    target.z = Math.max(-9, Math.min(9, target.z + (dy * m[6] - dx * m[2]) * scale));
+  }
+  document.addEventListener('contextmenu', event => {
+    if (event.target instanceof HTMLCanvasElement) event.preventDefault();
+  });
+</script>

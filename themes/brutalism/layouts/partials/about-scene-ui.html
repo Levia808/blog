@@ -1,0 +1,210 @@
+{{ partial "about-panel.html" . }}
+<script>
+(() => {
+  {{ (resources.Get "js/about-select.js").Content | safeJS }}
+  const scene = '{{ .id }}';
+  const panel = document.getElementById('scene-panel');
+  const fields = panel.querySelector('.panel-fields');
+  const get = id => document.getElementById(id);
+  const send = command => parent.postMessage('scene-ui:' + command, '*');
+  const close = panel.querySelector('.panel-close');
+  close.onclick = () => send('close');
+  panel.querySelector('.panel-hide').onclick = () => send('hide');
+  let togglePlayback, picker, paused = null;
+  function reportPlayback() {
+    parent.postMessage({ type: 'scene-ui:playback', paused }, '*');
+  }
+  function row(name, control, output) {
+    const label = document.createElement('label');
+    label.append(name, control);
+    if (output) label.append(output);
+    fields.append(label);
+  }
+  function options(name, buttons) {
+    const group = document.createElement('div');
+    group.className = 'panel-options';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', name);
+    group.style.setProperty('--count', buttons.length);
+    // A time preset is selected immediately, even while the sun is still moving.
+    function select(index) {
+      group.querySelector('[data-chosen]')?.removeAttribute('data-chosen');
+      if (index < 0) return;
+      group.style.setProperty('--slot', index);
+      buttons[index].setAttribute('data-chosen', '');
+    }
+    buttons.forEach((button, i) => button.addEventListener('click', () => select(i)));
+    group.append(...buttons);
+    select(Array.from(buttons).findIndex(button => button.getAttribute('aria-pressed') === 'true'));
+    fields.append(group);
+    return () => select(-1);
+  }
+  function range(name, id, multiplier = 1, suffix = '') {
+    const input = get(id);
+    const output = document.createElement('output');
+    output.htmlFor.add(id);
+    const refresh = () => output.textContent = Math.round(input.valueAsNumber * multiplier) + suffix;
+    input.addEventListener('input', refresh);
+    refresh();
+    row(name, input, output);
+    return refresh;
+  }
+  function choice(name, labels, buttons) {
+    const menu = document.createElement('select');
+    labels.forEach(label => menu.add(new Option(label)));
+    menu.selectedIndex = Array.from(buttons).findIndex(button => button.getAttribute('aria-pressed') === 'true');
+    menu.onchange = () => buttons[menu.selectedIndex].click();
+    row(name, menu);
+    return menu;
+  }
+  // Bind only after the supplied scene has initialized. Move its controls without
+  // cloning them so live values, audio activation and input handlers stay intact.
+  function bind() {
+    if (scene === 'hill') {
+      ['低','中','高','超高','电影'].forEach((label, i) => get('quality').options[i].text = label);
+      row('画质', get('quality'));
+      row('时间', get('hours'), get('readout'));
+      const clearPreset = options('选择时段', document.querySelectorAll('[data-hour]'));
+      const speed = get('speed'), local = get('local');
+      const clock = document.createElement('input');
+      clock.type = 'checkbox';
+      clock.checked = local.checked;
+      paused = !local.checked && get('toggle').textContent === '播放';
+      row('本地时间', clock);
+      row('循环速度', speed);
+      // The scene resets its own local checkbox on every manual frame. Keep the
+      // chosen time source so a pause and resume can return to the local clock.
+      function applyTime() {
+        if (!paused) clearPreset();
+        local.checked = clock.checked && !paused;
+        local.dispatchEvent(new Event('change'));
+        if (!paused && !clock.checked) get('toggle').click();
+        speed.disabled = clock.checked;
+        reportPlayback();
+      }
+      clock.onchange = () => {
+        paused = false;
+        applyTime();
+      };
+      togglePlayback = () => {
+        paused = !paused;
+        applyTime();
+      };
+      function seek() {
+        paused = true;
+        clock.checked = speed.disabled = false;
+        reportPlayback();
+      }
+      get('hours').addEventListener('input', () => {
+        clearPreset();
+        seek();
+      });
+      for (const button of fields.querySelectorAll('[data-hour]')) button.addEventListener('click', seek);
+      range('日轨高度', 'angle', 1, '%');
+      range('风力', 'power', 100, '%');
+      range('风向', 'dir', 1, '°');
+      range('飞鸟', 'birds');
+      range('景深', 'dof', 100, '%');
+      row('自动环绕', get('auto'));
+      row('自然声', get('sound'));
+    }
+    if (scene === 'autumn') {
+      const quality = choice('画质', ['低','中','高','电影'], document.querySelectorAll('.quality button'));
+      const camera = choice('镜头', ['初始视角','全景','水岸','小屋','露台','树冠','烟囱','窗灯'],
+        [get('reset'), ...document.querySelectorAll('#shots button')]);
+      camera.selectedIndex = 0;
+      get('reset').addEventListener('click', () => camera.selectedIndex = 0);
+      const times = document.querySelectorAll('nav button');
+      times.forEach((button, i) => {
+        const label = ['清晨','白天','夕阳','夜晚'][i];
+        button.textContent = label;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+      });
+      options('选择时段', times);
+      quality.addEventListener('change', range('景深', 'focus', 1, '%'));
+    }
+    if (scene === 'atrium') {
+      // Its auto-quality routine looks up the live butterfly count inside aside.
+      document.querySelector('aside').append(panel);
+      for (const id of ['level','view','wind','light','count','orbit']) {
+        fields.append(get(id).closest('label'));
+        if (id === 'view') {
+          const projection = get('projection');
+          const perspective = document.createElement('input');
+          perspective.type = 'checkbox';
+          perspective.onchange = () => {
+            projection.selectedIndex = Number(perspective.checked);
+            projection.dispatchEvent(new Event('change'));
+          };
+          const refresh = () => perspective.checked = projection.selectedIndex === 1;
+          refresh();
+          get('view').addEventListener('change', refresh);
+          get('home').addEventListener('click', refresh);
+          row('透视投影', perspective);
+        }
+      }
+    }
+    if (scene === 'bloom') {
+      const presets = document.querySelectorAll('#tools button[aria-pressed]');
+      presets.forEach(button => button.textContent = button.getAttribute('aria-label'));
+      options('选择时段', presets);
+      get('tools').querySelector('input[type="range"]').id = 'wind';
+      const refreshWind = range('风力', 'wind', 1, '%');
+      matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', refreshWind);
+    }
+    if (scene === 'autumn' || scene === 'atrium') {
+      paused = false;
+      togglePlayback = () => {
+        if (scene === 'autumn') get('pause').click();
+        else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        paused = !paused;
+        reportPlayback();
+      };
+    }
+    // Keep the label text independently blurrable, including the atrium's original rows.
+    for (const input of fields.querySelectorAll('input[type="range"]')) {
+      const text = input.closest('label').firstChild;
+      if (text.nodeType !== Node.TEXT_NODE) continue;
+      const span = document.createElement('span');
+      text.replaceWith(span);
+      span.append(text);
+    }
+    picker = scenePicker(panel);
+  }
+
+  window.addEventListener('message', event => {
+    if (event.source !== parent) return;
+    if (event.data === 'about-scene:play') {
+      if (!picker) bind();
+      reportPlayback();
+    }
+    if (event.data === 'scene-ui:reset') get(scene === 'atrium' ? 'home' : 'reset').click();
+    if (event.data === 'scene-ui:pause') togglePlayback?.();
+    if (event.data?.type !== 'scene-ui:state') return;
+    document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light';
+    panel.toggleAttribute('data-full', event.data.full);
+    if (!event.data.open) picker?.close(false);
+    panel.inert = !event.data.open;
+    if (event.data.focus && !panel.inert) requestAnimationFrame(() => {
+      if (!panel.inert) close.focus({ preventScroll: true });
+    });
+  });
+
+  window.addEventListener('keydown', event => {
+    if (!event.isTrusted || picker?.handleKey(event)) return;
+    const command = { s: 'settings', h: 'hide', f: 'full', r: 'reset', home: 'reset', escape: 'close', ' ': 'pause' }[event.key.toLowerCase()];
+    if (!command) return;
+    // Keep native form key handling, without invoking a second embedded shortcut.
+    event.stopImmediatePropagation();
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target.closest('select, input') && event.key !== 'Escape') return;
+    if (event.key === ' ' && event.target.closest('button')) return;
+    event.preventDefault();
+    if (!event.repeat) send(command);
+  }, true);
+  document.addEventListener('pointerdown', event => {
+    if (event.target instanceof HTMLCanvasElement) send('outside');
+  }, true);
+})();
+</script>
