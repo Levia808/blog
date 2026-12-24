@@ -175,6 +175,7 @@
   function closeFrame() {
     hideNavigation();
     clearTimeout(loadTimer);
+    if (current.id === 'museum-scene') toolbar.dismiss();
     frame?.remove();
     frame = null;
     current.dataset.state = 'loading';
@@ -202,6 +203,8 @@
     if (event.data === 'about-scene:ready') {
       clearTimeout(loadTimer);
       current.dataset.state = 'ready';
+      // Align the native dock under the veil without enabling input during the flight.
+      if (current.id === 'museum-scene') toolbar.show(frame, true);
       sceneReady();
     }
   });
@@ -285,7 +288,7 @@
       return;
     }
     phase = 'cover';
-    toolbar.dismiss();
+    toolbar.dismiss(current.id === 'museum-scene');
     current.inert = true;
     controls.setAttribute('aria-busy', 'true');
     flight.hidden = false;

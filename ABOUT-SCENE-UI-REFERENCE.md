@@ -67,21 +67,22 @@
 | 父页 → 子页 | `about-scene:play`、`scene-ui:reset`、`scene-ui:pause` |
 | 父页 → 子页 | `{ type: 'scene-ui:state', dark, full, open, focus }`，同步主题、全屏、展开和键盘焦点 |
 | 子页 → 父页 | `scene-ui:` 加 `settings`、`reset`、`full`、`hide`、`close`、`outside` 或 `pause` |
-| 父页 → 博物馆 | `{ type: 'scene-ui:surfaces', surfaces }`，依次传左、右胶囊相对 iframe 的 `[x, y, width, height]`，隐藏时传空数组 |
-| 博物馆 → 父页 | `museum:glass` 表示玻璃底面已定位，父页保留按钮和键盘焦点 |
-| 父页 ↔ 博物馆 | 父页发 `scene-ui:photo` 切换摄影模式，子页回传 `{ type: 'scene-ui:photo', active }` 同步控件可见性 |
+| 父页 → 博物馆 | `{ type: 'museum:key', key }`，在父页获得焦点时转交原作快捷键 |
+| 博物馆 → 父页 | `{ type: 'museum:dock', right, bottom, width, height, open }`，定位右侧切场按钮并通知弹窗状态。隐藏或摄影时传 `{ type: 'museum:dock', hidden: true }` |
 
 ## 博物馆的天气联动
 
-日常构建直接使用已入库的场景和材质。只有替换原作时才运行 `python3 scripts/import-aureum.py /path/to/AUREUM_Museum_Interactive.html`。脚本提取原渲染器、状态和天气物理，生成 `assets/about/aureum-museum.html` 和 `assets/about/aureum/*.jpg`。不要手改生成件。原件更新时需核对脚本匹配位置及材质顺序，并检查 Pages 文件大小限制。
+日常构建直接使用已入库的场景和材质。只有替换原作时才运行 `python3 scripts/import-aureum.py /path/to/AUREUM_Museum_Interactive.html`。脚本保留原作 React 控件、响应式布局、渲染和天气物理，生成 `assets/about/aureum-museum.html` 和 `assets/about/aureum/*.jpg`。不要手改生成件。原件更新时核对脚本匹配位置及材质顺序，并检查 Pages 文件大小限制。
 
-[资源模板](themes/brutalism/layouts/partials/about-museum.html) 把七张原图分别打包成带指纹的脚本，避免在沙箱里使用跨域 WebGL 纹理。只在进入博物馆时请求。[博物馆适配器](assets/js/about-museum.js) 在贴图就绪、原作绘制首帧后才报告成功。面板和自动环绕按钮订阅原作的状态，手动移动镜头也会同步按钮。
+[资源模板](themes/brutalism/layouts/partials/about-museum.html) 把七张原图分别打包成带指纹的脚本，避免在沙箱里使用跨域 WebGL 纹理。只在进入博物馆时请求。[博物馆适配器](assets/js/about-museum.js) 在原作绘制首帧并挂载工具栏后报告成功。
 
-左右胶囊的真实按钮始终在父页。`ResizeObserver` 跟踪尺寸变化，子页将两块玻璃底面和展开的设置面板交给同一个天气模拟器。天气画布覆盖玻璃，保持 `pointer-events: none`。积雪由场景容器在捕获阶段拾取，点击画布关闭面板的逻辑留在冒泡阶段，避免拖雪球时误关。离开场景时解除观察，恢复父页玻璃。摄影模式按 P 进入或退出，也可按 Esc 退出。
+**博物馆沿用原作布局。** 不注入通用 `about-scene-ui.html`，也不重复显示父页工具栏。左侧依次是设置、镜头预设、镜头复位、全屏和自动环绕。中间保留时段、天气和屋顶按钮。三个独立弹窗、二级面板、触摸和键盘操作均由原作管理。[样式覆盖](themes/brutalism/assets/css/about-museum.css) 只调整明暗材质、字体、选中状态和博客菜单所需的避让。窄屏保留原作的上下两排。
+
+右侧切场箭头由父页持有。子页将 `.museum-switch.glass` 放入原作的 `.dock`，与左侧工具栏同高同底。子页通知父页对齐按钮，雨雪直接使用原作所有玻璃表面的边界。保留上沿的指针事件供用户拖雪球。全屏由父页执行以保留切场箭头。摄影模式按 P 进入或退出，也可按 Esc 退出。
 
 验收时切换大雨、雷雨、雪天，观察地面湿度、屋顶积雪、面板与两侧胶囊边缘的水滴和积雪。沿上沿拖动积雪并向上抛出，确认视角保持不动。隐藏再恢复控件、进入全屏、旋转屏幕后检查碰撞位置。确认导出图片不含工具栏，贴图请求失败可重试。
 
-## 视觉与交互约定
+## 共用面板的视觉与交互约定
 
 - 左下角 `.scene-tools` 放设置、恢复视角和浏览器支持的全屏按钮。播放键按需从末端伸出。右下角 `.scene-switch` 只放上一场、下一场。胶囊等高同底，中间空白能直接拖动画面。两个胶囊由父页持有，子页面只复用设置面板。
 - 播放与暂停用左侧胶囊中的同一个按钮。每次收到 `about-scene:play` 时自动上报状态。连续切换可播放场景时保留按钮，只有能力变化才伸缩 44px。图标旋入或旋出，宽度轻微回弹。切场开始时不要清空上一次的播放能力。山丘的按钮只控制昼夜循环，手动选时段会将循环暂停。苹果的自动环绕仍是独立开关。

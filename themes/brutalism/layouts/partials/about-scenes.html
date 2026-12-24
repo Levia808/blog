@@ -100,7 +100,9 @@
       {{- $page = replace $page $from $to -}}
     {{- end -}}
   {{- end -}}
-  {{- $page = replace $page "</body>" (printf "%s</body>" (partial "about-scene-ui.html" .)) -}}
+  {{- if ne .id "museum" -}}
+    {{- $page = replace $page "</body>" (printf "%s</body>" (partial "about-scene-ui.html" .)) -}}
+  {{- end -}}
   {{- $scene := resources.FromString (printf "scenes/%s.html" .slug) (replace $page "</head>" (printf "%s</head>" $bridge)) | fingerprint -}}
 <div class="about-scene landscape-scene" id="{{ .id }}-scene" role="group" aria-label="{{ .label }}" data-title="{{ .label }} · {{ .title }}" data-src="{{ $scene.RelPermalink }}" data-state="loading" hidden>
   <div class="hill-error" role="alert">

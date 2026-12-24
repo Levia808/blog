@@ -1,4 +1,4 @@
-"""Extract the supplied AUREUM renderer and lossless texture payloads for Hugo."""
+"""Extract the supplied AUREUM scene and lossless texture payloads for Hugo."""
 import base64
 from pathlib import Path
 import re
@@ -14,18 +14,29 @@ def split_once(text, marker):
     return text.split(marker)
 
 
-# Keep Three, the renderer, physics and vanilla store. The blog supplies its own UI.
-start = "function vn(){let e,t=[];"
-engine = start + split_once(source, start)[1]
-engine = split_once(engine, 'var s5=o((e=>{var t=Symbol.for(`react.transitional.element`)')[0]
-left, right = split_once(engine, ",Tx=e=>e;function Ex(e,t=Tx)")
-engine = left + ",t5=wx,n5=" + split_once(right, ",t5=(e=>e?e5(e):e5),n5=")[1]
+# Keep the artwork's React UI, layout, gestures and weather simulation together.
+# Load the module after Hugo's deferred texture scripts in the head.
+head, rest = split_once(source, '<script type="module">')
+engine, page = split_once(rest, '</script>')
+# The blog supplies the font and hides the original splash behind its transition.
+page = re.sub(r'@font-face\{[^}]+\}', '', page)
 
-# Let the original weather simulation collide with the blog's actual UI bounds.
 for old, new in [
-    (".dock:not([inert]) > .glass:not([inert])", ".museum-glass:not([hidden]),#scene-panel:not([inert])"),
-    ("n.classList.contains(`popup`)?24:c/2", "n.id==='scene-panel'?22:c/2"),
     ("if(!document.hidden&&e-C>=1e3/75)", "if(!holdingScene&&!document.hidden&&e-C>=1e3/75)"),
+    ("async function o5(e,t,n,r){", "async function o5(e,t,n,r){"
+     "if(Object.keys(window.museumMaps).length!==7)throw Error('博物馆材质未能载入');"),
+    # The right-hand blog switcher gets a collision surface inside the native dock.
+    ("$.jsxs(`footer`,{className:`scene-strip glass`",
+     "$.jsx(`div`,{className:`museum-switch glass`,'aria-hidden':true}),"
+     "$.jsxs(`footer`,{className:`scene-strip glass`"),
+    # Fullscreen must include the parent's scene switcher.
+    ("document.fullscreenEnabled&&(document.fullscreenElement?document.exitFullscreen():"
+     "document.documentElement.requestFullscreen()).catch(()=>c(`无法进入全屏`))",
+     "parent.postMessage('scene-ui:full','*')"),
+    ("let s=()=>g(!!document.fullscreenElement)", "let s=()=>g(window.museumFullscreen)"),
+    ("return D.useEffect(()=>{let r=!0,a=e=>{console.error(e)",
+     "D.useLayoutEffect(window.syncMuseum,[r,a,p,l,_.photo]);"
+     "return D.useEffect(()=>{let r=!0,a=e=>{console.error(e)"),
 ]:
     engine = new.join(split_once(engine, old))
 
@@ -43,27 +54,8 @@ engine = re.sub(r'`data:image/jpeg;base64,([A-Za-z0-9+/=]+)`', extract, engine)
 if len(payloads) != len(names) or not all(p.startswith(b"\xff\xd8") for p in payloads.values()):
     raise ValueError("Check the texture list in the source")
 
-html = """<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AUREUM — The Living Museum</title>
-<script type="module">
-""" + engine + """
-window.museumEngine = { start: o5, store: i5, times: m3, weather: u3, views: d3, quality: f3 };
-</script>
-</head>
-<body>
-<main>
-  <canvas class="scene" tabindex="0" aria-label="博物馆三维场景，左键旋转，右键平移，双击聚焦，滚轮缩放"></canvas>
-  <div class="museum-glass" hidden aria-hidden="true"></div>
-  <div class="museum-glass" hidden aria-hidden="true"></div>
-  <canvas class="weather-layer" aria-hidden="true"></canvas>
-</main>
-</body>
-</html>
-"""
+before, after = split_once(page, "</body>")
+html = head.rstrip() + before + '<script type="module">' + engine + '</script></body>' + after
 (assets / "aureum").mkdir(exist_ok=True)
 for name, data in payloads.items():
     (assets / "aureum" / (name + ".jpg")).write_bytes(data)

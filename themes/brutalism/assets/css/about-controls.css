@@ -5,7 +5,7 @@
 }
 #main:fullscreen .scene-nav-edge { display: none; }
 /* The collapsed music handle otherwise covers fields at the left edge. */
-body:has(.scene-tools [aria-expanded="true"]) .fp-wheel-player.is-collapsed .fp-wheel-anchor {
+body:has(.scene-tools [aria-expanded="true"], .scene-controls[data-popup]) .fp-wheel-player.is-collapsed .fp-wheel-anchor {
   visibility: hidden;
 }
 /* The gap between the two groups belongs to the scene, including during a fade. */
@@ -36,15 +36,32 @@ body:has(.scene-tools [aria-expanded="true"]) .fp-wheel-player.is-collapsed .fp-
   transition: transform .32s var(--swiss-ease), opacity .22s ease-out, visibility 0s;
 }
 .scene-controls:not([inert]) > :is(.scene-tools,.scene-switch):not([inert]) { pointer-events: auto; }
-/* Leave the capsule edges available for picking up snow. */
-.scene-controls[data-weather] > :is(.scene-tools,.scene-switch) {
+/* AUREUM draws its original toolbar and the switcher's weather surface in the iframe. */
+.scene-controls[data-museum] {
+  justify-content: flex-end;
+  margin: 0 var(--museum-right) var(--museum-bottom) 0;
+}
+.scene-controls[data-museum] .scene-tools { display: none; }
+.scene-controls[data-museum] .scene-switch {
+  box-sizing: border-box;
+  width: var(--museum-width);
+  height: var(--museum-height);
   background: transparent;
   border-color: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   pointer-events: none !important;
+  transition: opacity .23s, transform .32s cubic-bezier(.23,1.28,.44,1), visibility 0s;
 }
-.scene-controls[data-weather]:not([inert]) > div:not([inert]) button:not([inert]) { pointer-events: auto; }
+.scene-controls[data-museum][inert] .scene-switch {
+  transform: translateY(18px);
+  transition-delay: 0s, 0s, .23s;
+}
+.scene-controls[data-museum]:not([inert]) .scene-switch button {
+  pointer-events: auto;
+  width: 50%;
+  height: 100%;
+}
 /* During a scene change only input is suspended. Both groups stay in place. */
 .scene-controls[inert] > div,
 .about-scene:not([hidden]):is([data-state="error"], :has(#apple[hidden])) ~ .scene-controls:not([aria-busy]) .scene-tools {

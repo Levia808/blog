@@ -10,21 +10,7 @@ function sceneToolbar(main, controls, apple, resetView) {
   const status = controls.querySelector('[role="status"]');
   const root = document.documentElement;
   let frame, open = false;
-  const dock = [tools, controls.querySelector('.scene-switch')];
   const isMuseum = () => frame?.parentElement?.id === 'museum-scene';
-  // The museum paints rain and snow on the glass behind the real, accessible buttons.
-  function syncWeather() {
-    if (!isMuseum()) return;
-    const bounds = frame.getBoundingClientRect();
-    // The glass rests on the shared baseline, even when the buttons slide back in.
-    const top = controls.getBoundingClientRect().top - bounds.top;
-    const surfaces = controls.inert ? [] : dock.map(element => {
-      const box = element.getBoundingClientRect();
-      return [box.x - bounds.x, top, box.width, box.height];
-    });
-    send({ type: 'scene-ui:surfaces', surfaces });
-  }
-  const glassObserver = new ResizeObserver(syncWeather);
 
   function setSpin() {
     apple.autoRotate = spin.checked;
@@ -40,8 +26,8 @@ function sceneToolbar(main, controls, apple, resetView) {
   function setPlayback(paused) {
     playback.inert = typeof paused !== 'boolean';
     if (playback.inert) return;
-    const subject = isMuseum() ? '自动环绕' : frame.parentElement.id === 'hill-scene' ? '昼夜循环' : '场景动态';
-    const label = (paused ? (isMuseum() ? '开启' : '播放') : '暂停') + subject;
+    const subject = frame.parentElement.id === 'hill-scene' ? '昼夜循环' : '场景动态';
+    const label = (paused ? '播放' : '暂停') + subject;
     playback.toggleAttribute('data-paused', paused);
     playback.setAttribute('aria-label', label);
     playback.title = label + ' (空格)';
@@ -57,7 +43,6 @@ function sceneToolbar(main, controls, apple, resetView) {
     if (frame) {
       if (focus && open) frame.focus({ preventScroll: true });
       send({ type: 'scene-ui:state', dark: root.dataset.theme === 'dark', full: expanded, open, focus });
-      syncWeather();
     } else if (focus && open) {
       requestAnimationFrame(() => {
         if (open && !panel.inert) panel.querySelector('.panel-close').focus({ preventScroll: true });
@@ -72,21 +57,19 @@ function sceneToolbar(main, controls, apple, resetView) {
   }
   function action(command, keyboard = false) {
     if (tools.inert) return;
-    if (isMuseum() && (command === 'photo' || controls.hasAttribute('data-photo'))) {
-      if (command === 'photo' || command === 'close') send('scene-ui:photo');
+    if (isMuseum() && command !== 'full') {
+      // Keys pressed while the parent has focus still belong to the artwork.
+      const key = { settings:'s', hide:'h', reset:'r', close:'Escape', pause:' ', photo:'p' }[command];
+      if (key) send({type: 'museum:key', key});
       return;
     }
     if (command === 'hide') {
       close();
       controls.inert = !controls.inert;
-      syncWeather();
       if (!controls.inert && keyboard) settings.focus({ preventScroll: true });
       return;
     }
-    if (controls.inert) {
-      controls.inert = false;
-      syncWeather();
-    }
+    controls.inert = false;
     if (command === 'outside' || command === 'close') {
       close(command === 'close');
     } else if (command === 'settings') {
@@ -137,32 +120,33 @@ function sceneToolbar(main, controls, apple, resetView) {
   });
   window.addEventListener('message', event => {
     if (!frame || event.source !== frame.contentWindow) return;
-    if (isMuseum() && event.data?.type === 'scene-ui:photo') {
-      close();
-      controls.inert = event.data.active === true;
-      controls.toggleAttribute('data-photo', controls.inert);
-      syncWeather();
+    if (isMuseum() && event.data?.type === 'museum:dock') {
+      const { hidden, open, right, bottom, width, height } = event.data;
+      controls.inert = !!hidden;
+      controls.toggleAttribute('data-popup', !!open);
+      if (hidden) return;
+      for (const [name, value] of Object.entries({right, bottom, width, height})) {
+        controls.style.setProperty('--museum-' + name, value + 'px');
+      }
+      controls.setAttribute('data-museum', '');
     }
-    if (isMuseum() && event.data === 'museum:glass') controls.setAttribute('data-weather', '');
     if (event.data?.type === 'scene-ui:playback') setPlayback(event.data.paused);
     if (typeof event.data === 'string' && event.data.startsWith('scene-ui:')) action(event.data.slice(9), true);
   });
 
   return {
-    dismiss() {
+    dismiss(keepDock = false) {
       close();
-      glassObserver.disconnect();
-      controls.removeAttribute('data-weather');
-      controls.removeAttribute('data-photo');
+      if (!keepDock) controls.removeAttribute('data-museum');
+      controls.removeAttribute('data-popup');
       tools.inert = true;
       controls.inert = false;
       frame = null;
     },
-    show(activeFrame) {
+    show(activeFrame, pending = false) {
       frame = activeFrame;
-      if (isMuseum()) [frame, ...dock].forEach(element => glassObserver.observe(element));
       if (!frame) setPlayback(null);
-      tools.inert = false;
+      tools.inert = pending;
       sync();
     }
   };
