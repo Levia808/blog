@@ -8,4 +8,5 @@
   <script defer src="{{ $asset.RelPermalink }}"></script>
 {{- end }}
 <style>{{ (resources.Get "css/about-museum.css" | minify).Content | safeCSS }}</style>
+<script>{{ (resources.Get "js/about-museum-performance.js").Content | safeJS }}</script>
 <script>{{ (resources.Get "js/about-museum.js").Content | safeJS }}</script>
