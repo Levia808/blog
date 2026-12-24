@@ -36,6 +36,15 @@ body:has(.scene-tools [aria-expanded="true"]) .fp-wheel-player.is-collapsed .fp-
   transition: transform .32s var(--swiss-ease), opacity .22s ease-out, visibility 0s;
 }
 .scene-controls:not([inert]) > :is(.scene-tools,.scene-switch):not([inert]) { pointer-events: auto; }
+/* Leave the capsule edges available for picking up snow. */
+.scene-controls[data-weather] > :is(.scene-tools,.scene-switch) {
+  background: transparent;
+  border-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none !important;
+}
+.scene-controls[data-weather]:not([inert]) > div:not([inert]) button:not([inert]) { pointer-events: auto; }
 /* During a scene change only input is suspended. Both groups stay in place. */
 .scene-controls[inert] > div,
 .about-scene:not([hidden]):is([data-state="error"], :has(#apple[hidden])) ~ .scene-controls:not([aria-busy]) .scene-tools {

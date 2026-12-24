@@ -189,11 +189,12 @@
     frame = document.createElement('iframe');
     frame.title = current.dataset.title;
     frame.setAttribute('sandbox', 'allow-scripts');
+    if (current.id === 'museum-scene') frame.sandbox.add('allow-downloads');
     frame.allowFullscreen = true;
     frame.src = current.dataset.src;
     current.prepend(frame);
-    // The atrium embeds its textures and geometry in the 15 MB document.
-    loadTimer = setTimeout(frameFailed, current.id === 'atrium-scene' ? 120000 : 30000);
+    // Allow more time for scenes with large material and geometry payloads.
+    loadTimer = setTimeout(frameFailed, ['atrium-scene', 'museum-scene'].includes(current.id) ? 120000 : 30000);
   }
   window.addEventListener('message', event => {
     if (!frame || event.source !== frame.contentWindow) return;

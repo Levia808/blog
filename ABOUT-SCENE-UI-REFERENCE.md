@@ -1,6 +1,6 @@
 # 关于页场景 UI 接入指南
 
-适用于在 Hugo 博客的 `/about/` 增加独立 HTML 场景。红苹果直接使用父页的 `model-viewer`。寂静山丘、秋日湖畔、微光庭院、花与信号灯分别在独立的 iframe 中运行，新增 HTML 场景可从寂静山丘的接入方式开始。
+适用于在 Hugo 博客的 `/about/` 增加独立 HTML 场景。红苹果直接使用父页的 `model-viewer`。寂静山丘、秋日湖畔、微光庭院、花与信号灯、AUREUM 博物馆分别在独立的 iframe 中运行，新增 HTML 场景可从寂静山丘的接入方式开始。
 
 ## 先看这几个文件
 
@@ -56,9 +56,9 @@
 - **普通脚本与异步资源**。花与信号灯使用单个经典 `<script>`，在内嵌贴图解码后才发起首帧。初始化异常通过 `failScene` 回到重试界面。它的风力与三个时段复用原事件，右键平移由 [场景适配器](themes/brutalism/layouts/partials/about-bloom.html) 计算，复用场景原有相机阻尼。原作没有播放键，左侧工具栏会自动收起该按钮。
 - **特殊渲染循环**。遇到多个脚本、静态 import、顶层 await、异步创建画布或引擎接管帧调度，先为该场景单独处理注入。避免通用替换误改其他脚本。秋日湖畔适配了 Three.js 的帧调度，微光庭院用 [专属适配器](themes/brutalism/layouts/partials/about-atrium.html) 观察真实就绪状态。替换压缩代码片段前用 `strings.Count` 和 `errorf` 验证只命中一次。
 - **渲染时序**。首帧成功后发送一次 `about-scene:ready`，保留该帧并尊重 `holdingScene`。燕子离场、遮罩退去后，父页发送 `about-scene:play`。此时恢复渲染并绑定控件。中途切走会销毁旧 iframe，任意时刻最多一个场景 iframe。
-- **失败处理**。只报告本场景初始化、渲染或 WebGL 上下文失败。使用 `about-scene:error` 进入现有重试流程。不要把扩展脚本触发的全局异常当作场景失败。普通场景默认超时 30 秒，微光庭院为 120 秒。
+- **失败处理**。只报告本场景初始化、渲染或 WebGL 上下文失败。使用 `about-scene:error` 进入现有重试流程。不要把扩展脚本触发的全局异常当作场景失败。普通场景默认超时 30 秒，微光庭院和博物馆为 120 秒。
 
-父页保留 `sandbox="allow-scripts"`。沙箱来源可能是 `null`，消息需验证窗口身份。父页只接受当前 `frame.contentWindow`，子页只接受 `parent`。消息只携带界面状态和下列操作。
+父页保留 `sandbox="allow-scripts"`。仅博物馆为用户主动导出 PNG 增加 `allow-downloads`。沙箱来源可能是 `null`，消息需验证窗口身份。父页只接受当前 `frame.contentWindow`，子页只接受 `parent`。消息只携带界面状态和下列操作。
 
 | 方向 | 消息 |
 | --- | --- |
@@ -67,6 +67,19 @@
 | 父页 → 子页 | `about-scene:play`、`scene-ui:reset`、`scene-ui:pause` |
 | 父页 → 子页 | `{ type: 'scene-ui:state', dark, full, open, focus }`，同步主题、全屏、展开和键盘焦点 |
 | 子页 → 父页 | `scene-ui:` 加 `settings`、`reset`、`full`、`hide`、`close`、`outside` 或 `pause` |
+| 父页 → 博物馆 | `{ type: 'scene-ui:surfaces', surfaces }`，依次传左、右胶囊相对 iframe 的 `[x, y, width, height]`，隐藏时传空数组 |
+| 博物馆 → 父页 | `museum:glass` 表示玻璃底面已定位，父页保留按钮和键盘焦点 |
+| 父页 ↔ 博物馆 | 父页发 `scene-ui:photo` 切换摄影模式，子页回传 `{ type: 'scene-ui:photo', active }` 同步控件可见性 |
+
+## 博物馆的天气联动
+
+日常构建直接使用已入库的场景和材质。只有替换原作时才运行 `python3 scripts/import-aureum.py /path/to/AUREUM_Museum_Interactive.html`。脚本提取原渲染器、状态和天气物理，生成 `assets/about/aureum-museum.html` 和 `assets/about/aureum/*.jpg`。不要手改生成件。原件更新时需核对脚本匹配位置及材质顺序，并检查 Pages 文件大小限制。
+
+[资源模板](themes/brutalism/layouts/partials/about-museum.html) 把七张原图分别打包成带指纹的脚本，避免在沙箱里使用跨域 WebGL 纹理。只在进入博物馆时请求。[博物馆适配器](assets/js/about-museum.js) 在贴图就绪、原作绘制首帧后才报告成功。面板和自动环绕按钮订阅原作的状态，手动移动镜头也会同步按钮。
+
+左右胶囊的真实按钮始终在父页。`ResizeObserver` 跟踪尺寸变化，子页将两块玻璃底面和展开的设置面板交给同一个天气模拟器。天气画布覆盖玻璃，保持 `pointer-events: none`。积雪由场景容器在捕获阶段拾取，点击画布关闭面板的逻辑留在冒泡阶段，避免拖雪球时误关。离开场景时解除观察，恢复父页玻璃。摄影模式按 P 进入或退出，也可按 Esc 退出。
+
+验收时切换大雨、雷雨、雪天，观察地面湿度、屋顶积雪、面板与两侧胶囊边缘的水滴和积雪。沿上沿拖动积雪并向上抛出，确认视角保持不动。隐藏再恢复控件、进入全屏、旋转屏幕后检查碰撞位置。确认导出图片不含工具栏，贴图请求失败可重试。
 
 ## 视觉与交互约定
 

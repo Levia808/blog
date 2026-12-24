@@ -11,6 +11,9 @@
   close.onclick = () => send('close');
   panel.querySelector('.panel-hide').onclick = () => send('hide');
   let togglePlayback, picker, paused = null;
+  {{ if eq .id "museum" }}
+  {{ (resources.Get "js/about-museum.js").Content | safeJS }}
+  {{ end }}
   function reportPlayback() {
     parent.postMessage({ type: 'scene-ui:playback', paused }, '*');
   }
@@ -37,7 +40,7 @@
     group.append(...buttons);
     select(Array.from(buttons).findIndex(button => button.getAttribute('aria-pressed') === 'true'));
     fields.append(group);
-    return () => select(-1);
+    return (index = -1) => select(index);
   }
   function range(name, id, multiplier = 1, suffix = '') {
     const input = get(id);
@@ -60,6 +63,9 @@
   // Bind only after the supplied scene has initialized. Move its controls without
   // cloning them so live values, audio activation and input handlers stay intact.
   function bind() {
+    {{ if eq .id "museum" }}
+    bindMuseum();
+    {{ end }}
     if (scene === 'hill') {
       ['低','中','高','超高','电影'].forEach((label, i) => get('quality').options[i].text = label);
       row('画质', get('quality'));
@@ -179,7 +185,7 @@
       if (!picker) bind();
       reportPlayback();
     }
-    if (event.data === 'scene-ui:reset') get(scene === 'atrium' ? 'home' : 'reset').click();
+    if (event.data === 'scene-ui:reset' && scene !== 'museum') get(scene === 'atrium' ? 'home' : 'reset').click();
     if (event.data === 'scene-ui:pause') togglePlayback?.();
     if (event.data?.type !== 'scene-ui:state') return;
     document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light';
@@ -205,6 +211,6 @@
   }, true);
   document.addEventListener('pointerdown', event => {
     if (event.target instanceof HTMLCanvasElement) send('outside');
-  }, true);
+  }, scene !== 'museum');
 })();
 </script>

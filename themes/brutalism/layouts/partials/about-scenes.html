@@ -51,7 +51,8 @@
     (dict "id" "hill" "slug" "quiet-hillside" "label" "寂静山丘" "title" "The Quiet Hillside" "style" "about-hillside.html")
     (dict "id" "autumn" "slug" "autumn-haven" "label" "秋日湖畔" "title" "Autumn Haven" "style" "about-autumn.html")
     (dict "id" "atrium" "slug" "luminous-atrium" "label" "微光庭院" "title" "The Luminous Atrium" "style" "about-atrium.html")
-    (dict "id" "bloom" "slug" "bloom-signal" "label" "花与信号灯" "title" "Bloom Signal" "style" "about-bloom.html") -}}
+    (dict "id" "bloom" "slug" "bloom-signal" "label" "花与信号灯" "title" "Bloom Signal" "style" "about-bloom.html")
+    (dict "id" "museum" "slug" "aureum-museum" "label" "AUREUM 博物馆" "title" "The Living Museum" "style" "about-museum.html") -}}
 {{- range $landscapes -}}
   {{- $source := resources.Get (printf "about/%s.html" .slug) -}}
   {{- $bridge := partial .style . | string -}}
@@ -62,7 +63,7 @@
     {{- $loop := "s.setAnimationLoop(R=>{" -}}
     {{- if ne (strings.Count $loop $page) 1 }}{{ errorf "Check The Luminous Atrium's render loop" }}{{ end -}}
     {{- $page = replace $page $loop (printf "%sif(holdingScene && document.body.dataset.ready==='true')return;" $loop) -}}
-  {{- else -}}
+  {{- else if ne .id "museum" -}}
     {{- /* Scope frame reporting to the supplied module, away from browser-injected scripts. */ -}}
     {{- $module := cond (eq .id "bloom") "<script>" `<script type="module">` -}}
     {{- if or (ne (strings.Count $module $page) 1) (ne (strings.Count "</script>" $page) 1) -}}
