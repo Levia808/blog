@@ -53,7 +53,13 @@
     (dict "id" "atrium" "slug" "luminous-atrium" "label" "微光庭院" "title" "The Luminous Atrium" "style" "about-atrium.html")
     (dict "id" "bloom" "slug" "bloom-signal" "label" "花与信号灯" "title" "Bloom Signal" "style" "about-bloom.html")
     (dict "id" "museum" "slug" "aureum-museum" "label" "AUREUM 博物馆" "title" "The Living Museum" "style" "about-museum.html") -}}
+{{- /* Scene IDs also identify published notes. Reserve the original apple scene. */ -}}
+{{- $ids := slice "apple" -}}
 {{- range $landscapes -}}
+  {{- if or (not .id) (in $ids .id) -}}
+    {{- errorf "About scene %q needs a unique, nonempty id for its sticky notes (got %q)" .title .id -}}
+  {{- end -}}
+  {{- $ids = $ids | append .id -}}
   {{- $source := resources.Get (printf "about/%s.html" .slug) -}}
   {{- $bridge := partial .style . | string -}}
   {{- $page := $source.Content -}}

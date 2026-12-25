@@ -26,6 +26,8 @@
    (dict "id" "mist" "slug" "misty-valley" "label" "雾谷" "title" "Misty Valley" "style" "about-mist.html")
    ```
 
+   **便签自动按场景分组。** 新场景沿用这份清单和父页切换流程即可，无需单独配置便签或修改数据库。请为每个场景保留固定、唯一的 `id`。例如雾谷的便签存储在 `/about/#mist-scene`，红苹果沿用 `/about/` 以兼容旧便签。修改展示名称、调整顺序、更新场景文件均不影响归属。更换 `id` 会创建新的分组，旧便签仍在原分组。不要把下线场景的 `id` 分配给其他作品。
+
 3. 在 `themes/brutalism/layouts/partials/about-mist.html` 用局部样式隐藏原作品的标题和旧工具栏。保留画布、必要提示和原控件节点。举例说，原设置都在 `#old-tools` 内，就只隐藏 `body > #old-tools`。不要给所有 `button` 或整个画布容器加隐藏样式。
 4. 选择下文的首帧接入方式。在 `about-scene-ui.html` 的 `bind()` 中添加场景分支。以下示例假设原控件已绑定事件，雾量范围是 0 到 1，复位按钮为 `#reset`，暂停按钮为 `#pause`。
 

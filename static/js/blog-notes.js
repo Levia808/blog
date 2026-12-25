@@ -1,11 +1,12 @@
 (() => {
   'use strict';
   const script=document.currentScript;
-  const {mode,page:pagePath}=script.dataset;
+  const {mode,page}=script.dataset;
+  let pagePath=page, loadVersion=0, writes=0;
   const local=mode==='local' && ['127.0.0.1','localhost','[::1]'].includes(location.hostname);
   if(!local && mode!=='supabase') return;
   const {toast}=BlogMenu;
-  const demoKey='levia-sticky-demo', key='levia-notes-v1:'+pagePath;
+  const demoKey='levia-sticky-demo', localKey=()=>'levia-notes-v1:'+pagePath;
   let demo=false, visitor=false, admin=false, signedIn=false, authVersion=0;
   // This loopback preview shares posts across browser profiles, never with production.
   const shared=local && location.port==='1450';
@@ -25,15 +26,15 @@
     } catch {demo=option==='preview'}
   }
   let ready=local;
-  const writable=()=>ready && !visitor && (demo || admin);
+  const writable=()=>ready && !!pagePath && !visitor && (demo || admin);
   const table=()=>window.blogSupabase.from('blog_sticky_notes');
-  const readLocal=()=>JSON.parse(localStorage.getItem(key)||'[]');
+  const readLocal=()=>JSON.parse(localStorage.getItem(localKey())||'[]');
   async function read() {
     if(shared){
+      const privateRows=demo ? readLocal().map(row=>({...row,privateTrial:true})) : [];
       const rows=await previewRequest();
       // Earlier trials stay private unless the author publishes a separate copy.
-      if(demo) rows.push(...readLocal().map(row=>({...row,privateTrial:true})));
-      return rows;
+      return rows.concat(privateRows);
     }
     if(local) return readLocal();
     if(!window.blogSupabase) throw Error('便利贴服务暂不可用');
@@ -42,6 +43,11 @@
     return data;
   }
   async function write(values,previous) {
+    writes++;
+    try{return await persist(values,previous)}
+    finally{writes--}
+  }
+  async function persist(values,previous) {
     if(!writable() || (!demo && !(await window.Admin?.isAdmin()))) throw Error('需要有效的博主权限');
     const stale='便签已在别处修改，请刷新后重试';
     if(shared && !previous?.privateTrial){
@@ -53,7 +59,7 @@
       if(index<0) throw Error(stale);
       if(values) rows[index]={...values,page_path:pagePath,id:previous?.id || crypto.randomUUID(),updated_at:new Date().toISOString()};
       else rows.splice(index,1);
-      localStorage.setItem(key,JSON.stringify(rows));
+      localStorage.setItem(localKey(),JSON.stringify(rows));
       return values && {...rows[index],privateTrial:shared};
     }
     let query;
@@ -211,6 +217,7 @@
     positionBin();
   }
   function discarded(item){
+    item.dropping=false;
     item.gone=true;
     undone.push(item);
     refreshBin();
@@ -225,15 +232,16 @@
     item.view.host.shadowRoot.querySelector('.sheet').focus({preventScroll:true});
     refreshBin();
   };
-  function mount(row){
+  function mount(row,position){
     row={font_id:'guanxu',font_scale:100,...row};
-    const item={row,position:row,moved:false,gone:false};
-    const [cx,cy]=locate(row);
+    const item={row,position:position||row,moved:!!position,gone:false};
+    const [cx,cy]=locate(item.position);
     // Keep paper below the blog's floating menu (179), headers (180/240) and journal nav (8).
     const zIndex=document.body.classList.contains('fj-standalone') ? 7 : 178;
     const view=item.view=createStickyNote({...row,x:cx/width(),y:cy,position:'page',bin,zIndex,
       onState(state){
         if(state==='held' && draft?.item!==item) refreshBin();
+        if(state==='discarding')item.dropping=true;
         if(state==='discarded')discarded(item);
       },
       onMove(x,y){
@@ -370,8 +378,8 @@
     await write(null,item.row);
     remove(item);
   }
-  window.BlogNotes={menu({event,x,y,add,divider}){
-    if(draft || pending)return;
+  window.BlogNotes={leaveScene,enterScene,menu({event,x,y,add,divider}){
+    if(!pagePath || draft || pending)return;
     const item=notes.get(event.target);
     if(item||writable()||(!signedIn && window.BlogAuth))divider();
     if(writable()){
@@ -418,17 +426,66 @@
       if(!writable() && draft)finish();
     },0);
   }
-  async function init(){
-    window.Auth?.onAuthChange(syncAuth);
-    syncAuth();
+  // Keep only temporary placement and undo history, never inactive WebGL surfaces.
+  const visits=new Map();
+  function leaveScene(){
+    if(draft || pending || writes){
+      toast(draft && !writes?'请先保存或取消便签编辑':'便签正在处理，请稍后切换场景');
+      return false;
+    }
+    BlogMenu.close();
+    loadVersion++;
+    if(notes.size){
+      const positions=new Map(), discarded=undone.map(item=>item.row.id);
+      for(const item of notes.values()){
+        if(item.dropping)discarded.push(item.row.id);
+        if(item.moved)positions.set(item.row.id,item.position);
+        item.view.destroy();
+      }
+      visits.set(pagePath,{positions,discarded});
+      notes.clear();
+      undone.length=0;
+      refreshBin();
+    }
+    pagePath=null;
+  }
+  async function enterScene(scene){
+    // Keep pre-existing /about/ notes on the original apple scene.
+    pagePath=scene && scene.id!=='apple-scene' ? page+'#'+scene.id : page;
+    ready=local;
+    const token=++loadVersion;
     try{
       const rows=await read();
+      if(token!==loadVersion)return;
       ready=true;
-      if(rows.length){
-        await loadRenderer();
-        for(const row of rows)mount(row);
+      if(!rows.length)return;
+      await loadRenderer();
+      if(token!==loadVersion)return;
+      const visit=visits.get(pagePath);
+      const items=new Map();
+      for(const row of rows){
+        const item=mount(row,visit?.positions.get(row.id));
+        if(visit)items.set(row.id,item);
       }
-    } catch(e){console.warn('[便利贴]',e.message);if(demo)toast('本地预览库未连接')}
+      for(const id of visit?.discarded || []){
+        const item=items.get(id);
+        if(!item)continue;
+        item.gone=true;
+        item.view.host.shadowRoot.querySelector('.sheet').hidden=true;
+        undone.push(item);
+      }
+      if(undone.length)refreshBin();
+    } catch(e){
+      if(token!==loadVersion)return;
+      console.warn('[便利贴]',e.message);
+      if(demo)toast('本地预览库未连接');
+    }
+  }
+  function init(){
+    window.Auth?.onAuthChange(syncAuth);
+    syncAuth();
+    if(!loadVersion && !document.querySelector('.scene-controls[aria-busy]'))
+      enterScene(document.querySelector('.about-scene:not([hidden])'));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
   else init();

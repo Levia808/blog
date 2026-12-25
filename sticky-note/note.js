@@ -640,6 +640,7 @@
       end(false,true);
       cancelAnimationFrame(frame);
       dropping=true;
+      config.onState?.('discarding');
       sheet.style.pointerEvents='none';
       const r = bin && binBounds();
       const destX = r ? r.left+r.width/2-size/2 : x;
@@ -650,6 +651,7 @@
         {translate:`${destX}px ${destY}px`,transform:'rotate(113deg) scale(.08)',opacity:0}
       ],{duration:reduce.matches?0:390,easing:'cubic-bezier(.38,0,.52,1)'});
       await fly.finished;
+      if(controller.signal.aborted)return;
       sheet.style.pointerEvents='';
       surface?.reset();
       removed = sheet.hidden = true;

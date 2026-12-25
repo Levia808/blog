@@ -245,6 +245,7 @@
       if (frame || (current === fruit && !apple.hidden && preview.classList.contains('is-ready'))) toolbar.show(frame);
       controls.removeAttribute('aria-busy');
       controls.querySelector('[role=status]').textContent = current.getAttribute('aria-label');
+      window.BlogNotes?.enterScene?.(current);
     });
   }
 
@@ -277,6 +278,7 @@
   }
 
   function goTo(scene) {
+    if (phase === 'idle' && window.BlogNotes?.leaveScene?.() === false) return;
     target = scene;
     if (phase === 'cover' && current === target) {
       reveal(160);
