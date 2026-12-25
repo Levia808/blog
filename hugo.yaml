@@ -22,6 +22,7 @@ outputs:
     - JSON
 
 params:
+  stickyNotesBackend: supabase
   filmSearchEnabled: true
   mediaBackend: github-pages
   mediaInbox: https://learning-studio.tailedd842.ts.net:10000/
