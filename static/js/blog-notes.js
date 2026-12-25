@@ -94,8 +94,43 @@
   const blocks='.article-body > *, .fj-standalone main > *';
   const width=()=>document.documentElement.clientWidth;
   const bound=n=>Math.max(0,Math.min(1,n));
+  const feed=document.querySelector('.moments-page #momentsList');
+  const cards=new Map(), waiting=new Set();
+  const onMoment=pos=>pos.anchor_key?.startsWith('moment:');
+  function captureMoment(cx,y) {
+    // The side margins belong to the same row. Split a gap at its midpoint.
+    const list=feed.getBoundingClientRect();
+    if(y<list.top || y>list.bottom){
+      const edge=y<list.top ? feed.firstElementChild : feed.lastElementChild;
+      const rect=edge?.getBoundingClientRect();
+      if(!rect || y<rect.top || y>rect.bottom)return;
+    }
+    let nearest, distance=Infinity;
+    for(const card of cards.values()){
+      const rect=card.getBoundingClientRect();
+      if(!rect.width || !rect.height)continue;
+      const gap=Math.max(rect.top-y,y-rect.bottom,0);
+      if(gap<distance){
+        nearest={card,rect};
+        distance=gap;
+      }
+      if(!gap)break;
+    }
+    if(!nearest)return;
+    const {card,rect}=nearest;
+    const anchor_x=bound((cx-rect.left)/rect.width), anchor_y=bound((y-rect.top)/rect.height);
+    // Only the overhang needs pixels. Keep both stored fractions within [0,1].
+    const dx=Math.round(cx-rect.left-anchor_x*rect.width), dy=Math.round(y-rect.top-anchor_y*rect.height);
+    const anchor_key='moment:'+card.dataset.momentId+(dx||dy ? ':'+dx+':'+dy : '');
+    if(anchor_key.length<=256)return {anchor_key,anchor_x,anchor_y};
+  }
   function capture(cx,cy) {
     const pos={x_ratio:bound(cx/width()),y_px:Math.max(0,Math.round(cy)),anchor_key:null,anchor_x:null,anchor_y:null};
+    if(feed){
+      const moment=captureMoment(cx,cy-scrollY);
+      // Never store the whole feed or main element as a proportional anchor.
+      return moment ? {...pos,...moment} : pos;
+    }
     const target=document.elementsFromPoint(cx,cy-scrollY).find(el=>!el.matches('levia-note,blog-context,blog-note-tools'));
     const block=target?.closest(blocks);
     const anchor=block || target?.closest('main [id],main,footer[id]');
@@ -108,6 +143,14 @@
   }
   function locate(pos) {
     const id=pos.anchor_key;
+    if(onMoment(pos)){
+      const [,key,dx=0,dy=0]=id.split(':');
+      const card=cards.get(key);
+      if(!card?.classList.contains('moment-card-in'))return null;
+      const rect=card.getBoundingClientRect();
+      if(!rect.width || !rect.height || !Number.isFinite(+dx) || !Number.isFinite(+dy))return null;
+      return [rect.left+rect.width*pos.anchor_x+(+dx),scrollY+rect.top+rect.height*pos.anchor_y+(+dy)];
+    }
     const el=id?.startsWith('id:') ? document.getElementById(id.slice(3)) :
       id?.startsWith('block:') ? document.querySelectorAll(blocks)[+id.slice(6)] : null;
     const rect=el?.getBoundingClientRect();
@@ -229,18 +272,22 @@
     if(!item)return;
     item.gone=false;
     item.view.restore();
-    item.view.place(...locate(item.position));
+    place(item);
     item.view.host.shadowRoot.querySelector('.sheet').focus({preventScroll:true});
     refreshBin();
   };
   function mount(row,position){
+    const point=locate(position||row);
+    if(!point)return null;
     row={font_id:'guanxu',font_scale:100,...row};
     const item={row,position:position||row,moved:!!position,gone:false};
-    const [cx,cy]=locate(item.position);
+    const [cx,cy]=point;
     // Keep paper below the blog's floating menu (179), headers (180/240) and journal nav (8).
     const zIndex=document.body.classList.contains('fj-standalone') ? 7 : 178;
     const view=item.view=createStickyNote({...row,x:cx/width(),y:cy,position:'page',bin,zIndex,
       onState(state){
+        if(feed && state==='stuck' && item.dragging)requestAnimationFrame(reflow);
+        item.dragging=state==='held'||state==='peeling';
         if(state==='held' && draft?.item!==item) refreshBin();
         if(state==='discarding')item.dropping=true;
         if(state==='discarded')discarded(item);
@@ -272,7 +319,9 @@
   }
   function positionEditor(){
     if(!draft)return;
-    const [cx,cy]=locate(draft.item.position);
+    const point=locate(draft.item.position);
+    if(!point)return;
+    const [cx,cy]=point;
     const right=cx<width()/2;
     const w=form.offsetWidth,h=form.offsetHeight;
     const top=width()<650 ? (cy-scrollY<innerHeight/2?innerHeight-h-12:12) :
@@ -283,14 +332,62 @@
     form.style.left=(width()<650?(width()-w)/2:side)+'px';
     form.style.top=top+'px';
   }
+  function place(item){
+    if(item.gone || item.dropping || item.dragging)return;
+    const point=locate(item.position);
+    if(feed)item.view.host.inert=!point;
+    if(point)item.view.place(...point);
+  }
   function reflow(){
+    for(const row of waiting){
+      if(mount(row))waiting.delete(row);
+    }
     if(bin.classList.contains('active') || undone.length)positionBin();
     for(const item of notes.values()){
-      if(!item.moved && !item.gone) item.view.place(...locate(item.position));
+      if(!item.moved || onMoment(item.position))place(item);
     }
     positionEditor();
   }
-  new ResizeObserver(reflow).observe(document.body);
+  const resize=new ResizeObserver(reflow);
+  resize.observe(document.body);
+  if(feed){
+    // A list diff can replace or reorder cards without changing the page height.
+    function syncCards(){
+      for(const card of cards.values())resize.unobserve(card);
+      cards.clear();
+      for(const card of feed.querySelectorAll(':scope > .moment-card[data-moment-id]')){
+        cards.set(card.dataset.momentId,card);
+        resize.observe(card);
+      }
+      reflow();
+    }
+    new MutationObserver(changes=>{
+      if(changes.some(c=>c.target===feed || c.attributeName==='data-moment-id'))syncCards();
+      else if(changes.some(c=>c.target.parentNode===feed))reflow();
+    }).observe(feed,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','data-moment-id']});
+    resize.observe(feed);
+    syncCards();
+    // CSS reveal and hover transforms don't trigger ResizeObserver.
+    const moving=new Set();
+    function follow(){
+      for(const item of notes.values()){
+        if(!onMoment(item.position))continue;
+        const card=cards.get(item.position.anchor_key.split(':')[1]);
+        if(moving.has(card) || moving.has(feed.parentElement))place(item);
+      }
+      if(draft)positionEditor();
+      for(const el of moving){
+        if(!el.isConnected || !el.getAnimations().some(a=>a.transitionProperty==='transform' && a.playState==='running'))moving.delete(el);
+      }
+      if(moving.size)requestAnimationFrame(follow);
+    }
+    feed.parentElement.addEventListener('transitionrun',event=>{
+      if(event.propertyName!=='transform' || event.pseudoElement)return;
+      if(event.target!==feed.parentElement && event.target.parentNode!==feed)return;
+      if(!moving.size)requestAnimationFrame(follow);
+      moving.add(event.target);
+    });
+  }
   window.addEventListener('resize',()=>requestAnimationFrame(reflow));
   function fields(){
     return {message:f.message.value.trim(),signature:f.signature.value.trim(),font_id:f.font_id.value,font_scale:+f.font_scale.value,color:draft.color,
@@ -325,6 +422,7 @@
       if(!writable())return;
       const row=item?.row || {...pos,message:'',signature:'Levia',color:colors[0],cat:true,font_scale:100,size:72,angle:-5};
       item ||= mount(row);
+      if(!item)return toast('这条动态已不在当前列表中');
       draft={item,color:row.color,previous:item.position,moved:item.moved};
       for(const field of ['message','signature','font_scale','size','angle'])f[field].value=row[field];
       setStickyFontPicker(form,row.font_id);
@@ -350,7 +448,7 @@
     item.position=row || previous;
     item.moved=row?false:moved;
     item.view.update({...item.row,discardable:true});
-    item.view.place(...locate(item.position));
+    place(item);
   }
   form.oninput=preview;
   form.querySelector('#cancel').onclick=()=>{if(!busy)finish()};
@@ -358,6 +456,7 @@
     event.preventDefault();
     if(busy||!draft)return;
     const {item}=draft;
+    if(!locate(item.position))return toast('动态暂不可见，请等它重新载入后再保存');
     busy=save.disabled=true;
     try{
       const row=await write({...positionFields(item.position),...fields()},item.row.id?item.row:null);
@@ -436,6 +535,7 @@
     }
     BlogMenu.close();
     loadVersion++;
+    waiting.clear();
     if(notes.size){
       const positions=new Map(), discarded=undone.map(item=>item.row.id);
       for(const item of notes.values()){
@@ -466,7 +566,8 @@
       const items=new Map();
       for(const row of rows){
         const item=mount(row,visit?.positions.get(row.id));
-        if(visit)items.set(row.id,item);
+        if(!item)waiting.add(row);
+        else if(visit)items.set(row.id,item);
       }
       for(const id of visit?.discarded || []){
         const item=items.get(id);

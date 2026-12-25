@@ -268,6 +268,7 @@
         z-index:${layer ?? 2147483647}!important; display:block!important; pointer-events:none!important;
         overflow:visible!important; direction:ltr!important; isolation:isolate!important;
       }
+      :host([inert]) { visibility:hidden!important; overflow:clip!important }
       :host::backdrop { pointer-events:none!important; background:transparent!important }
       .sheet {
         position:absolute; left:0; top:0; transform-origin:center;
