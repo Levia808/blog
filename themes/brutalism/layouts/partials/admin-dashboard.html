@@ -1,0 +1,60 @@
+<section class="admin-panel" data-admin-panel="dashboard">
+  <div class="desk-overview">
+    <h1>内容工作台</h1>
+    {{ range slice (slice "posts" "files" "全部文章" "adminPostCount") (slice "comments/all" "messages-square" "文章评论" "adminCommentCount") (slice "users" "users" "注册用户" "adminUserCount") }}
+    <a class="desk-total" href="#{{ index . 0 }}">
+      <i data-icon="{{ index . 1 }}" aria-hidden="true"></i>
+      <span>{{ index . 2 }}<b id="{{ index . 3 }}">—</b></span>
+    </a>
+    {{ end }}
+  </div>
+  <div class="desk-actions-bar">
+    <a class="desk-draft" id="continuePost" href="{{ "admin-cms/#new" | relURL }}" hidden>
+      <span id="continueTitle"></span>
+      <small id="continueInfo"></small>
+    </a>
+    <div class="desk-menu quick-menu">
+      <button type="button" class="round-action" aria-label="更多快捷操作" aria-expanded="false"><i data-icon="ellipsis"></i></button>
+      <div class="desk-pop" inert>
+        <a href="{{ "moments/#compose" | relURL }}" target="_blank" rel="noopener"><i data-icon="pen-line"></i>发动态</a>
+        <a href="#moments/archive"><i data-icon="files"></i>公开快照</a>
+        <a href="{{ "" | relLangURL }}" target="_blank" rel="noopener"><i data-icon="external-link"></i>查看站点</a>
+      </div>
+    </div>
+    <a href="{{ "admin-cms/#new" | relURL }}" class="btn btn-primary" id="cmsNewPost"><i data-icon="plus"></i>新建文章</a>
+  </div>
+  <button class="btn" id="retrySources" hidden>重试未更新的数据</button>
+  <div class="desk-grid">
+    <div id="activityRoot"></div>
+    <div class="desk-delivery">
+      <section class="desk-inbox">
+        <div class="desk-caption"><h2>待处理</h2></div>
+        <a href="#comments/pending">文章评论<b id="adminPendingCommentCount">—</b></a>
+        <a href="#comments/reports">举报<b id="reportCount">—</b></a>
+      </section>
+      <section class="desk-publish" data-phase="idle" id="delivery">
+        <div class="desk-caption"><h2><a href="#releases" title="发布记录与核验">发布进度 <i data-icon="arrow-up-right"></i></a></h2></div>
+        <div class="publish-detail">
+          <p id="publishState" role="status">暂无本机提交</p>
+          <button class="desk-link" id="checkBuild" data-site="https://l3via.cc.cd/" hidden>核对上线版本</button>
+        </div>
+      </section>
+      <div class="desk-sync">
+        <div><button type="button" id="dashboardGhStatus">连接 GitHub</button><small id="dashboardSyncHint" role="status"></small></div>
+        <button class="round-action" id="adminRefreshBtn" aria-label="刷新工作台" title="刷新工作台" data-admin-refresh="stats"><i data-icon="refresh-cw"></i></button>
+      </div>
+    </div>
+  </div>
+  <div id="recentPosts" hidden>
+    <div class="desk-recent">
+      <h2>近期文章</h2>
+      <div class="desk-filters" role="group" aria-label="近期文章状态">
+        {{ range slice (slice "all" "全部") (slice "published" "已发布") (slice "draft" "草稿") (slice "archive" "仅链接") }}
+        <button data-recent="{{ index . 0 }}" aria-pressed="{{ if eq (index . 0) "all" }}true{{ else }}false{{ end }}">{{ index . 1 }}</button>
+        {{ end }}
+      </div>
+      <a class="desk-all" href="#posts">全部文章<i data-icon="arrow-up-right"></i></a>
+    </div>
+    <div class="admin-table-wrap"><table class="admin-table post-list"><thead><tr><th>文章标题</th><th>状态</th><th>文章日期</th><th>操作</th></tr></thead><tbody id="adminPostTable"></tbody></table></div>
+  </div>
+</section>

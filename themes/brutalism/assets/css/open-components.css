@@ -141,7 +141,6 @@
 .video-loading > .galaxy-spinner { --spinner-size: 34px; color: #eee; }
 .video-loading.hide > .galaxy-spinner { animation-play-state: paused; }
 .media-spinner > .galaxy-spinner { color: var(--swiss-muted, var(--muted)); }
-#adminLoading > .galaxy-spinner { color: var(--admin-text-soft, var(--fg)); }
 
 @media (prefers-reduced-motion: reduce) {
   .lbi-label, .lbi-ring path, .lbi-eye, .lbi-eye svg, .galaxy-check { transition: none; }

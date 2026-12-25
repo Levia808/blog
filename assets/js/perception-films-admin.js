@@ -781,6 +781,12 @@ export function mount(panel, api) {
         img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
+        img.onerror = () => {
+          if (img.parentNode !== box) return;
+          box.textContent = film.title || 'VHS';
+          box.style.background = 'var(--admin-surface-2)';
+          box.style.color = 'var(--admin-text)';
+        };
         img.src = src;
         box.replaceChildren(img);
       } else if (!src) {
@@ -975,6 +981,10 @@ export function mount(panel, api) {
     const image = ui('CoverPreview');
     const source = previewUrl(film);
     image.hidden = !source;
+    image.onerror = () => {
+      image.hidden = true;
+      ui('CoverPlaceholder').hidden = false;
+    };
     if (source) image.src = source;
     else image.removeAttribute('src');
     ui('CoverPlaceholder').hidden = Boolean(source);

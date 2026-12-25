@@ -191,7 +191,10 @@
       back.onclick=()=>{closeBranch();trigger.focus({preventScroll:true})};
       panel.append(document.createElement('hr'));
     }
-    for(const [label,path,glyph] of [['动态','moments','chat'],['感知','perception','disc'],['归档','archives','archive'],['搜索','search','search'],['标签','tags','tag'],['关于','about','user']]){
+    const catalog=[['动态','moments','chat'],['感知','perception','disc'],['归档','archives','archive'],['搜索','search','search'],['标签','tags','tag'],['关于','about','user']];
+    const links=[...document.querySelectorAll('#mobileDrawerMenu a')];
+    const ordered=links.map(link=>catalog.find(([,path])=>new URL(link.href).pathname==='/'+path+'/')).filter(Boolean);
+    for(const [label,path,glyph] of (ordered.length?ordered:catalog)){
       action(panel,label,glyph,()=>location.assign(home+path+'/'));
     }
     const row=trigger.getBoundingClientRect();

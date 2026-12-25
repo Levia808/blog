@@ -5,7 +5,7 @@
 <nav class="nav-full" id="siteHeader" aria-label="主导航" data-component="top-nav">
   <a class="nf-logo nav-wordmark" href="{{ "" | relLangURL }}">LEVIA<span class="nav-wordmark-sub">’s blog</span></a>
   <div class="nf-links">
-    {{- range site.Menus.main }}
+    {{- range (partial "site-menu.html" .) }}
     {{- $menuItemURL := (cond (strings.HasSuffix .URL "/") .URL (printf "%s/" .URL)) -}}
     {{- $isLoginItem := in (lower .URL) "login" -}}
     {{- if not $isLoginItem }}
@@ -92,7 +92,7 @@
       </button>
     </div>
     <nav class="drawer-menu" id="mobileDrawerMenu" aria-label="站点页面">
-      {{- range site.Menus.main }}
+      {{- range (partial "site-menu.html" .) }}
       {{- if not (in (lower .URL) "login") }}
       {{- $url := .URL | relLangURL }}
       {{- $path := strings.TrimPrefix "/" .URL }}

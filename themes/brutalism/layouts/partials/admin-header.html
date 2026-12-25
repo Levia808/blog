@@ -1,0 +1,32 @@
+<header class="work-meta">
+  <div class="desk-path">
+    <button class="round-action" id="collapseNav" aria-controls="adminSidebar" aria-expanded="true" aria-label="收起侧栏"><i data-icon="panel-left"></i></button>
+    <span id="deskGroup">管理后台</span><i data-icon="chevron-right"></i><strong id="deskLocation">工作台</strong>
+  </div>
+  <div class="desk-actions">
+    <button class="desk-find" data-open-search aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" title="查找栏目或内容 (Ctrl / Cmd + K)" aria-label="查找栏目或内容"><i data-icon="search"></i><span>查找栏目或内容</span><kbd>⌘ K</kbd></button>
+    <a class="round-action" href="#comments/pending" title="待审评论" aria-label="查看待审评论"><i data-icon="bell"></i><small hidden data-pending></small></a>
+    <button class="round-action" id="themeToggle" aria-label="切换后台主题"><i data-icon="sun"></i><i data-icon="moon"></i></button>
+    <div class="desk-menu account-menu">
+      <button class="desk-account" aria-expanded="false" aria-label="我的账号">
+        <i class="desk-avatar" aria-hidden="true"><i data-icon="user"></i></i>
+        <b id="adminUserName"></b><i data-icon="chevron-down"></i>
+      </button>
+      <div class="desk-pop" inert>
+        <small id="adminUserEmail"></small>
+        <a href="{{ "" | relLangURL }}"><i data-icon="arrow-up-right"></i>返回博客</a>
+        <a href="{{ "profile/" | relLangURL }}"><i data-icon="user"></i>个人资料</a>
+        <button id="adminLogoutBtn"><i data-icon="log-out"></i>退出登录</button>
+      </div>
+    </div>
+  </div>
+</header>
+<dialog id="deskSearch" aria-label="查找栏目或内容">
+  <div class="desk-search-line">
+    <label><i data-icon="search"></i><input type="search" role="combobox" aria-controls="deskResults" aria-autocomplete="list" aria-expanded="true" aria-label="查找栏目或内容" aria-describedby="deskScope" placeholder="查找栏目或内容" autocomplete="off" enterkeyhint="go"></label>
+    <button class="round-action" aria-label="关闭查找"><i data-icon="x"></i></button>
+  </div>
+  <p id="deskScope"></p>
+  <div id="deskResults" role="listbox" aria-label="查找结果"></div>
+  <p id="deskSearchStatus" role="status"></p>
+</dialog>

@@ -166,7 +166,9 @@
   const controls = document.querySelector('.scene-controls');
   const toolbar = sceneToolbar(document.getElementById('main'), controls, apple, resetView);
   const fruit = document.getElementById('apple-scene');
-  const scenes = Array.from(document.querySelectorAll('.about-scene'));
+  const selected = {{ split hugo.Data.scenes.sceneOrder "," | jsonify | safeJS }};
+  const scenes = selected.map(key => document.getElementById(key+'-scene')).filter(Boolean);
+  if (!scenes.length) scenes.push(fruit);
   const edge = document.querySelector('.scene-nav-edge');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let current = fruit;
@@ -370,6 +372,9 @@
     scene.querySelector('.hill-error button')?.addEventListener('click', () => goTo(scene));
   }
   controls.hidden = false;
+  const requested = scenes.find(scene => '#'+scene.id === location.hash) || scenes[0];
+  if (requested !== fruit) goTo(requested);
+  controls.querySelector('.scene-switch').hidden = scenes.length < 2;
   controls.addEventListener('click', event => {
     const button = event.target.closest('[data-direction]');
     if (!button) return;

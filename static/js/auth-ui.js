@@ -176,7 +176,7 @@
   }
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !overlay.hidden) closeAuth();
+    if (e.key === 'Escape' && overlay && !overlay.hidden) closeAuth();
   });
 
   // ====== User Menu ======

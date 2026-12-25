@@ -23,3 +23,4 @@ ShowReadingTime: true
 ShowWordCount: true
 ShowBreadCrumbs: true
 ShowPostNavLinks: true
+menuOrder: "moments,perception,archives,search,tags,about"

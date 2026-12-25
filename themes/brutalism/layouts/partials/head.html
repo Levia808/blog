@@ -59,11 +59,16 @@
   (function () {
     var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
     document.documentElement.classList.toggle('pwa-standalone', standalone);
+    {{ if eq .Layout "admin" }}
+    var theme = 'dark';
+    try { if (localStorage.getItem('blog.admin.theme') === 'light') theme = 'light'; } catch (e) {}
+    {{ else }}
     var theme = null;
     try { theme = localStorage.getItem('theme'); } catch (e) {}
     if (theme !== 'light' && theme !== 'dark') {
       theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
+    {{ end }}
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.style.colorScheme = theme;
     if (standalone) {
@@ -106,7 +111,7 @@
   <link rel="stylesheet" href="{{ $momentCSS.RelPermalink }}"{{ if hugo.IsProduction }} integrity="{{ $momentCSS.Data.Integrity }}"{{ end }}>
 {{- end }}
 {{- if eq .Layout "admin" }}
-{{- $adminCSS := slice (resources.Get "css/admin-modern.css") (resources.Get "css/perception-admin.css") (resources.Get "css/film-import.css") | resources.Concat "css/admin-modern.css" }}
+{{- $adminCSS := slice (resources.Get "css/admin-modern.css") (resources.Get "css/perception-admin.css") (resources.Get "css/film-import.css") (resources.Get "css/admin-desk.css") (resources.Get "css/admin-studio.css") | resources.Concat "css/admin-modern.css" }}
 {{- if hugo.IsProduction }}{{ $adminCSS = $adminCSS | minify | fingerprint }}{{ end }}
 <link rel="stylesheet" href="{{ $adminCSS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}"{{ if hugo.IsProduction }} integrity="{{ $adminCSS.Data.Integrity }}"{{ end }}>
 {{- end }}

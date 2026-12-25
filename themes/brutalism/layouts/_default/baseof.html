@@ -3,6 +3,9 @@
 <html lang="{{ site.Language.Locale | default "zh-cn" }}" data-theme="dark">
 <head>
   <meta charset="utf-8">
+  {{- if eq .Layout "admin" }}
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {{- else }}
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <script>
     (function () {
@@ -18,6 +21,7 @@
       }, { passive: false });
     }());
   </script>
+  {{- end }}
   <meta name="generator" content="Hugo {{ hugo.Version }}">
   <title>{{ block "title" . }}{{ if not .IsHome }}{{ .Title }} · {{ end }}{{ site.Title }}{{ end }}</title>
   {{ partial "head.html" . }}

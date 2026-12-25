@@ -3,12 +3,20 @@
   "importer" (partial "asset-version.html" "static/js/perception-import.js")
   "paper" (partial "asset-version.html" "static/js/perception-paper-admin.js")
 -}}
-{{- $editor := slice (resources.Get "js/perception-films-admin.js" | resources.ExecuteAsTemplate "js/perception-films-template.js" $versions) (resources.Get "js/perception-admin-catalog.js") | resources.Concat "js/perception-films-admin.js" | fingerprint -}}
+{{- $source := resources.Get "js/perception-films-admin.js" -}}
+{{- $catalog := resources.Get "js/perception-admin-catalog.js" -}}
+{{- /* In watch mode both template execution and concatenation cache their target paths. */ -}}
+{{- $suffix := "" -}}
+{{- if hugo.IsServer -}}
+  {{- $suffix = printf "-%s" (substr (crypto.SHA256 (print $source.Content $catalog.Content (jsonify $versions))) 0 12) -}}
+{{- end -}}
+{{- $module := $source | resources.ExecuteAsTemplate (printf "js/perception-films-template%s.js" $suffix) $versions -}}
+{{- $editor := slice $module $catalog | resources.Concat (printf "js/perception-films-admin%s.js" $suffix) | fingerprint -}}
 {{- $connected := or hugo.IsServer site.Params.journalEnabled -}}
 {{- $direct := and (not $connected) site.Params.filmSearchEnabled -}}
 <section class="admin-panel film-admin"{{ if $direct }} data-film-remote{{ else if not $connected }} data-journal-offline{{ end }} data-admin-panel="perception-films" data-editor="{{ $editor.RelPermalink }}" hidden>
   <div class="fm-top">
-    <h3>影视收藏 <span id="filmAdminCount"></span></h3>
+    <h1>影视收藏 <span id="filmAdminCount"></span></h1>
     <button class="btn" id="filmAdminAuth" type="button">GitHub 授权</button>
     <button class="btn" id="filmAdminSave" type="button" hidden disabled>保存并发布</button>
     <button class="btn" data-tasks type="button">任务中心</button>
@@ -19,12 +27,12 @@
   <fieldset id="filmAdminWorkspace" class="film-admin-workspace" disabled hidden>
     <div class="film-admin-collection">
       <div class="fm-bar">
-        <label class="fm-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="filmAdminQuery" placeholder="搜索片名、别名或导演" aria-label="搜索影视收藏"><kbd>/</kbd></label>
+        <label class="fm-find"><svg aria-hidden="true" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="filmAdminQuery" placeholder="搜索片名、别名或导演" aria-label="搜索影视收藏"><kbd>/</kbd></label>
         <select data-filter aria-label="筛选收藏"><option value="">全部状态</option><option value="incomplete">待补全</option><option value="complete">资料完整</option><option value="draft">待发布</option><option value="attention">待处理</option><option value="locked">已锁定</option></select>
         <select data-sort aria-label="排序"><option value="">收藏顺序</option><option value="-1">年份降序</option><option value="1">年份升序</option></select>
         <div class="fm-views" role="group" aria-label="视图">
-          <button data-view="list" type="button" aria-pressed="true" aria-label="列表视图"><svg viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
-          <button data-view="grid" type="button" aria-pressed="false" aria-label="海报网格"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
+          <button data-view="list" type="button" aria-pressed="true" aria-label="列表视图"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
+          <button data-view="grid" type="button" aria-pressed="false" aria-label="海报网格"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
         </div>
       </div>
       <div class="fm-tools">
@@ -41,7 +49,7 @@
       <p class="hint" id="filmAdminEmpty" hidden>目录目前为空，可以添加第一部影片。</p>
     </div>
     <aside class="fm-pane" aria-label="影视工作区" hidden>
-      <div class="fm-pane-head"><h4 tabindex="-1" data-panel-title>添加电影</h4><button type="button" aria-label="关闭面板" data-close><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+      <div class="fm-pane-head"><h4 tabindex="-1" data-panel-title>添加电影</h4><button type="button" aria-label="关闭面板" data-close><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
       <div data-center hidden>
         <div class="fm-tools"><button type="button" data-group>暂停自动补全</button><label>并发 <select data-workers>{{ range seq 6 }}<option>{{ . }}</option>{{ end }}</select></label><button type="button" data-sync>刷新</button></div>
         <button class="btn btn-primary" type="button" data-release hidden>构建本地片架</button>
@@ -154,10 +162,10 @@
         <details><summary>纸张材质与印刷设置</summary>{{ partial "admin-paper-wear.html" (dict "proof" false) }}</details>
       </div>
       <div data-page="journal" hidden><p data-journal-state></p><button class="btn" type="button" id="filmAdminJournal"{{ if not $connected }} disabled{{ end }}>编辑电影专题</button></div>
-            <div class="film-admin-footer">
+      <footer class="film-admin-footer">
         <button class="btn btn-primary" type="button" data-stage>暂存修改</button>
         <button class="btn" type="button" id="filmAdminSaveBottom" disabled>保存并发布</button>
-      </div>
+      </footer>
     </div>
     </aside>
   </fieldset>

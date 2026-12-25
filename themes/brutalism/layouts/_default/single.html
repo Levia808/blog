@@ -35,7 +35,7 @@
       {{- if $P.ShowBreadCrumbs }}{{ partial "breadcrumbs.html" . }}{{ end }}
       <header class="article-header">
         {{- if .Params.archived }}
-        <div class="article-archived"><span class="status-dot status-draft"></span>此文章已归档，仅保留原文链接</div>
+        <div class="article-archived"><span class="status-dot status-draft"></span>此文章已从列表移除，原链接仍可访问</div>
         {{- end }}
         <h1 class="article-title pcf-font-{{ $titleFont.class }}"{{ with $titleFont.style }} style="{{ . | safeCSS }}"{{ end }}>{{ .Title | safeHTML }}</h1>
         <div class="mono article-meta">
@@ -83,14 +83,15 @@
 
   {{- if $showPostNav }}
   <nav class="post-nav" aria-label="上一篇/下一篇">
-    {{- with .PrevInSection }}
+    {{- $visible := where .CurrentSection.RegularPages "Params.archived" "ne" true }}
+    {{- with $visible.Prev . }}
     <a class="pn-card prev" href="{{ .RelPermalink }}">
       <span class="pn-dir"><span class="pn-arrow" aria-hidden="true">←</span> 上一篇</span>
       <span class="pn-title">{{ .Title }}</span>
       <span class="pn-meta">{{ with .Date }}{{ .Format "2006 · 01 · 02" }} · {{ end }}{{ .ReadingTime }} min</span>
     </a>
     {{- end }}
-    {{- with .NextInSection }}
+    {{- with $visible.Next . }}
     <a class="pn-card next" href="{{ .RelPermalink }}">
       <span class="pn-dir">下一篇 <span class="pn-arrow" aria-hidden="true">→</span></span>
       <span class="pn-title">{{ .Title }}</span>

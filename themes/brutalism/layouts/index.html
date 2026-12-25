@@ -7,7 +7,7 @@
 <script>window.welcomeCfg = {{ . | jsonify | safeJS }};</script>
 {{- end }}
 {{- $posts := where (where site.RegularPages "Section" "posts") "Params.archived" "ne" true }}
-{{- $latest := first 6 $posts }}
+{{- $latest := first (int (hugo.Data.welcome.latestCount | default 6)) $posts }}
 
 <script>
   (function () {
@@ -25,7 +25,7 @@
 <div class="loader" id="loader" aria-hidden="true">
   <div class="loader-top">
     <span class="loader-brand">LEVIA<span class="loader-dot">'s</span> BLOG</span>
-    <span class="loader-tag">记录 · 思考 · 分享</span>
+    <span class="loader-tag">{{ hugo.Data.welcome.loaderTag | default "记录 · 思考 · 分享" }}</span>
   </div>
   <div class="loader-mid">
     <div class="loader-count"><span id="loadNum">0</span><em>%</em></div>
@@ -38,7 +38,7 @@
 <section class="hero-home" id="welcome" aria-label="欢迎">
   <!-- 变形导航 -->
   <nav class="hero-nav" id="heroNav" aria-label="主导航">
-    {{- range site.Menus.main }}
+    {{- range (partial "site-menu.html" .) }}
     {{- if not (in (lower .URL) "login") }}
     <a class="hn-link" href="{{ .URL | relLangURL }}">{{ .Name }}</a>
     {{- end }}
@@ -50,7 +50,7 @@
   <div class="hero-lines" id="heroLines">
     <i></i><i></i><i></i><i></i>
     <i>
-      <span class="l-text">Preserving legacies, driving growth</span>
+      <span class="l-text">{{ hugo.Data.welcome.heroLine | default "Preserving legacies, driving growth" }}</span>
       <a class="l-arrow" href="#latest-posts" aria-label="向下滚动">↓</a>
     </i>
   </div>
@@ -80,7 +80,7 @@
     <div class="home-journey__intro">
       <div class="label">EXPLORE</div>
       <h2 id="explore-title">从不同入口<br>认识这里</h2>
-      <p>文章沉淀想法，动态记录当下，感知保存那些难以归档的片段。</p>
+      <p>{{ hugo.Data.welcome.exploreText | default "文章沉淀想法，动态记录当下，感知保存那些难以归档的片段。" }}</p>
     </div>
     <div class="home-journey__links">
       <a class="journey-link" href="{{ "moments/" | relLangURL }}">

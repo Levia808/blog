@@ -1305,6 +1305,7 @@
       '<button type="button" class="mcc-act lk' + (liked ? ' is-liked' : '') + '" data-cmt-like="' + c.id + '" data-cmt-moment="' + momentId + '" aria-label="' + likeLabel(true, liked, likeCount) + '" aria-pressed="' + liked + '">' +
       likeMarkup(likeCount) + '</button>' +
       '<button type="button" class="mcc-act" data-cmt-reply="' + c.id + '" data-cmt-moment="' + momentId + '" data-cmt-author="' + escapeHtml((c.profiles && (c.profiles.display_name || c.profiles.username)) || '读者') + '" aria-label="回复评论">' + commentMarkup() + '</button>' +
+      (currentUser && !isMine ? '<button type="button" class="mcc-act" data-report-moment="' + momentId + '" data-report-reply="' + c.id + '">举报</button>' : '') +
       ((isMine || isAdmin) ? '<button type="button" class="mcc-act is-danger" data-cmt-delete="' + c.id + '" data-cmt-moment="' + momentId + '" aria-label="删除评论">' + textIconMarkup('×') + '</button>' : '') +
       '</div>';
   }
@@ -1578,6 +1579,7 @@
       '<button type="button" class="moment-action-btn bs-btn lk' + (liked ? ' is-liked' : '') + '" data-moment-like="' + moment.id + '" aria-label="' + likeLabel(false, liked, likeCount) + '" aria-pressed="' + liked + '">' +
       likeMarkup(likeCount) + '</button>' +
       '<button type="button" class="moment-action-btn bs-btn" data-moment-toggle-comments="' + moment.id + '" aria-expanded="' + commentsOpen + '" aria-label="' + (commentsOpen ? '收起评论' : '展开评论') + '">' + commentMarkup() + '<span class="ma-count">' + commentCount + '</span></button>' +
+      (currentUser && currentUser.id!==moment.user_id ? '<button type="button" class="moment-action-btn" data-report-moment="' + moment.id + '">举报</button>' : '') +
       (canManage ? '<div class="moment-manage">' +
       '<button type="button" class="moment-action-btn moment-manage-toggle bs-btn" data-moment-manage-toggle aria-label="编辑动态选项" aria-haspopup="menu" aria-expanded="false">' +
       /* Bootstrap Icons 1.13.1 (MIT): icons/three-dots.svg */
@@ -2231,6 +2233,10 @@
       currentProfile = profile;
       var canPublish = window.BlogAuth && window.BlogAuth.canPublishMoments(currentUser, currentProfile);
       if (fabEl) fabEl.classList.toggle('is-visible', !!canPublish);
+      if (canPublish && window.location?.hash === '#compose') {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        showComposer(true);
+      }
       if (!canPublish && currentProfile !== null && !composer.hidden) showComposer(false, true);
     } else {
       currentUser = null;
@@ -3489,6 +3495,18 @@
       return;
     }
 
+    var report=e.target.closest('[data-report-moment]');
+    if(report){
+      var reason=window.prompt('请简要说明举报原因（最多 500 字）');
+      if(!reason || !reason.trim())return;
+      if(reason.trim().length>500){flashNotice('举报原因请控制在 500 字以内。');return;}
+      report.disabled=true;
+      window.blogSupabase.rpc('report_moment',{p_moment:report.dataset.reportMoment,p_reply:report.dataset.reportReply||null,p_reason:reason.trim()})
+        .then(function(result){if(result.error)throw result.error;flashNotice('举报已提交。')})
+        .catch(function(){flashNotice('暂时无法提交举报，请稍后再试。')})
+        .finally(function(){report.disabled=false});
+      return;
+    }
     var toggleBtn = e.target.closest('[data-moment-toggle-comments]');
     if (toggleBtn) {
       var panel = listEl.querySelector('[data-moment-comments="' + toggleBtn.dataset.momentToggleComments + '"]');

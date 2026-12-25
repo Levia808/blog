@@ -102,7 +102,7 @@ export function mount(panel, api) {
         current = album;
         render();
         $('#recordList [aria-current]')?.focus({preventScroll:true});
-        if (ui('Editor').getBoundingClientRect().top < 0) ui('Editor').scrollIntoView({block:'start'});
+        if (matchMedia('(max-width:820px)').matches || ui('Editor').getBoundingClientRect().top < 0) ui('Editor').scrollIntoView({block:'start'});
       };
       nodes.push(item);
     }

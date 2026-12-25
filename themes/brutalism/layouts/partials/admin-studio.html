@@ -1,0 +1,45 @@
+{{ range slice (slice "moments" "动态") (slice "notes" "便利贴") }}
+{{ $key := index . 0 }}
+<section class="admin-panel" data-admin-panel="{{ $key }}" hidden>
+  <div class="an-head"><h1>{{ index . 1 }}</h1>
+    <div class="an-actions"><button type="button" class="btn" id="{{ $key }}Reload">刷新</button>
+    {{ if eq $key "moments" }}<a class="btn btn-primary" href="/moments/#compose" target="_blank" rel="noopener">发动态</a>{{ end }}</div>
+  </div>
+  {{ if eq $key "moments" }}
+  <nav class="status-tabs" aria-label="动态来源"><a href="#moments">实时动态</a><a href="#moments/archive">公开快照</a></nav>
+  {{ end }}
+  <div id="{{ $key }}Tools" class="list-tools">
+    <input id="{{ $key }}Query" type="search" aria-label="搜索{{ index . 1 }}" placeholder="{{ if eq $key "moments" }}搜索正文、作者或地点{{ else }}搜索内容、签名、页面或锚点{{ end }}">
+    {{ if eq $key "moments" }}
+    <select id="momentsFilter" aria-label="可见范围"><option value="">全部范围</option><option value="public">公开</option><option value="whitelist">仅指定用户</option><option value="blacklist">排除指定用户</option></select>
+    <select id="momentsMedia" aria-label="动态附件"><option value="">全部附件</option><option value="yes">有附件</option><option value="no">无附件</option></select>
+    <input id="momentsDate" type="date" aria-label="发布日期">
+    {{ else }}
+    <select id="notesFilter" aria-label="便签位置"><option value="">全部位置</option><option>动态</option><option>关于场景</option><option>文章</option><option>其他页面</option></select>
+    {{ end }}
+  </div>
+  <p class="hint" id="{{ $key }}Hint" role="status"></p>
+  <div id="{{ $key }}List" class="review-list"></div>
+  <div id="{{ $key }}Pager" class="pager"></div>
+</section>
+{{ end }}
+<section class="admin-panel" data-admin-panel="scenes" hidden>
+  <div class="an-head"><h1>关于场景</h1><a class="btn" href="/about/" target="_blank" rel="noopener">查看关于页</a></div>
+  <p class="hint">第一项为默认场景。隐藏只影响展示，场景原有的便利贴仍保留。</p>
+  <input type="hidden" id="cfgScenes">
+  <div id="sceneOrder" class="studio-ledger"></div>
+  <div class="sf-actions">
+    <button id="sceneSaveBtn" class="btn btn-primary">保存场景</button>
+    <button id="sceneReloadBtn" class="btn">重新加载</button>
+  </div>
+  <p id="sceneStatus" class="hint" role="status"></p>
+</section>
+<section class="admin-panel" data-admin-panel="releases" hidden>
+  <div class="an-head"><h1>发布记录</h1><div class="an-actions"><button class="btn" id="releaseRefresh">刷新记录</button><button class="btn btn-primary" id="releaseCheck">核对当前站点</button></div></div>
+  <p class="hint">核对当前访问环境的公开入口。构建结果来自主分支，实时互动由数据库单独保存。</p>
+  <div class="studio-ledger" id="releaseChecks" role="status"></div>
+  <div class="work-list-title"><h2>主分支构建</h2><a href="https://github.com/Levia808/blog/actions/workflows/deploy.yml" target="_blank" rel="noopener">查看工作流</a></div>
+  <div class="studio-ledger" id="releaseRuns" role="status"></div>
+  <div class="work-list-title"><h2>最近提交</h2></div>
+  <div class="studio-ledger" id="releaseLog" role="status"></div>
+</section>

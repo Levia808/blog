@@ -6,7 +6,7 @@
 <section class="admin-panel record-admin" data-admin-panel="perception" data-editor="{{ $editor.RelPermalink }}" hidden>
   <script type="application/json" id="recordCovers">{{ $covers | jsonify | safeJS }}</script>
   <div class="an-head">
-    <div><p class="an-head-sub" id="recordCount">感知</p><h3>感知-专辑</h3></div>
+    <div><p class="an-head-sub" id="recordCount">感知</p><h1>感知 · 专辑</h1></div>
     <div class="an-actions">
       <a class="btn" href="{{ "perception/" | relLangURL }}" target="_blank" rel="noopener">查看前台</a>
       <button class="btn" id="recordAuth" type="button">GitHub 授权</button>
@@ -16,6 +16,12 @@
   </div>
   <p id="recordStatus" role="status">正在读取唱片…</p>
   <p class="auth-error" id="perceptionError" role="alert" hidden></p>
+  <nav class="record-jump" aria-label="专辑编辑定位">
+    <button type="button" data-record-jump="recordQuery">列表</button>
+    <button type="button" data-record-jump="recordEditor">封面与资料</button>
+    <button type="button" data-record-jump="recordTrackHead">曲目</button>
+    <button type="button" data-record-jump="recordSave">回顶部 ↑</button>
+  </nav>
   <fieldset id="recordWorkspace" class="record-workspace" disabled hidden>
     <div class="record-wide record-share">
       <label for="recordShare">从网易云音乐导入</label>
@@ -33,7 +39,7 @@
       <input type="search" class="input-modern" id="recordQuery" aria-label="搜索唱片" placeholder="搜索唱片、歌手或曲目">
       <div id="recordList" aria-label="唱片列表"></div>
     </div>
-    <div class="record-editor" id="recordEditor">
+    <div class="record-editor" id="recordEditor" tabindex="-1">
       <div class="record-actions record-edit-actions">
         <label><input type="checkbox" id="recordVisible"> 前台显示</label>
         <button class="btn" type="button" id="recordStart">设为首张</button>
@@ -60,7 +66,7 @@
         <label class="record-wide">列表简介<textarea rows="2" data-field="note" maxlength="180"></textarea></label>
         <label class="record-wide">展开后的正文<textarea rows="5" data-field="detail" maxlength="8000" placeholder="留空时沿用列表简介，支持换行"></textarea></label>
       </div>
-      <div class="record-section"><h4>曲目</h4><button class="btn" type="button" id="recordManual">手动添加</button></div>
+      <div class="record-section" id="recordTrackHead" tabindex="-1"><h4>曲目</h4><button class="btn" type="button" id="recordManual">手动添加</button></div>
       <div class="record-pick">
         <select aria-label="从已公开的音乐库选择曲目" id="recordLibrary"><option value="">读取公开音乐库…</option></select>
         <button class="btn" type="button" id="recordAddLibrary">加入曲目</button>

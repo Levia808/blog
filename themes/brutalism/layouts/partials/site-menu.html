@@ -1,0 +1,8 @@
+{{- $menu := slice -}}
+{{- range split (hugo.Data.site.menuOrder | default "") "," -}}
+  {{- $key := . -}}
+  {{- range site.Menus.main -}}
+    {{- if eq (strings.Trim .URL "/") $key }}{{ $menu = $menu | append . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (default site.Menus.main $menu) -}}

@@ -308,6 +308,22 @@ var Admin = window.Admin = {
     return Boolean(data);
   },
 
+  // PostgREST applies filtering and pagination to the existing table-valued RPCs.
+  async page(kind, { start, size, search, status }) {
+    const users = kind === 'users';
+    const fields = users ? ['display_name','username','email'] : ['content','post_path','display_name','username'];
+    let query = users ? blogSupabase.rpc('admin_list_users') :
+      blogSupabase.rpc('admin_list_comments', { p_status: status === 'all' ? null : status });
+    if (search) {
+      const pattern = JSON.stringify('%' + search.replace(/[\\%_]/g, '\\$&') + '%');
+      query = query.or(fields.map(field => field + '.ilike.' + pattern).join(','));
+    }
+    const {data, error} = await query.order('created_at', {ascending:false}).order('id', {ascending:false})
+      .range(start, start + size);
+    if (error) throw error;
+    return {rows: data.slice(0,size), more: data.length > size};
+  },
+
   async getAllUsers() {
     const { data, error } = await blogSupabase.rpc('admin_list_users');
     if (error) throw error;
@@ -327,13 +343,15 @@ var Admin = window.Admin = {
   async getStats() {
     const { data, error } = await blogSupabase.rpc('admin_dashboard_stats');
     if (error) throw error;
-    var stats = data || {};
+    const stats = data;
+    if (!stats || ['total_users','total_comments','pending_comments'].some(key =>
+      !Number.isSafeInteger(stats[key]) || stats[key] < 0)) throw new Error('统计数据不完整，请重试。');
     return {
       totalUsers: Number(stats.total_users || 0),
       activeUsers: Number(stats.active_users || 0),
       totalComments: Number(stats.total_comments || 0),
       pendingComments: Number(stats.pending_comments || 0),
-      openReports: Number(stats.open_reports || 0),
+      openReports: Number.isSafeInteger(stats.open_reports) ? stats.open_reports : null,
       publishedContent: Number(stats.published_content || 0),
       pendingContent: Number(stats.pending_content || 0)
     };

@@ -12,6 +12,7 @@
     "codemirror": "6.0.2",
     "esbuild": "0.28.2",
     "lucide": "1.91.0",
+    "motion": "12.43.0",
     "playwright": "1.66.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
@@ -22,9 +23,11 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
+    "build:admin": "esbuild src/admin-documents.js --bundle --minify --platform=browser --target=es2022 --format=iife --global-name=AdminDocuments --outfile=../static/js/admin-documents.js && npm run build:desk",
     "test": "node tests/post.test.mjs && node tests/verify.mjs",
     "visual": "node tests/screens.mjs",
-    "perf": "node tests/perf.mjs"
+    "perf": "node tests/perf.mjs",
+    "build:desk": "esbuild src/admin-desk.jsx --bundle --minify --platform=browser --target=es2022 --format=iife --outfile=../static/js/admin-desk.js"
   },
   "devDependencies": {
     "prettier": "3.10.2"

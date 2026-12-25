@@ -11,8 +11,17 @@
   var content = document.getElementById('adminContent');
   var adminProfile = null;
   var repositoryMode = false;
+  const loadingText = document.getElementById('adminLoadingText');
+  const retryLoad = document.getElementById('adminLoadRetry');
+  retryLoad.onclick = () => location.reload();
+  const slowLoad = setTimeout(() => {
+    loadingText.textContent = '验证时间较长，可以继续等待或重新加载。';
+    retryLoad.hidden = false;
+  }, 8000);
 
   function show(element) {
+    clearTimeout(slowLoad);
+    document.getElementById('adminMobileBar').hidden = element !== content;
     loading.hidden = true;
     unauthorized.hidden = true;
     content.hidden = true;
@@ -31,10 +40,6 @@
     return value ? new Date(value).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
   }
 
-  function commentStatusName(status) {
-    return { pending: '待审核', approved: '已通过', rejected: '已拒绝', hidden: '已隐藏' }[status] || status;
-  }
-
   function showError(message, targetId) {
     var target = document.getElementById(targetId || 'adminError');
     if (!target) return;
@@ -48,6 +53,7 @@
     }
     target.textContent = text;
     target.hidden = false;
+    if (target.id === 'adminError' && !content.hidden) target.scrollIntoView({block:'nearest'});
   }
 
   function errorText(error) {
@@ -58,7 +64,7 @@
   }
 
   function showToast(message, type) {
-    if (window.showMobileToast && window.showMobileToast(message)) return;
+    if (window.matchMedia('(max-width:820px)').matches && window.showMobileToast && window.showMobileToast(message)) return;
     var wrap = document.getElementById('toastWrap');
     if (!wrap) return;
     var toast = document.createElement('div');
@@ -74,20 +80,6 @@
     }, 2600);
   }
 
-  function renderSkeleton(tableId, cols, rows) {
-    var table = document.getElementById(tableId);
-    if (!table) return;
-    var html = '';
-    for (var r = 0; r < rows; r++) {
-      html += '<tr class="skel-row">';
-      for (var cIdx = 0; cIdx < cols; cIdx++) {
-        html += '<td><span class="skel ' + (cIdx === 0 ? 'w60' : cIdx === 1 ? 'w40' : '') + '"></span></td>';
-      }
-      html += '</tr>';
-    }
-    table.innerHTML = html;
-  }
-
   function clearError(targetId) {
     var target = document.getElementById(targetId || 'adminError');
     if (target) {
@@ -95,10 +87,6 @@
       target.textContent = '';
     }
   }
-
-  /* ── 面板切换 ── */
-  var sections = ['dashboard', 'posts', 'archive', 'comments', 'users', 'media', 'music', 'perception', 'perception-films', 'settings', 'platform', 'player'];
-
   var perceptionEditor;
   function openPerceptionEditor() {
     if (repositoryMode || !adminProfile || adminProfile.role !== 'superadmin' || adminProfile.account_status !== 'active') return;
@@ -133,103 +121,6 @@
     }
   }
 
-  function switchSection(name) {
-    sections.forEach(function (section) {
-      var panel = document.querySelector('[data-admin-panel="' + section + '"]');
-      if (panel) panel.hidden = section !== name;
-      document.querySelectorAll('[data-admin-section="' + section + '"]').forEach(function (link) {
-        link.classList.toggle('active', section === name);
-      });
-    });
-
-    if (name === 'media') loadMedia().catch(function (error) { showError(errorText(error), 'adminMediaError'); });
-
-    if (name === 'perception') openPerceptionEditor();
-    if (name === 'perception-films') openPerceptionFilmsEditor();
-
-    // Load data when switching to music panel
-    if (name === 'music' && typeof loadMusicLibrary === 'function') {
-      loadMusicLibrary();
-    }
-  }
-
-  document.querySelectorAll('[data-admin-section]').forEach(function (link) {
-    link.addEventListener('click', function (event) {
-      event.preventDefault();
-      switchSection(link.dataset.adminSection);
-      closeAdminDrawer();
-    });
-  });
-
-  /* ── 移动端左侧抽屉 (与主站同款) ── */
-  var adminDrawer = document.getElementById('adminDrawer');
-  var adminMask = document.getElementById('adminDrawerMask');
-  var adminToggle = document.getElementById('adminDrawerToggle');
-  var adminClose = document.getElementById('adminDrawerClose');
-
-  function openAdminDrawer() {
-    if (!adminDrawer) return;
-    adminMask.hidden = false;
-    adminDrawer.hidden = false;
-    adminDrawer.setAttribute('aria-hidden', 'false');
-    adminToggle && adminToggle.setAttribute('aria-expanded', 'true');
-    document.body.style.overflow = 'hidden';
-    window.requestAnimationFrame(function () {
-      adminDrawer.classList.add('is-open');
-      adminMask.classList.add('is-show');
-    });
-  }
-
-  function closeAdminDrawer() {
-    if (!adminDrawer) return;
-    adminDrawer.classList.remove('is-open');
-    adminMask.classList.remove('is-show');
-    adminToggle && adminToggle.setAttribute('aria-expanded', 'false');
-    document.body.style.overflow = '';
-    window.setTimeout(function () {
-      if (!adminDrawer.classList.contains('is-open')) {
-        adminDrawer.hidden = true;
-        adminMask.hidden = true;
-        adminDrawer.setAttribute('aria-hidden', 'true');
-      }
-    }, 180);
-  }
-
-  if (adminToggle) adminToggle.addEventListener('click', function () {
-    if (adminDrawer.hidden || !adminDrawer.classList.contains('is-open')) openAdminDrawer();
-    else closeAdminDrawer();
-  });
-  if (adminClose) adminClose.addEventListener('click', closeAdminDrawer);
-  if (adminMask) adminMask.addEventListener('click', closeAdminDrawer);
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && adminDrawer && !adminDrawer.hidden) closeAdminDrawer();
-  });
-  if (adminDrawer) adminDrawer.addEventListener('click', function (e) {
-    if (e.target.closest('a')) closeAdminDrawer();
-  });
-
-  /* ── 统计 (设计稿 4 卡) ── */
-  function renderStats(stats) {
-    stats = stats || {};
-    document.getElementById('adminPostCount').textContent = stats.posts == null ? '—' : stats.posts;
-    var homeCardCount = document.getElementById('adminHomeCardCount');
-    if (homeCardCount) homeCardCount.textContent = stats.homeCards == null ? '—' : stats.homeCards;
-    document.getElementById('adminCommentCount').textContent = stats.comments == null ? '—' : stats.comments;
-    document.getElementById('adminUserCount').textContent = stats.users == null ? '—' : stats.users;
-    document.getElementById('adminPendingCommentCount').textContent = stats.pending == null ? '—' : stats.pending;
-  }
-
-  async function loadStats() {
-    var stats = await Admin.getStats();
-    renderStats({
-      posts: document.getElementById('adminPostCount').textContent,
-      homeCards: document.getElementById('adminHomeCardCount') ? document.getElementById('adminHomeCardCount').textContent : '—',
-      comments: stats.totalComments,
-      users: stats.totalUsers,
-      pending: stats.pendingComments
-    });
-  }
-
   /* ── GitHub 发布模块 ── */
   var GH_REPO = 'Levia808/blog';
   var ghToken = null;
@@ -262,7 +153,8 @@
       token ? { Authorization: 'Bearer ' + token } : {}, options.headers || {});
     return fetch('https://api.github.com' + path, options).then(function (res) {
       if (!res.ok) {
-        return res.json().then(function (data) {
+        if (res.status === 401 || res.status === 403) displayGitHub('待验证')
+        return res.json().catch(()=>({})).then(function (data) {
           var error = new Error(data.message || ('GitHub API ' + res.status));
           error.status = res.status;
           throw error;
@@ -272,369 +164,235 @@
     });
   }
 
-  function parseFrontMatter(text) {
-    var meta = { title: '', draft: true, archived: false, date: '' };
-    var m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-    if (!m) return meta;
-    m[1].split(/\r?\n/).forEach(function (line) {
-      var kv = line.match(/^([A-Za-z_]+):\s*(.*)$/);
-      if (!kv) return;
-      var key = kv[1];
-      var value = kv[2].trim();
-      if (key === 'title') meta.title = value.replace(/^['"]|['"]$/g, '');
-      else if (key === 'draft') meta.draft = value !== 'false';
-      else if (key === 'archived') meta.archived = value === 'true';
-      else if (key === 'date') meta.date = value.replace(/^['"]|['"]$/g, '');
-      else if (key === 'entry_title_font') meta.entryTitleFont = value.replace(/^['"]|['"]$/g, '');
-      else if (key === 'entry_title_font_file') meta.entryTitleFontFile = value.replace(/^['"]|['"]$/g, '');
-      else if (key === 'entry_title_font_name') meta.entryTitleFontName = value.replace(/^['"]|['"]$/g, '');
-    });
-    return meta;
+  const el = name=>document.getElementById(name)
+  const drawer=el('adminDrawer')
+  const toggle=el('adminDrawerToggle')
+  const main=el('adminMain')
+  const smallScreen=matchMedia('(max-width:820px)')
+  toggle.onclick=()=>{drawer.showModal();toggle.setAttribute('aria-expanded','true')}
+  drawer.onclose=()=>toggle.setAttribute('aria-expanded',String(drawer.open))
+  drawer.onclick=e=>{if(e.target===drawer || e.target.closest('a,#adminDrawerClose')) drawer.close()}
+  smallScreen.addEventListener('change',()=>drawer.close())
+  function retireDialog(modal) {
+    Promise.allSettled(modal.getAnimations().map(a=>a.finished)).then(()=>{if(!modal.open)modal.remove()})
+  }
+  let confirmId = 0
+  function confirmChange({title,message,confirmText='确认',cancelText='取消',danger=false}) {
+    return new Promise(resolve=>{
+      const modal=document.createElement('dialog')
+      modal.className='work-confirm'
+      modal.toggleAttribute('data-danger',danger)
+      modal.setAttribute('role','alertdialog')
+      modal.setAttribute('aria-describedby','changeDetails' + ++confirmId)
+      modal.setAttribute('aria-label',title)
+      modal.innerHTML='<form method="dialog"><h2></h2><p></p><div class="an-actions"><button class="btn" value="cancel" autofocus></button><button class="btn btn-primary" value="ok"></button></div></form>'
+      modal.querySelector('h2').textContent=title
+      modal.querySelector('p').id=modal.getAttribute('aria-describedby')
+      modal.querySelector('p').textContent=message
+      modal.querySelector('[value=cancel]').textContent=cancelText
+      modal.querySelector('[value=ok]').textContent=confirmText
+      modal.onclose=()=>{retireDialog(modal);resolve(modal.returnValue==='ok')}
+      document.body.appendChild(modal)
+      modal.showModal()
+    })
   }
 
-  function setDraft(text, draft) {
-    var flag = draft ? 'true' : 'false';
-    if (/^draft:\s*true\s*$/m.test(text)) {
-      return text.replace(/^draft:\s*true\s*$/m, 'draft: ' + flag);
-    }
-    if (/^draft:\s*false\s*$/m.test(text)) {
-      return text.replace(/^draft:\s*false\s*$/m, 'draft: ' + flag);
-    }
-    return text.replace(/^---\r?\n/, '---\ndraft: ' + flag + '\n');
-  }
-
-  function setArchived(text, archived) {
-    var flag = archived ? 'true' : 'false';
-    if (/^archived:\s*true\s*$/m.test(text)) {
-      return text.replace(/^archived:\s*true\s*$/m, 'archived: ' + flag);
-    }
-    if (/^archived:\s*false\s*$/m.test(text)) {
-      return text.replace(/^archived:\s*false\s*$/m, 'archived: ' + flag);
-    }
-    if (archived) {
-      return text.replace(/^(draft:\s*\S+\s*)$/m, '$1\narchived: true');
-    }
-    return text.replace(/^archived:\s*true\s*$/m, '');
-  }
-
-  async function loadGhPosts() {
-    var files = await ghFetch('/repos/' + GH_REPO + '/contents/content/posts');
-    if (!Array.isArray(files)) files = [];
-    var posts = [];
-    for (var i = 0; i < files.length; i++) {
-      var file = files[i];
-      if (!/\.md$/.test(file.name)) continue;
-      try {
-        var raw = await fetch(file.download_url).then(function (r) { return r.text(); });
-        var meta = parseFrontMatter(raw);
-        posts.push({ name: file.name, sha: file.sha, title: meta.title || file.name, draft: meta.draft, archived: meta.archived, date: meta.date, entryTitleFont: meta.entryTitleFont, entryTitleFontFile: meta.entryTitleFontFile, entryTitleFontName: meta.entryTitleFontName });
-      } catch (e) {
-        posts.push({ name: file.name, sha: file.sha, title: file.name, draft: true, date: '' });
+  // Only user-initiated exits need a discard decision. A successful save closes directly.
+  function guardEditor(dialog, busy, changed = () => false) {
+    function edited(field) {
+      if (field.type === 'checkbox') return field.checked !== field.defaultChecked
+      if (field.tagName === 'SELECT') {
+        const original = [...field.options].findIndex(option => option.defaultSelected)
+        return field.selectedIndex !== Math.max(0, original)
       }
+      return field.value !== field.defaultValue
     }
-    posts.sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
-    ghPostsCache = posts;
-    return posts;
-  }
-
-  function homeCardPosts(posts) {
-    return posts.filter(function (post) {
-      return !post.archived && post.draft === false;
-    }).slice(0, 6);
-  }
-
-  function renderPostRows(posts, tableId, showActions) {
-    var table = document.getElementById(tableId);
-    if (!posts.length) {
-      table.innerHTML = '<tr><td colspan="4"><div class="empty-state"><span class="es-glyph">▤</span><span class="es-title">暂无文章</span><span class="es-desc">点击右上角「+ 新建文章」开始写作</span></div></td></tr>';
-      return;
-    }
-    table.innerHTML = posts.map(function (post) {
-      var status = post.archived
-        ? '<span class="admin-status"><span class="status-dot status-draft"></span>已归档</span>'
-        : (post.draft
-          ? '<span class="admin-status"><span class="status-dot status-draft"></span>草稿</span>'
-          : '<span class="admin-status"><span class="status-dot status-published"></span>已发布</span>');
-      var date = post.date ? post.date.slice(0, 10) : '—';
-      var writerBaseEl = document.getElementById('cmsNewPost');
-      var writerBase = writerBaseEl ? writerBaseEl.getAttribute('href') : 'admin-cms/';
-      var writerEntry = writerBase + '?path=' + encodeURIComponent('content/posts/' + post.name);
-      var actions = showActions
-        ? '<div class="admin-action-group">' +
-          (post.archived
-            ? '<button type="button" class="admin-row-action is-primary" data-post-unarchive="' + escapeHtml(post.name) + '">取消归档</button>'
-            : (post.draft
-              ? '<button type="button" class="admin-row-action is-primary" data-post-publish="' + escapeHtml(post.name) + '">发布</button>'
-              : '<button type="button" class="admin-row-action" data-post-draft="' + escapeHtml(post.name) + '">下架</button>' +
-                '<button type="button" class="admin-row-action" data-post-archive="' + escapeHtml(post.name) + '">归档</button>')) +
-          '<button type="button" class="admin-row-action is-danger" data-post-delete="' + escapeHtml(post.name) + '">删除</button>' +
-          '<a class="admin-row-action" href="' + writerEntry + '">编辑</a>' +
-          '</div>'
-        : '';
-      return '<tr>' +
-        '<td><strong>' + escapeHtml(post.title) + '</strong><br><code>' + escapeHtml(post.name) + '</code></td>' +
-        '<td>' + status + '</td>' +
-        '<td>' + date + '</td>' +
-        '<td>' + (showActions ? actions : '—') + '</td>' +
-        '</tr>';
-    }).join('');
-  }
-
-  async function refreshPosts() {
-    if (!getGhToken()) {
-      var hint = document.getElementById('adminPublishHint');
-      var note = document.getElementById('ghPublishNote');
-      var postCountEl = document.getElementById('adminPostCount');
-      var homeCardCountEl = document.getElementById('adminHomeCardCount');
-      if (postCountEl) postCountEl.textContent = '—';
-      if (homeCardCountEl) homeCardCountEl.textContent = '—';
-      renderPostRows([], 'adminPostTable', true);
-      renderPostRows([], 'adminPublishTable', true);
-      if (hint) hint.textContent = '';
-      if (note) note.textContent = '尚未授权 GitHub。点击右上角「GitHub 授权」后即可管理并一键发布文章。';
-      return;
-    }
-    var posts = await loadGhPosts();
-    var postCountEl = document.getElementById('adminPostCount');
-    var homeCardCountEl = document.getElementById('adminHomeCardCount');
-    if (postCountEl) postCountEl.textContent = posts.length;
-    if (homeCardCountEl) homeCardCountEl.textContent = homeCardPosts(posts).length;
-    renderPostRows(posts.slice(0, 8), 'adminPostTable', true);
-    document.getElementById('adminPostHint').textContent = '共 ' + posts.length + ' 篇文章 · 显示最近 ' + Math.min(8, posts.length) + ' 篇';
-    renderPostRows(posts, 'adminPublishTable', true);
-    document.getElementById('adminPublishHint').textContent = '共 ' + posts.length + ' 篇文章';
-    renderCardPreview();
-    renderFontPreview();
-    var archived = posts.filter(function (p) { return p.archived; });
-    renderPostRows(archived, 'adminArchiveTable', true);
-    document.getElementById('adminArchiveHint').textContent = '已归档 ' + archived.length + ' 篇 · 归档后从首页与列表隐藏';
-  }
-
-  async function commitPost(name, transform, message) {
-    var post = ghPostsCache.find(function (p) { return p.name === name; });
-    if (!post) throw new Error('未找到文章 ' + name);
-    var raw = await fetch('https://raw.githubusercontent.com/' + GH_REPO + '/main/content/posts/' + encodeURIComponent(name))
-      .then(function (r) { return r.text(); });
-    var updated = transform(raw);
-    await ghFetch('/repos/' + GH_REPO + '/contents/content/posts/' + name, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: message, content: base64Encode(updated), sha: post.sha })
-    });
-    showToast(message, 'success');
-    await refreshPosts();
-  }
-
-  async function setPostPublished(name, published) {
-    await commitPost(name, function (raw) { return setDraft(raw, !published); },
-      (published ? '发布: ' : '转为草稿: ') + name);
-  }
-
-  async function setPostArchived(name, archived) {
-    await commitPost(name, function (raw) { return setArchived(raw, archived); },
-      (archived ? '归档: ' : '取消归档: ') + name);
-  }
-
-  /* ── 欢迎页配置 (data/welcome.yaml 读写) ── */
-  var welcomeCfgSha = null;
-  var CFG_FIELDS = {
-    typewriterText: 'cfgTypewriterText',
-    typeSpeed: 'cfgTypeSpeed',
-    deleteSpeed: 'cfgDeleteSpeed',
-    pause: 'cfgPause',
-    titleVariationFrom: 'cfgVariationFrom',
-    titleVariationTo: 'cfgVariationTo',
-    proximityRadius: 'cfgRadius',
-    proximityFalloff: 'cfgFalloff'
-  };
-
-  function parseDataSimple(text) {
-    var out = {};
-    String(text).split(/\r?\n/).forEach(function (line) {
-      var m = line.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*[:=]\s*(.*)$/);
-      if (!m) return;
-      var key = m[1];
-      var raw = m[2].trim();
-      if ((raw[0] === '"' && raw[raw.length - 1] === '"') || (raw[0] === "'" && raw[raw.length - 1] === "'")) {
-        out[key] = raw.slice(1, -1);
-      } else if (raw === 'true' || raw === 'false') {
-        out[key] = raw === 'true';
-      } else {
-        out[key] = Number(raw);
-        if (Number.isNaN(out[key])) out[key] = raw;
+    async function dismiss() {
+      if (busy() || !dialog.open) return
+      if (changed() || [...dialog.querySelectorAll('input,textarea,select')].some(edited)) {
+        if (!await confirmChange({
+          title:'放弃未保存的修改？', message:'关闭后，本次输入的内容将丢失。',
+          confirmText:'放弃修改', cancelText:'继续编辑', danger:true
+        })) return
       }
-    });
-    return out;
-  }
-
-  function tomlQuote(value) {
-    var str = String(value == null ? '' : value).trim();
-    if (str === 'true' || str === 'false') return str;
-    if (str !== '' && !isNaN(Number(str))) return str;
-    return '"' + str.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
-  }
-
-  function loadWelcomeConfig() {
-    if (!getGhToken()) {
-      showError('请先授权 GitHub 后再编辑欢迎页配置。');
-      return;
+      dialog.close()
     }
-    ghFetch('/repos/' + GH_REPO + '/contents/data/welcome.yaml')
-      .then(function (file) {
-        welcomeCfgSha = file.sha;
-        var content = atob(String(file.content).replace(/\s/g, ''));
-        var cfg = parseDataSimple(content);
-        Object.keys(CFG_FIELDS).forEach(function (key) {
-          var el = document.getElementById(CFG_FIELDS[key]);
-          if (el && cfg[key] != null) el.value = cfg[key];
-        });
-        showToast('欢迎页配置已加载', 'success');
-      })
-      .catch(function (error) {
-        showError('配置加载失败：' + (error.message || error));
-      });
-  }
-
-  function saveWelcomeConfig() {
-    if (!getGhToken()) {
-      showError('请先授权 GitHub 后再保存配置。');
-      return;
+    dialog.oncancel = event => {
+      event.preventDefault()
+      dismiss()
     }
-    var CFG_DEFAULTS = {
-      typewriterText: '写代码，也写生活。记录学习与思考。',
-      typeSpeed: 70, deleteSpeed: 38, pause: 1800,
-      titleVariationFrom: "'wght' 400", titleVariationTo: "'wght' 900",
-      proximityRadius: 140, proximityFalloff: 'linear'
-    };
-    var values = {};
-    Object.keys(CFG_FIELDS).forEach(function (key) {
-      var el = document.getElementById(CFG_FIELDS[key]);
-      var raw = el ? el.value : '';
-      if (raw === '' || raw == null) raw = CFG_DEFAULTS[key];
-      values[key] = raw;
-    });
-    var text = [
-      '# 欢迎页配置 (管理面板「欢迎页配置」可编辑)',
-      'typewriterText: "' + String(values.typewriterText).replace(/"/g, '\\"') + '"',
-      'typeSpeed: ' + Number(values.typeSpeed),
-      'deleteSpeed: ' + Number(values.deleteSpeed),
-      'pause: ' + Number(values.pause),
-      '# VariableProximity 大标题 (可变字体字重插值)',
-      'titleVariationFrom: "' + String(values.titleVariationFrom).replace(/"/g, '\\"') + '"',
-      'titleVariationTo: "' + String(values.titleVariationTo).replace(/"/g, '\\"') + '"',
-      'proximityRadius: ' + Number(values.proximityRadius),
-      'proximityFalloff: ' + tomlQuote(values.proximityFalloff),
-      '# ShapeBlur 叠加效果',
-      'shapeSize: 1.2',
-      'roundness: 0.4',
-      'borderSize: 0.05',
-      'circleSize: 0.55',
-      'circleEdge: 0.35'
-    ].join('\n') + '\n';
-
-    var btn = document.getElementById('cfgSaveBtn');
-    btn.disabled = true;
-    btn.textContent = '保存中…';
-    // 保存前强制获取最新 sha, 避免过期/未加载导致 nil
-    ghFetch('/repos/' + GH_REPO + '/contents/data/welcome.yaml')
-      .then(function (file) {
-        welcomeCfgSha = file.sha;
-        return ghFetch('/repos/' + GH_REPO + '/contents/data/welcome.yaml', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: '更新欢迎页配置', content: base64Encode(text), sha: welcomeCfgSha })
-        });
-      })
-      .then(function () {
-        showToast('配置已保存，站点重建后生效', 'success');
-      })
-      .catch(function (error) {
-        showError('保存失败：' + (error.message || error));
-      })
-      .finally(function () {
-        btn.disabled = false;
-        btn.textContent = '保存配置';
-      });
+    return dismiss
   }
 
-  /* ── 导航栏行为 (data/site.yaml 读写) ── */
-  var siteConfigSha = null;
-
-  function readNavBehavior(text) {
-    var match = String(text || '').match(/^navBehavior\s*:\s*["']?([A-Za-z-]+)["']?\s*$/m);
-    return match && match[1] === 'fixed' ? 'fixed' : 'auto';
+  async function loadStats() {
+    const stats=await Admin.getStats()
+    el('adminUserCount').textContent=stats.totalUsers
+    el('adminCommentCount').textContent=stats.totalComments
+    el('adminPendingCommentCount').textContent=stats.pendingComments
+    studio.reportCount(stats.openReports)
+    document.querySelectorAll('[data-pending]').forEach(b=>{
+      b.hidden=!stats.pendingComments
+      b.textContent=stats.pendingComments
+    })
+  }
+  const filePath=path=>'/repos/'+GH_REPO+'/contents/'+path.split('/').map(encodeURIComponent).join('/')
+  async function readFile(path) {
+    const file=await ghFetch(filePath(path)+'?ref=main',{cache:'no-store'})
+    if(!file.sha || !file.content || file.encoding!=='base64') throw Error('文件不完整，操作已停止。')
+    const bytes=Uint8Array.from(atob(file.content),c=>c.charCodeAt(0))
+    return {sha:file.sha,text:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}
+  }
+  const commitKey=()=> 'admin.commit.'+adminProfile.id
+  let lastCommit
+  function rememberCommit(sha) {
+    lastCommit=sha
+    try {
+      if(sha) localStorage.setItem(commitKey(),sha)
+      else localStorage.removeItem(commitKey())
+    } catch {}
+    el('delivery').dataset.phase=sha?'submitted':'idle'
+    el('publishState').textContent=sha?'已提交 · 待核对':'已提交 · 版本未知'
+    el('checkBuild').hidden=!sha
+  }
+  el('checkBuild').onclick=async function(){
+    const commit=lastCommit
+    this.disabled=true
+    try {
+      const response=await fetch(new URL('admin-cms/',this.dataset.site),{cache:'no-store',credentials:'omit'})
+      if(!response.ok) throw Error('无法读取上线版本。')
+      const version=(await response.text()).match(/BLOG_BUILD_VERSION\s*=\s*['"]([a-f0-9]{40})['"]/i)?.[1]
+      if(commit===lastCommit) {
+        el('publishState').textContent=version===commit?'已上线':'尚未确认上线'
+        el('delivery').dataset.phase=version===commit?'live':'submitted'
+      }
+    } catch(e) {showError('暂时无法确认上线版本。')}
+    finally {this.disabled=false}
+  }
+  async function writeFile(path,text,sha,message) {
+    if(!sha || !getGhToken() || !adminProfile || repositoryMode) throw Error('请重新检查账号与文件版本。')
+    const user=await Auth.user()
+    if(!user || user.id!==adminProfile.id || !(await Admin.isAdmin())) throw Error('管理员身份已变化，请重新登录。')
+    const result=await ghFetch(filePath(path),{method:text===null?'DELETE':'PUT',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message,sha,branch:'main',content:text===null?undefined:base64Encode(text)})})
+    rememberCommit(result.commit?.sha)
+    return result.content?.sha
   }
 
-  function writeNavBehavior(text, value) {
-    var behavior = value === 'fixed' ? 'fixed' : 'auto';
-    var line = 'navBehavior: ' + behavior;
-    if (/^navBehavior\s*:/m.test(text)) return text.replace(/^navBehavior\s*:.*$/m, line);
-    if (/^navLogo\s*:.*$/m.test(text)) return text.replace(/^(navLogo\s*:.*)$/m, '$1\n' + line);
-    return line + '\n' + text;
+  function updateGhAuthStatus() {
+    if (!getGhToken()) {displayGitHub('未连接'); return Promise.resolve(null)}
+    displayGitHub('验证中')
+    return GitHubMedia.session().then(session=>{
+      displayGitHub(session ? '已连接' : '未连接')
+      return session
+    }).catch(()=>{displayGitHub('待验证');return null})
   }
-
-  function loadNavBehaviorConfig() {
-    var select = document.getElementById('cfgNavBehavior');
-    if (!select || !getGhToken()) return;
-    clearError('cfgNavError');
-    ghFetch('/repos/' + GH_REPO + '/contents/data/site.yaml')
-      .then(function (file) {
-        siteConfigSha = file.sha;
-        select.value = readNavBehavior(base64Decode(file.content));
-      })
-      .catch(function (error) {
-        showError('导航设置加载失败：' + (error.message || error), 'cfgNavError');
-      });
+  function displayGitHub(state) {
+    el('dashboardGhStatus').textContent=state==='未连接'?'连接 GitHub':'GitHub · '+state
+    el('dashboardGhStatus').dataset.connected=String(state==='已连接')
+    el('ghAuthStatus').textContent=state
+    el('ghAuthBtn').hidden=state==='已连接'
+    el('ghAuthBtn2').textContent=state==='已连接'?'重新授权':'立即授权'
   }
-
-  function saveNavBehaviorConfig() {
-    if (!getGhToken()) {
-      showError('请先授权 GitHub 后再保存导航设置。', 'cfgNavError');
-      return;
+  let posts,community,settings,desk,studio
+  let currentSection=''
+  const dashboardSources = { '统计': loadStats, '文章': ()=>posts.refresh(), '仓库活动': ()=>desk.refresh() }
+  let pendingSources = [], syncGeneration=0
+  el('retrySources').onclick=()=>refreshDashboard(pendingSources)
+  async function refreshDashboard(sources=Object.keys(dashboardSources)) {
+    clearError()
+    const ticket=++syncGeneration
+    const buttons=document.querySelectorAll('[data-admin-refresh=stats]')
+    if(!sources.length) return
+    buttons.forEach(button=>button.disabled=true)
+    el('retrySources').hidden=true
+    el('dashboardSyncHint').textContent='正在同步…'
+    const results=await Promise.allSettled(sources.map(name=>dashboardSources[name]()))
+    if(ticket!==syncGeneration)return
+    pendingSources=sources.filter((name,i)=>results[i].status==='rejected')
+    const problems=results.flatMap((r,i)=>r.status==='rejected'?[sources[i]+' · '+errorText(r.reason)]:[])
+    if(problems.length && currentSection==='dashboard') {
+      showError(problems.join('；'))
+      el('retrySources').textContent='重试'+pendingSources.join('和')
+      el('retrySources').hidden=false
     }
-    var select = document.getElementById('cfgNavBehavior');
-    var btn = document.getElementById('cfgNavSaveBtn');
-    var value = select ? select.value : 'auto';
-    clearError('cfgNavError');
-    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
-    ghFetch('/repos/' + GH_REPO + '/contents/data/site.yaml')
-      .then(function (file) {
-        siteConfigSha = file.sha;
-        var next = writeNavBehavior(base64Decode(file.content), value);
-        return ghFetch('/repos/' + GH_REPO + '/contents/data/site.yaml', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: '更新导航栏行为: ' + value, content: base64Encode(next), sha: siteConfigSha })
-        });
-      })
-      .then(function () {
-        showToast('导航栏行为已保存，站点重建后生效', 'success');
-      })
-      .catch(function (error) {
-        showError('导航设置保存失败：' + (error.message || error), 'cfgNavError');
-      })
-      .finally(function () {
-        if (btn) { btn.disabled = false; btn.textContent = '保存导航设置'; }
-      });
+    el('dashboardSyncHint').textContent=problems.length?'部分数据未更新':
+      (getGhToken()?'同步于 ':'统计更新于 ')+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
+    buttons.forEach(button=>button.disabled=false)
   }
-
-  /* ── 文章卡片样式 (data/cards.yaml 读写) ── */
-  var cardsSha = null;
-  function loadCardStyle() {
-    var select = document.getElementById('cfgCardStyle');
-    if (!select || !getGhToken()) return;
-    ghFetch('/repos/' + GH_REPO + '/contents/data/cards.yaml')
-      .then(function (file) {
-        cardsSha = file.sha;
-        var m = atob(String(file.content).replace(/\s/g, '')).match(/^style\s*[:=]\s*["']?([\w]+)["']?/m);
-        if (m && ['grid', 'horizontal', 'fullscreen', 'feature'].includes(m[1])) select.value = m[1];
-        syncCardPreviewSelect();
-        renderCardPreview();
-      renderFontPreview();
-      })
-      .catch(function () { /* 文件缺失时保持默认 */ });
+  function route() {
+    let [section,value,target]=location.hash.slice(1).split('/')
+    if(section==='archive'){section='posts';value='archive'}
+    const panels=[...content.querySelectorAll('[data-admin-panel]')]
+    if(!panels.some(p=>p.dataset.adminPanel===section)) section='dashboard'
+    const changed=currentSection!==section
+    currentSection=section
+    if(changed) clearError()
+    for(const panel of panels) panel.hidden=panel.dataset.adminPanel!==section
+    for(const link of document.querySelectorAll('[data-admin-section]')) {
+      if(link.dataset.adminSection===section) {
+        link.setAttribute('aria-current','page')
+        document.title=link.getAttribute('aria-label')+' · 管理后台'
+      } else link.removeAttribute('aria-current')
+    }
+    desk.activate(section,changed)
+    if(changed) {
+      main.scrollTop=0
+      if(smallScreen.matches) window.scrollTo(0,0)
+    }
+    if(section==='posts') posts.open(value)
+    studio.open(section,value,target)
+    if(section==='comments'&&!['replies','reports'].includes(value)) community.open(value)
+    if(section==='users') community.users()
+    if(section==='media') loadMedia().catch(e=>showError(e.message,'adminMediaError'))
+    if(section==='music') loadMusicLibrary()
+    if(section==='perception') openPerceptionEditor()
+    if(section==='perception-films') openPerceptionFilmsEditor()
+    if(['player','settings','scenes'].includes(section)) settings(section)
+    if(section==='dashboard') refreshDashboard()
   }
-
+  function startWorkspace() {
+    studio=mountAdminStudio({profile:adminProfile,repo:GH_REPO,ghFetch,readFile,writeFile,getGhToken,confirmChange,guardEditor,stats:loadStats,escapeHtml,formatDate,notify:showToast,articles:()=>ghPostsCache})
+    desk=createAdminDesk({ghFetch,getGhToken,repo:GH_REPO,getPosts:()=>ghPostsCache,getContent:studio.search})
+    try {
+      const saved=localStorage.getItem(commitKey())
+      if(/^[0-9a-f]{40}$/i.test(saved)) rememberCommit(saved)
+    } catch {}
+    const fromWriter=document.referrer.startsWith(new URL(el('cmsNewPost').href.split('#')[0]).href)
+    try {
+      const key='admin.writerReturn.'+adminProfile.id
+      const back=JSON.parse(sessionStorage.getItem(key))
+      sessionStorage.removeItem(key)
+      if(fromWriter && !location.hash && back && /^#posts(\/(draft|archive|published))?$/.test(back.hash))
+        history.replaceState(back,'',back.hash)
+      main.addEventListener('click',event=>{
+        const link=event.target.closest('a')
+        if(currentSection!=='posts' || !link || !link.href.startsWith(el('cmsNewPost').href.split('#')[0])) return
+        const back={...history.state,hash:location.hash,top:smallScreen.matches?window.scrollY:main.scrollTop}
+        history.replaceState(back,'')
+        try {sessionStorage.setItem(key,JSON.stringify(back))} catch {}
+      })
+    } catch {}
+    posts=mountAdminPosts({getGhToken,checkConnection:updateGhAuthStatus,ghFetch,repo:GH_REPO,readFile,writeFile,
+      removeFile:(path,sha,message)=>writeFile(path,null,sha,message),escapeHtml,
+      confirmChange,clearError,notify:showToast,fail:showError,onLoaded(items){ghPostsCache=items;renderCardPreview();if(el('fontPreviewList').closest('details').open)renderFontPreview()}})
+    el('fontPreviewList').closest('details').ontoggle=event=>{if(event.target.open)renderFontPreview()}
+    settings=mountAdminSettings({getGhToken,readFile,writeFile,preview:syncCardPreviewSelect,confirmChange})
+    community=mountAdminCommunity({renderUsers,updateStats:loadStats,escapeHtml,formatDate,notify:showToast,fail:showError})
+    el('dashboardGhStatus').onclick=authorizeGitHub
+    show(content)
+    if(location.hash && !/^#(dashboard|posts|archive)(\/|$)/.test(location.hash)) updateGhAuthStatus()
+    document.querySelector('.record-jump').onclick=event=>{
+      const target=el(event.target.closest('button')?.dataset.recordJump)
+      if(!target) return
+      target.focus({preventScroll:true})
+      target.scrollIntoView({block:'start'})
+    }
+    renderCardPreview()
+    window.addEventListener('hashchange',route)
+    route()
+  }
+  function loadUsers() {return community.users()}
   function renderCardPreview() {
     var posts = ghPostsCache.slice(0, 3);
     if (!posts.length) {
@@ -700,6 +458,7 @@
     var i;
     for (i = 0; i < (ghPostsCache || []).length; i++) {
       var p = ghPostsCache[i];
+      if (/^\/images\/[^/?#]+\.(ttf|woff2?|otf)$/i.test(p.entryTitleFont)) { customFont=p.entryTitleFont; break; }
       if (p.entryTitleFont === 'custom' && p.entryTitleFontFile) { customFont = p.entryTitleFontFile; customFontName = p.entryTitleFontName || customFontName; break; }
     }
     var customFontCss = '';
@@ -721,46 +480,10 @@
       var font = f.font;
       if (f.custom && customFont) font = "'" + customFontName + "', serif";
       var note = (f.custom && customFont) ? '（' + customFont.split('/').pop() + '）' : '';
-      return '<div class="fp-item"><span class="fp-name">' + f.label + note + '</span>' +
+      return '<div class="fp-item"><span class="fp-name">' + f.label + escapeHtml(note) + '</span>' +
         '<span class="fp-sample" style="font-family:' + font + ';' + weight + '">构建现代化博客｜Hello World</span></div>';
     }).join('');
   }
-
-  var cardStyleSelect = document.getElementById('cfgCardStyle');
-  if (cardStyleSelect) cardStyleSelect.addEventListener('change', syncCardPreviewSelect);
-
-  var cardSaveBtn = document.getElementById('cfgCardSaveBtn');
-  if (cardSaveBtn) cardSaveBtn.addEventListener('click', function () {
-    var select = document.getElementById('cfgCardStyle');
-    var style = select ? select.value : 'grid';
-    var content = '# 卡片样式 (管理面板「卡片样式」可编辑)\n# grid = 网格 | horizontal = 横向长条 | fullscreen = 全屏杂志封面 | feature = 2:1 精选横幅\nstyle: "' + style + '"\n';
-    var btn = cardSaveBtn;
-    btn.disabled = true;
-    btn.textContent = '保存中…';
-    ghFetch('/repos/' + GH_REPO + '/contents/data/cards.yaml')
-      .then(function (file) {
-        cardsSha = file.sha;
-        return ghFetch('/repos/' + GH_REPO + '/contents/data/cards.yaml', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: '更新卡片样式: ' + style, content: base64Encode(content), sha: cardsSha })
-        });
-      })
-      .then(function () {
-        var styleLabel = style === 'horizontal' ? '横向长条' : style === 'fullscreen' ? '全屏杂志封面' : style === 'feature' ? '精选横幅' : '当前网格';
-        showToast('卡片样式已保存：' + styleLabel + '，站点约 1 分钟重建生效', 'success');
-        var hint = document.getElementById('cfgCardHint');
-        if (hint) hint.textContent = '已提交，Cloudflare 重建中…';
-      })
-      .catch(function (error) {
-        var errEl = document.getElementById('cfgCardError');
-        if (errEl) { errEl.textContent = error.message || '保存失败'; errEl.hidden = false; }
-      })
-      .finally(function () {
-        btn.disabled = false;
-        btn.textContent = '保存卡片样式';
-      });
-  });
 
   /* ── 浏览器登录 (本地 Cookie 桥: Chrome CDP 打开真实登录页 → 自动读取 HttpOnly Cookie) ──
      桥端点: http://localhost:8788 (GET /api/status, /api/open?url=, /api/cookies, /api/close)
@@ -1061,36 +784,6 @@
   });
 
   renderFontPreview();
-  var cfgSaveBtn = document.getElementById('cfgSaveBtn');
-  if (cfgSaveBtn) cfgSaveBtn.addEventListener('click', saveWelcomeConfig);
-  var cfgReloadBtn = document.getElementById('cfgReloadBtn');
-  if (cfgReloadBtn) cfgReloadBtn.addEventListener('click', loadWelcomeConfig);
-  var cfgNavSaveBtn = document.getElementById('cfgNavSaveBtn');
-  if (cfgNavSaveBtn) cfgNavSaveBtn.addEventListener('click', saveNavBehaviorConfig);
-  var cfgNavReloadBtn = document.getElementById('cfgNavReloadBtn');
-  if (cfgNavReloadBtn) cfgNavReloadBtn.addEventListener('click', loadNavBehaviorConfig);
-
-  /* ── 播放器配置 (data/player.yaml 读写) ── */
-  var playerCfgSha = null;
-  var playerShowPlaylist = document.getElementById('playerShowPlaylist');
-  var PLAYER_FIELDS = {
-    enabled: 'playerEnabled',
-    autoLoad: 'playerAutoLoad',
-    playlistId: 'playerPlaylistId',
-    proxyBase: 'playerProxyBase',
-    limit: 'playerLimit',
-    level: 'playerLevel',
-    side: 'playerSide',
-    fontSize: 'playerFontSize',
-    spacing: 'playerSpacing',
-    tilt: 'playerTilt',
-    curve: 'playerCurve',
-    fade: 'playerFade',
-    minOpacity: 'playerMinOpacity',
-    blur: 'playerBlur',
-    smoothing: 'playerSmoothing',
-    inset: 'playerInset'
-  };
   var PLAYER_DEFAULTS = {
     enabled: true,
     showPlaylist: true,
@@ -1114,151 +807,6 @@
   function setPlayerHint(message) {
     var hint = document.getElementById('playerCfgHint');
     if (hint) hint.textContent = message || '';
-  }
-
-  function setPlayerError(message) {
-    var el = document.getElementById('playerCfgError');
-    if (!el) return;
-    el.textContent = message || '';
-    el.hidden = !message;
-  }
-
-  function readBoolean(value) {
-    return value === true || value === 'true';
-  }
-
-  function fillPlayerForm(cfg) {
-    cfg = Object.assign({}, PLAYER_DEFAULTS, cfg || {});
-    if (playerShowPlaylist) playerShowPlaylist.setAttribute('aria-checked', String(readBoolean(cfg.showPlaylist)));
-    Object.keys(PLAYER_FIELDS).forEach(function (key) {
-      var el = document.getElementById(PLAYER_FIELDS[key]);
-      if (!el) return;
-      if (key === 'enabled' || key === 'autoLoad') el.value = String(readBoolean(cfg[key]));
-      else el.value = cfg[key] == null ? '' : cfg[key];
-    });
-  }
-
-  function numberField(id, fallback) {
-    var el = document.getElementById(id);
-    var value = Number(el ? el.value : '');
-    return Number.isFinite(value) ? value : fallback;
-  }
-
-  function readPlayerForm() {
-    return {
-      enabled: readBoolean(document.getElementById('playerEnabled').value),
-      showPlaylist: readBoolean(playerShowPlaylist.getAttribute('aria-checked')),
-      autoLoad: readBoolean(document.getElementById('playerAutoLoad').value),
-      playlistId: String(document.getElementById('playerPlaylistId').value || '').trim(),
-      proxyBase: String(document.getElementById('playerProxyBase').value || PLAYER_DEFAULTS.proxyBase).trim(),
-      limit: Math.min(200, Math.max(1, Math.round(numberField('playerLimit', PLAYER_DEFAULTS.limit)))),
-      level: document.getElementById('playerLevel').value || PLAYER_DEFAULTS.level,
-      side: document.getElementById('playerSide').value === 'right' ? 'right' : 'left',
-      fontSize: numberField('playerFontSize', PLAYER_DEFAULTS.fontSize),
-      spacing: numberField('playerSpacing', PLAYER_DEFAULTS.spacing),
-      tilt: numberField('playerTilt', PLAYER_DEFAULTS.tilt),
-      curve: numberField('playerCurve', PLAYER_DEFAULTS.curve),
-      fade: numberField('playerFade', PLAYER_DEFAULTS.fade),
-      minOpacity: numberField('playerMinOpacity', PLAYER_DEFAULTS.minOpacity),
-      blur: numberField('playerBlur', PLAYER_DEFAULTS.blur),
-      smoothing: Math.round(numberField('playerSmoothing', PLAYER_DEFAULTS.smoothing)),
-      inset: Math.round(numberField('playerInset', PLAYER_DEFAULTS.inset))
-    };
-  }
-
-  function yamlScalar(value) {
-    if (typeof value === 'boolean') return value ? 'true' : 'false';
-    if (typeof value === 'number') return String(value);
-    return '"' + String(value == null ? '' : value).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
-  }
-
-  function serializePlayerConfig(values) {
-    return [
-      '# 悬浮播放器配置（管理后台「播放器配置」可编辑）',
-      'enabled: ' + yamlScalar(values.enabled),
-      'showPlaylist: ' + yamlScalar(values.showPlaylist),
-      'autoLoad: ' + yamlScalar(values.autoLoad),
-      'playlistId: ' + yamlScalar(values.playlistId),
-      'proxyBase: ' + yamlScalar(values.proxyBase),
-      'limit: ' + yamlScalar(values.limit),
-      'level: ' + yamlScalar(values.level),
-      'side: ' + yamlScalar(values.side),
-      'fontSize: ' + yamlScalar(values.fontSize),
-      'spacing: ' + yamlScalar(values.spacing),
-      'tilt: ' + yamlScalar(values.tilt),
-      'curve: ' + yamlScalar(values.curve),
-      'fade: ' + yamlScalar(values.fade),
-      'minOpacity: ' + yamlScalar(values.minOpacity),
-      'blur: ' + yamlScalar(values.blur),
-      'smoothing: ' + yamlScalar(values.smoothing),
-      'inset: ' + yamlScalar(values.inset)
-    ].join('\n') + '\n';
-  }
-
-  function loadPlayerConfig() {
-    if (!getGhToken()) {
-      setPlayerError('请先授权 GitHub 后再编辑播放器配置。');
-      return Promise.resolve();
-    }
-    setPlayerError('');
-    setPlayerHint('读取中...');
-    if (playerShowPlaylist) playerShowPlaylist.disabled = true;
-    return ghFetch('/repos/' + GH_REPO + '/contents/data/player.yaml')
-      .then(function (file) {
-        playerCfgSha = file.sha;
-        var cfg = parseDataSimple(atob(String(file.content).replace(/\s/g, '')));
-        fillPlayerForm(cfg);
-        if (playerShowPlaylist) playerShowPlaylist.disabled = false;
-        setPlayerHint('已加载 data/player.yaml');
-      })
-      .catch(function (error) {
-        setPlayerError('播放器配置加载失败：' + (error.message || error));
-        fillPlayerForm(PLAYER_DEFAULTS);
-      });
-  }
-
-  function savePlayerConfig() {
-    if (!getGhToken()) {
-      setPlayerError('请先授权 GitHub 后再保存播放器配置。');
-      return;
-    }
-    if (playerShowPlaylist.disabled) {
-      setPlayerError('请先重新加载播放器配置。');
-      return;
-    }
-    var values = readPlayerForm();
-    var text = serializePlayerConfig(values);
-    var btn = document.getElementById('playerCfgSaveBtn');
-    var btn2 = document.getElementById('playerCfgSaveBtn2');
-    [btn, btn2].forEach(function (item) {
-      if (item) { item.disabled = true; item.textContent = '保存中...'; }
-    });
-    setPlayerError('');
-    setPlayerHint('提交到 GitHub...');
-    ghFetch('/repos/' + GH_REPO + '/contents/data/player.yaml')
-      .then(function (file) {
-        playerCfgSha = file.sha;
-        return ghFetch('/repos/' + GH_REPO + '/contents/data/player.yaml', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: '更新播放器配置',
-            content: base64Encode(text),
-            sha: playerCfgSha
-          })
-        });
-      })
-      .then(function () {
-        showToast('播放器配置已保存，站点重建后生效', 'success');
-        setPlayerHint('已提交，等待站点重建');
-      })
-      .catch(function (error) {
-        setPlayerError('保存失败：' + (error.message || error));
-      })
-      .finally(function () {
-        if (btn) { btn.disabled = false; btn.textContent = '保存配置'; }
-        if (btn2) { btn2.disabled = false; btn2.textContent = '保存播放器配置'; }
-      });
   }
 
   var playerQrTimer = null;
@@ -1420,15 +968,6 @@
     });
   }
 
-  if (playerShowPlaylist) playerShowPlaylist.addEventListener('click', function () {
-    this.setAttribute('aria-checked', String(this.getAttribute('aria-checked') !== 'true'));
-  });
-  var playerCfgReloadBtn = document.getElementById('playerCfgReloadBtn');
-  if (playerCfgReloadBtn) playerCfgReloadBtn.addEventListener('click', loadPlayerConfig);
-  var playerCfgSaveBtn = document.getElementById('playerCfgSaveBtn');
-  if (playerCfgSaveBtn) playerCfgSaveBtn.addEventListener('click', savePlayerConfig);
-  var playerCfgSaveBtn2 = document.getElementById('playerCfgSaveBtn2');
-  if (playerCfgSaveBtn2) playerCfgSaveBtn2.addEventListener('click', savePlayerConfig);
   var playerProxyStatusBtn = document.getElementById('playerProxyStatusBtn');
   if (playerProxyStatusBtn) playerProxyStatusBtn.addEventListener('click', function () { checkNeteaseStatus().catch(function () {}); });
   var playerQrLoginBtn = document.getElementById('playerQrLoginBtn');
@@ -1437,27 +976,6 @@
   if (playerPlaylistTestBtn) playerPlaylistTestBtn.addEventListener('click', function () { testNeteasePlaylist().catch(function () {}); });
   var playerLogoutBtn = document.getElementById('playerLogoutBtn');
   if (playerLogoutBtn) playerLogoutBtn.addEventListener('click', function () { logoutNetease().catch(function () {}); });
-  fillPlayerForm(PLAYER_DEFAULTS);
-
-  function updateGhAuthStatus() {
-    var authorized = Boolean(getGhToken());
-    var statusEl = document.getElementById('ghAuthStatus');
-    if (statusEl) statusEl.textContent = authorized ? '已授权' : '未授权';
-    var dashStatus = document.getElementById('dashboardGhStatus');
-    if (dashStatus) {
-      dashStatus.innerHTML = '<span class="status-dot ' + (authorized ? 'status-published' : 'status-draft') + '"></span>GitHub: ' + (authorized ? '已授权' : '未授权');
-    }
-    var authBtn = document.getElementById('ghAuthBtn');
-    if (authBtn) authBtn.textContent = authorized ? '重新授权' : 'GitHub 授权';
-    if (authorized) {
-      refreshPosts().catch(function (error) { showError(errorText(error)); });
-      loadPlayerConfig().catch(function () {});
-    } else {
-      renderPostRows([], 'adminPostTable', true);
-      renderPostRows([], 'adminPublishTable', true);
-    }
-  }
-
   async function authorizeGitHub(event) {
     var source = event && event.currentTarget;
     var musicAuth = source && source.id === 'adminMusicGithubAuth';
@@ -1470,6 +988,11 @@
       await window.GitHubMedia.authorize();
       if (adminProfile && adminProfile.role === 'superadmin' && adminProfile.account_status === 'active' && !repositoryMode && !content.hidden) updateGhAuthStatus();
       else await openRepositoryMedia();
+      if(!repositoryMode && posts) {
+        if(currentSection==='dashboard') refreshDashboard()
+        if(currentSection==='posts') posts.refresh().catch(e=>showError(e.message))
+        if(currentSection==='settings' || currentSection==='player') settings(currentSection)
+      }
       if (musicAuth) await loadMusicLibrary();
       if (mediaAuth && !repositoryMode) await loadMedia();
       showToast('GitHub 授权成功', 'success');
@@ -1487,6 +1010,10 @@
     var session = await window.GitHubMedia.session();
     if (!session) return false;
     repositoryMode = true;
+    el('adminMediaUpload').hidden=true;
+    el('serverLibrary').hidden=true;
+    el('adminPublicMediaHint').hidden=true;
+    document.querySelectorAll('#repositoryMediaContent [data-server-media], [data-admin-panel="media"] [data-server-media]').forEach(btn=>btn.hidden=true);
     var panel = document.getElementById('repositoryMediaPanel');
     var media = document.querySelector('[data-admin-panel="media"]');
     document.getElementById('repositoryMediaContent').appendChild(media);
@@ -1517,9 +1044,12 @@
 
   /* ── 用户 / 评论 / 媒体 ── */
   function renderUsers(users) {
+    usersCache = users;
     var table = document.getElementById('adminUserTable');
+    table.closest('table').tHead.hidden = !users.length;
     if (!users.length) {
-      table.innerHTML = '<tr><td colspan="6"><div class="empty-state"><span class="es-glyph">👥</span><span class="es-title">暂无用户</span><span class="es-desc">用户注册后会显示在这里</span></div></td></tr>';
+      const empty = el('userQuery').value.trim() ? '没有匹配的用户' : '暂无用户';
+      table.innerHTML = '<tr><td colspan="6"><div class="empty-state">' + empty + '</div></td></tr>';
       return;
     }
     var roleNames = { user: '用户', author: '作者', admin: '管理员', superadmin: '超级管理员' };
@@ -1528,17 +1058,16 @@
     table.innerHTML = users.map(function (user) {
       var avatar = user.avatar_url || '';
       var name = user.display_name || user.username || '—';
-      /* 弹出菜单按钮: 点击展开选项, 点选即直接保存 (无需额外保存按钮) */
       var roleControl = canChangeRole
-        ? '<button type="button" class="admin-menu-btn" data-user-menu="role" data-user-id="' + escapeHtml(user.id) + '" data-user-value="' + escapeHtml(user.role) + '">' +
+        ? '<button type="button" class="admin-menu-btn" aria-expanded="false" data-user-menu="role" data-user-id="' + escapeHtml(user.id) + '" data-user-value="' + escapeHtml(user.role) + '">' +
           escapeHtml(roleNames[user.role] || user.role) + '<i class="am-arrow">▾</i></button>'
         : '<span class="admin-role">' + escapeHtml(roleNames[user.role] || user.role) + '</span>';
-      var statusControl = '<button type="button" class="admin-menu-btn" data-user-menu="status" data-user-id="' + escapeHtml(user.id) + '" data-user-value="' + escapeHtml(user.account_status) + '">' +
+      var statusControl = '<button type="button" class="admin-menu-btn" aria-expanded="false" data-user-menu="status" data-user-id="' + escapeHtml(user.id) + '" data-user-value="' + escapeHtml(user.account_status) + '">' +
         escapeHtml(statusNames[user.account_status] || user.account_status) + '<i class="am-arrow">▾</i></button>';
       return '<tr>' +
         '<td>' + (avatar
           ? '<img class="admin-avatar" src="' + escapeHtml(avatar) + '" alt="" loading="lazy" title="' + escapeHtml(name) + '">'
-          : '—') + '</td>' +
+          : '<span class="admin-initial" aria-hidden="true">'+escapeHtml(Array.from(name)[0])+'</span>') + '</td>' +
         '<td><strong>' + escapeHtml(name) + '</strong><br><code>' + escapeHtml(user.username || '') + '</code></td>' +
         '<td>' + escapeHtml(user.email || '—') + '</td>' +
         '<td>' + roleControl + '</td><td>' + statusControl + '</td>' +
@@ -1552,37 +1081,46 @@
 
   /* ── 编辑用户: 头像上传(压缩 256px webp) + 昵称 ── */
   function openUserEditDialog(userId) {
-    var overlay = document.createElement('div');
-    overlay.className = 'moment-vis-overlay';
+    const user = usersCache.find(u=>u.id===userId)
+    if(!user) return showError('请刷新后再编辑用户。')
+    var overlay = document.createElement('dialog');
+    overlay.className = 'account-sheet';
     overlay.innerHTML =
       '<div class="moment-vis-panel">' +
-        '<div class="mv-head"><span class="mono mv-title">[ 编辑用户 ]</span>' +
+        '<div class="mv-head"><span class="mv-title">编辑 · ' + escapeHtml(user.display_name || user.username || user.email) + '</span>' +
         '<button type="button" class="mv-close" data-ue-close aria-label="关闭">×</button></div>' +
-        '<div class="ue-avatar">' +
+        '<div class="ue-identity"><div class="ue-avatar">' +
           '<img id="ueAvatarPreview" alt="头像" hidden>' +
           '<span class="ue-avatar-empty mono" id="ueAvatarEmpty">无头像</span>' +
         '</div>' +
+        '<div><p class="ue-details">'+escapeHtml(user.email || user.username)+'</p>' +
         (window.BLOG_PRIVATE_MEDIA_ONLY ? '<input type="file" id="ueAvatarFile" hidden disabled>' :
-          '<label class="ue-upload">上传头像 (方形, 自动压缩为 256px webp)<input type="file" id="ueAvatarFile" accept="image/*" hidden></label>') +
-        '<div class="au-form">' +
+          '<label class="ue-upload">更换头像<input type="file" id="ueAvatarFile" accept="image/*" class="desk-sr"></label>') +
+        '</div></div><div class="au-form">' +
           '<label>昵称<input type="text" class="au-input" id="ueName" placeholder="显示名称" autocomplete="off"></label>' +
         '</div>' +
-        '<p class="auth-error" id="ueError" hidden></p>' +
+        '<p class="auth-error" role="alert" id="ueError" hidden></p>' +
         '<div class="mv-foot">' +
           '<button type="button" class="mv-cancel" data-ue-close>取消</button>' +
           '<button type="button" class="mv-save" id="ueSubmit">保存</button>' +
         '</div>' +
       '</div>';
+    overlay.setAttribute('aria-label',overlay.querySelector('.mv-title').textContent);
     document.body.appendChild(overlay);
+    overlay.onclose=()=>retireDialog(overlay);
+    overlay.showModal();
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { overlay.classList.add('show'); });
     });
 
-    var user = (usersCache || []).filter(function (u) { return u.id === userId; })[0] || {};
     var nameInput = overlay.querySelector('#ueName');
     var preview = overlay.querySelector('#ueAvatarPreview');
     var empty = overlay.querySelector('#ueAvatarEmpty');
-    if (user.display_name || user.username) nameInput.value = user.display_name || user.username || '';
+    const before = user.display_name || ''
+    empty.textContent=Array.from(before || user.username || '无')[0]
+    nameInput.defaultValue = before
+    nameInput.maxLength = 40
+    if (!smallScreen.matches) nameInput.focus()
     if (user.avatar_url) {
       preview.src = user.avatar_url;
       preview.hidden = false;
@@ -1618,24 +1156,24 @@
       img.src = url;
     });
 
-    function close() {
-      overlay.classList.remove('show');
-      setTimeout(function () { overlay.remove(); }, 240);
-    }
-    overlay.addEventListener('click', function (e) {
-      if (e.target === overlay || e.target.closest('[data-ue-close]')) { close(); return; }
+    const dismiss = guardEditor(overlay, () => overlay.querySelector('#ueSubmit').disabled, () => Boolean(avatarBase64))
+    overlay.addEventListener('click', async function (e) {
+      if (e.target === overlay || e.target.closest('[data-ue-close]')) return dismiss()
       var submit = e.target.closest('#ueSubmit');
       if (!submit) return;
+      const value = nameInput.value.trim()
+      if(value===before && !avatarBase64){overlay.close();return}
+      if(!value && before && !await confirmChange({title:'清空昵称',message:'「'+before+'」将不再显示，账号仍然保留。',confirmText:'清空昵称',danger:true}))return
       submit.disabled = true;
       submit.textContent = '保存中…';
       var errEl = overlay.querySelector('#ueError');
       if (errEl) errEl.hidden = true;
       Admin.updateProfileOf({
         userId: userId,
-        displayName: nameInput.value.trim(),
+        displayName: value===before ? undefined : value,
         avatarBase64: avatarBase64
       }).then(function (result) {
-        close();
+        overlay.close();
         showToast('用户已更新：' + ((result.profile && result.profile.display_name) || ''), 'success');
         loadUsers();
       }).catch(function (error) {
@@ -1652,25 +1190,26 @@
   var usersCache = [];
   function openUserActivityDialog(userId) {
     var user = usersCache.filter(function (u) { return u.id === userId; })[0] || {};
-    var overlay = document.createElement('div');
-    overlay.className = 'moment-vis-overlay';
+    var overlay = document.createElement('dialog');
+    overlay.className = 'account-sheet';
     overlay.innerHTML =
       '<div class="moment-vis-panel ua-panel">' +
-        '<div class="mv-head"><span class="mono mv-title">[ 行为记录 ] ' + escapeHtml(user.display_name || user.username || '') + '</span>' +
+        '<div class="mv-head"><span class="mv-title">行为记录 · ' + escapeHtml(user.display_name || user.username || '') + '</span>' +
         '<button type="button" class="mv-close" data-ua-close aria-label="关闭">×</button></div>' +
-        '<div class="ua-list" id="uaList"><div class="ua-loading mono">加载中…</div></div>' +
-        '<div class="mv-foot"><button type="button" class="mv-cancel" data-ua-close>关闭</button></div>' +
+        '<div class="ua-list" id="uaList" role="status"><div class="ua-loading mono">加载中…</div></div>' +
       '</div>';
+    overlay.setAttribute('aria-label',overlay.querySelector('.mv-title').textContent);
     document.body.appendChild(overlay);
+    overlay.onclose=()=>retireDialog(overlay);
+    overlay.showModal();
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { overlay.classList.add('show'); });
     });
     var listEl = overlay.querySelector('#uaList');
     function close() {
-      overlay.classList.remove('show');
-      setTimeout(function () { overlay.remove(); }, 240);
+      overlay.close();
     }
-    overlay.addEventListener('click', function (e) {
+    overlay.addEventListener('click', async function (e) {
       if (e.target === overlay || e.target.closest('[data-ua-close]')) close();
     });
     Admin.getUserActivity(userId).then(function (rows) {
@@ -1700,7 +1239,6 @@
     });
   }
 
-  /* 弹出小菜单: 瑞士极简浅色, 点选即保存 (角色/状态) */
   var roleMenuOptions = [
     { value: 'user', label: '用户' },
     { value: 'author', label: '作者' },
@@ -1715,7 +1253,10 @@
 
   function closeUserMenus(exceptBtn) {
     document.querySelectorAll('.admin-pop-menu').forEach(function (m) {
-      if (m._trigger !== exceptBtn) m.remove();
+      if (m._trigger !== exceptBtn) {
+        m._trigger.setAttribute('aria-expanded','false')
+        m.remove()
+      }
     });
   }
 
@@ -1723,7 +1264,9 @@
     var kind = btn.dataset.userMenu;
     var userId = btn.dataset.userId;
     var current = btn.dataset.userValue;
-    closeUserMenus(btn);
+    const expanded=Array.from(document.querySelectorAll('.admin-pop-menu')).some(m=>m._trigger===btn)
+    closeUserMenus(null);
+    if(expanded) return;
     var options = kind === 'role' ? roleMenuOptions : statusMenuOptions;
     var menu = document.createElement('div');
     menu.className = 'admin-pop-menu';
@@ -1740,10 +1283,28 @@
           '</button>';
       }).join('');
     document.body.appendChild(menu);
+    btn.setAttribute('aria-expanded','true')
+    const choices = [...menu.querySelectorAll('button')]
+    menu.onkeydown = e => {
+      if (e.key === 'Escape') {
+        closeUserMenus(null)
+        btn.focus()
+      } else if (['ArrowDown','ArrowUp'].includes(e.key)) {
+        e.preventDefault()
+        const index = choices.indexOf(document.activeElement)
+        choices[(index + (e.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length].focus()
+      }
+    }
+    menu.onfocusout = e => {
+      if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== btn) closeUserMenus(null)
+    }
     var r = btn.getBoundingClientRect();
-    menu.style.top = (r.bottom + 6 + window.scrollY) + 'px';
-    menu.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.innerWidth - 220)) + 'px';
-    /* 入场 */
+    const below = r.bottom + 6
+    const above = r.top - menu.offsetHeight - 6
+    const top = below + menu.offsetHeight <= innerHeight - 8 ? below : Math.max(8, above)
+    menu.style.top = (top + window.scrollY) + 'px';
+    menu.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    ;(menu.querySelector('.is-active') || choices[0]).focus({preventScroll:true})
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { menu.classList.add('show'); });
     });
@@ -1762,33 +1323,10 @@
     });
   }
 
-  function renderComments(comments) {
-    var table = document.getElementById('adminCommentTable');
-    if (!comments.length) {
-      table.innerHTML = '<tr><td colspan="6"><div class="empty-state"><span class="es-glyph">💬</span><span class="es-title">暂无评论</span><span class="es-desc">有读者评论后会显示在这里</span></div></td></tr>';
-      return;
-    }
-    table.innerHTML = comments.map(function (comment) {
-      var author = comment.display_name || comment.username || '读者';
-      var excerpt = String(comment.content || '').slice(0, 140);
-      return '<tr>' +
-        '<td>' + escapeHtml(excerpt) + '</td>' +
-        '<td><code>' + escapeHtml(comment.post_path) + '</code></td>' +
-        '<td>' + escapeHtml(author) + '</td>' +
-        '<td><span class="admin-status admin-status-' + escapeHtml(comment.moderation_status) + '">' + escapeHtml(comment.moderation_status) + '</span></td>' +
-        '<td>' + formatDate(comment.created_at) + '</td>' +
-        '<td><div class="admin-action-group">' +
-          '<button type="button" class="admin-row-action is-primary" data-comment-action="approved" data-comment-id="' + comment.id + '">通过</button>' +
-          '<button type="button" class="admin-row-action is-danger" data-comment-action="hidden" data-comment-id="' + comment.id + '">隐藏</button>' +
-          '<button type="button" class="admin-row-action is-danger" data-comment-action="rejected" data-comment-id="' + comment.id + '">拒绝</button>' +
-        '</div></td>' +
-        '</tr>';
-    }).join('');
-  }
-
   function guessMime(name) {
     var ext = String(name).split('.').pop().toLowerCase();
     if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) return 'image/' + (ext === 'jpg' ? 'jpeg' : ext);
+    if (['ttf','otf','woff','woff2'].includes(ext)) return 'font/' + ext;
     if (ext === 'mp4') return 'video/mp4';
     if (ext === 'webm') return 'video/webm';
     if (ext === 'mov') return 'video/quicktime';
@@ -1815,7 +1353,25 @@
     renderMedia(local.concat(mediaAssets.filter(function (asset) { return !local.some(function (item) { return item.uploaded_url && item.uploaded_url === (asset.public_url || asset.url); }); })));
   }
 
-  function renderMedia(assets) {
+  let visibleMedia=[]
+  el('mediaView').onclick=function(){
+    const list=el('adminMediaGrid').classList.toggle('list-view')
+    this.setAttribute('aria-pressed',String(list))
+    this.textContent=list?'网格视图':'列表视图'
+  }
+  el('mediaQuery').oninput=el('mediaFilter').onchange=()=>renderMedia(visibleMedia)
+  function renderMedia(items) {
+    visibleMedia=items
+    const term=el('mediaQuery').value.toLowerCase().trim()
+    const type=el('mediaFilter').value
+    const assets=items.filter(asset=>{
+      const name=asset.file_name || asset.name || ''
+      return name.toLowerCase().includes(term) && (!type || (asset.mime_type||guessMime(name)).startsWith(type+'/'))
+    })
+    if(!assets.length && (term||type)){
+      el('adminMediaGrid').innerHTML='<p class="empty-state">没有匹配的媒体</p>'
+      return
+    }
     var grid = document.getElementById('adminMediaGrid');
     if (!assets.length) {
       grid.innerHTML = '<div class="empty-state"><span class="es-glyph">▦</span><span class="es-title">媒体库为空</span><span class="es-desc">可通过「服务器媒体库」保存新素材</span></div>';
@@ -1867,51 +1423,50 @@
     }));
   }
 
-  async function loadUsers() {
-    usersCache = await Admin.getAllUsers();
-    renderUsers(usersCache);
-  }
-
   /* ── 超管新增账号 (Edge Function: admin-create-user, email_confirm 免验证) ── */
   function openAddUserDialog() {
-    var overlay = document.createElement('div');
-    overlay.className = 'moment-vis-overlay';
+    var overlay = document.createElement('dialog');
+    overlay.className = 'account-sheet';
     var roleOptions = ['user', 'author', 'admin', 'superadmin'].map(function (r) {
       var names = { user: '用户', author: '作者', admin: '管理员', superadmin: '超级管理员' };
       return '<option value="' + r + '">' + (names[r] || r) + '</option>';
     }).join('');
     overlay.innerHTML =
       '<div class="moment-vis-panel">' +
-        '<div class="mv-head"><span class="mono mv-title">[ 新增账号 ]</span>' +
+        '<div class="mv-head"><span class="mv-title">新增账号</span>' +
         '<button type="button" class="mv-close" data-au-close aria-label="关闭">×</button></div>' +
         '<div class="au-form">' +
-          '<label>邮箱<input type="email" class="au-input" id="auEmail" placeholder="name@example.com" autocomplete="off"></label>' +
-          '<label>密码<input type="password" class="au-input" id="auPassword" placeholder="至少 6 位" autocomplete="new-password"></label>' +
-          '<label>显示名<input type="text" class="au-input" id="auName" placeholder="可选" autocomplete="off"></label>' +
+          '<label>邮箱<input type="email" class="au-input" id="auEmail" required placeholder="name@example.com" autocomplete="off"></label>' +
+          '<label>密码<input type="password" class="au-input" id="auPassword" required minlength="6" placeholder="至少 6 位" autocomplete="new-password"></label>' +
+          '<label>昵称<input type="text" class="au-input" id="auName" placeholder="可选" autocomplete="off"></label>' +
           '<label>角色<select class="au-input" id="auRole">' + roleOptions + '</select></label>' +
         '</div>' +
-        '<p class="auth-error" id="auError" hidden></p>' +
+        '<p class="auth-error" role="alert" id="auError" hidden></p>' +
         '<div class="mv-foot">' +
           '<button type="button" class="mv-cancel" data-au-close>取消</button>' +
           '<button type="button" class="mv-save" id="auSubmit">创建</button>' +
         '</div>' +
       '</div>';
+    overlay.setAttribute('aria-label',overlay.querySelector('.mv-title').textContent);
     document.body.appendChild(overlay);
+    overlay.onclose=()=>retireDialog(overlay);
+    overlay.showModal();
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { overlay.classList.add('show'); });
     });
     var emailInput = overlay.querySelector('#auEmail');
-    if (emailInput) emailInput.focus();
+    if (!smallScreen.matches) emailInput.focus();
 
-    function close() {
-      overlay.classList.remove('show');
-      setTimeout(function () { overlay.remove(); }, 240);
-    }
-    overlay.addEventListener('click', function (e) {
-      if (e.target === overlay) { close(); return; }
-      if (e.target.closest('[data-au-close]')) { close(); return; }
+    const dismiss = guardEditor(overlay, () => overlay.querySelector('#auSubmit').disabled)
+    overlay.addEventListener('click', async function (e) {
+      if (e.target === overlay || e.target.closest('[data-au-close]')) return dismiss()
       var submit = e.target.closest('#auSubmit');
       if (!submit) return;
+      const role=overlay.querySelector('#auRole')
+      const email=overlay.querySelector('#auEmail')
+      if(!email.reportValidity() || !overlay.querySelector('#auPassword').reportValidity())return
+      if(['admin','superadmin'].includes(role.value) && !await confirmChange({title:'创建管理账号',
+        message:email.value+' 将获得「'+role.selectedOptions[0].textContent+'」权限。',confirmText:'创建'})) return
       submit.disabled = true;
       submit.textContent = '创建中…';
       var errEl = overlay.querySelector('#auError');
@@ -1922,7 +1477,7 @@
         displayName: overlay.querySelector('#auName').value,
         role: overlay.querySelector('#auRole').value
       }).then(function (result) {
-        close();
+        overlay.close();
         showToast('账号已创建：' + (result.email || ''), 'success');
         loadUsers();
       }).catch(function (error) {
@@ -1937,11 +1492,6 @@
         submit.textContent = '创建';
       });
     });
-  }
-
-  async function loadComments() {
-    var filter = document.getElementById('adminCommentFilter').value || null;
-    renderComments(await Admin.getComments(filter));
   }
 
   async function loadMedia() {
@@ -1980,60 +1530,47 @@
   var publicUploadButton = document.getElementById('adminMediaUpload');
   var publicUploadInput = document.getElementById('adminMediaInput');
   if (publicUploadButton) {
-    publicUploadButton.hidden = repositoryMode;
-    publicUploadButton.addEventListener('click', function () { publicUploadInput.click(); });
-    publicUploadInput.addEventListener('change', async function () {
-      var files = Array.from(publicUploadInput.files);
-      publicUploadInput.value = '';
-      if (!files.length) return;
-      var status = document.getElementById('adminMediaStatus');
-      var failures = [];
-      publicUploadButton.disabled = true;
-      clearError('adminMediaError');
+    const retry=el('mediaRetry')
+    let failed=[]
+    const updateQueue=()=>{
+      retry.hidden=!failed.length
+      el('mediaFailures').textContent=failed.map(item=>item.file.name+' · '+item.message).join('；')
+      el('retryMedia').textContent='重试失败项 ('+failed.length+')'
+    }
+    async function uploadBatch(tasks) {
+      if (!tasks.length || publicUploadButton.disabled || repositoryMode) return
+      const status=el('adminMediaStatus')
+      publicUploadButton.disabled=true
+      retry.hidden=true
+      clearError('adminMediaError')
+      let completed=0
       try {
-        var owner = (await window.Auth.session())?.user?.id;
-        if (!owner) throw new Error('请先登录博客，再上传文件。');
-        for (var i = 0; i < files.length; i++) {
-          status.textContent = '正在处理并上传 ' + (i + 1) + ' / ' + files.length + '…';
-          try { await Admin.uploadPublicMedia(files[i], {expectedUserId:owner}); }
-          catch (error) { failures.push(files[i].name + '：' + errorText(error)); }
+        for(const [index,item] of tasks.entries()){
+          try {
+            await Admin.uploadPublicMedia(item.file, {
+              expectedUserId:adminProfile.id,operationId:item.id,
+              onStage:stage=>{status.textContent=(index+1)+' / '+tasks.length+' · '+stage+' · '+item.file.name}
+            })
+            completed++
+          } catch(error){
+            item.message=errorText(error)
+            failed.push(item)
+          }
         }
-        await loadMedia();
-        if (failures.length) showError(failures.join('；'), 'adminMediaError');
-        if (failures.length < files.length) showToast('已上传 ' + (files.length - failures.length) + ' 项公开媒体。', 'success');
-      } catch (error) { showError(errorText(error), 'adminMediaError'); }
-      finally { publicUploadButton.disabled = false; }
-    });
-  }
-
-  async function loadDashboard() {
-    clearError();
-    renderSkeleton('adminPostTable', 4, 3);
-    renderSkeleton('adminUserTable', 6, 3);
-    renderSkeleton('adminCommentTable', 6, 3);
-    var results = await Promise.all([
-      Admin.getStats().catch(function (error) { showError(errorText(error)); return null; }),
-      Admin.getAllUsers().catch(function (error) { showError(errorText(error)); return []; }),
-      Admin.getComments().catch(function (error) { showError(errorText(error)); return []; })
-    ]);
-    renderStats(results[0] || { posts: '—', comments: '—', users: '—', pending: '—' });
-    renderUsers(results[1]);
-    renderComments(results[2]);
-    document.getElementById('adminIdentity').textContent =
-      (adminProfile.display_name || adminProfile.username || '管理员') + ' · ' + adminProfile.role;
-    show(content);
-  }
-
-  document.addEventListener('change', async function (event) {
-    var roleUserId = event.target.dataset.userRole;
-    var statusUserId = event.target.dataset.userStatus;
-    if (roleUserId || statusUserId) {
-      event.target.dataset.changed = 'true';
+        await loadMedia()
+        if(completed) showToast('已上传 '+completed+' 项公开媒体。','success')
+      } catch(error) { showError(errorText(error),'adminMediaError') }
+      finally { updateQueue();publicUploadButton.disabled=false }
     }
-    if (event.target.id === 'adminCommentFilter') {
-      try { await loadComments(); } catch (error) { showError(errorText(error)); }
+    el('retryMedia').onclick=()=>uploadBatch(failed.splice(0))
+    el('clearMediaFailures').onclick=()=>{failed=[];updateQueue()}
+    publicUploadButton.onclick=()=>publicUploadInput.click()
+    publicUploadInput.onchange=()=>{
+      const tasks=Array.from(publicUploadInput.files,file=>({file,id:crypto.randomUUID()}))
+      publicUploadInput.value=''
+      uploadBatch(tasks)
     }
-  });
+  }
 
   document.addEventListener('click', async function (event) {
     /* 点击弹出菜单/触发按钮以外 → 收起 */
@@ -2042,121 +1579,22 @@
     }
     var refresh = event.target.closest('[data-admin-refresh]');
     if (refresh) {
-      var btn = document.getElementById('adminRefreshBtn');
+      refresh.disabled=true
+      clearError()
       try {
-        if (btn) { btn.classList.add('is-loading'); btn.disabled = true; }
-        if (refresh.dataset.adminRefresh === 'stats') {
-          await Promise.all([
-            loadStats().catch(function (e) { showError(e.message); }),
-            refreshPosts().catch(function (e) { showError(e.message); })
-          ]);
-          updateGhAuthStatus();
-          showToast('仪表盘状态已刷新', 'success');
+        switch(refresh.dataset.adminRefresh) {
+          case 'stats': await refreshDashboard();break
+          case 'users': await loadUsers();break
+          case 'comments': if(el('articleInbox').hidden) route(); else await community.comments();break
+          case 'posts': await posts.refresh();break
+          case 'media': await loadMedia();break
+          case 'music': clearError('adminMusicError');await loadMusicLibrary();break
+          case 'platform': updatePlatformStatus();break
         }
-        if (refresh.dataset.adminRefresh === 'users') await loadUsers();
-        if (refresh.dataset.adminRefresh === 'comments') await loadComments();
-        if (refresh.dataset.adminRefresh === 'media') {
-          await loadMedia();
-        }
-        if (refresh.dataset.adminRefresh === 'music') {
-          if (typeof loadMusicLibrary === 'function') {
-            clearError('adminMusicError');
-            if (await loadMusicLibrary()) showToast('音乐库已刷新', 'success');
-          }
-        }
-        if (refresh.dataset.adminRefresh === 'archive') await refreshPosts();
-        if (refresh.dataset.adminRefresh === 'platform') updatePlatformStatus();
-      } catch (error) {
-        showError(errorText(error));
-      } finally {
-        if (btn) { btn.classList.remove('is-loading'); btn.disabled = false; }
-      }
-      return;
+      } catch(error) {showError(errorText(error))}
+      finally {refresh.disabled=false}
+      return
     }
-
-    var publishBtn = event.target.closest('[data-post-publish]');
-    if (publishBtn) {
-      try {
-        publishBtn.disabled = true;
-        await setPostPublished(publishBtn.dataset.postPublish, true);
-      } catch (error) {
-        showError(errorText(error));
-      } finally {
-        publishBtn.disabled = false;
-      }
-      return;
-    }
-
-    var draftBtn = event.target.closest('[data-post-draft]');
-    if (draftBtn) {
-      try {
-        draftBtn.disabled = true;
-        await setPostPublished(draftBtn.dataset.postDraft, false);
-      } catch (error) {
-        showError(errorText(error));
-      } finally {
-        draftBtn.disabled = false;
-      }
-      return;
-    }
-
-    var archiveBtn = event.target.closest('[data-post-archive]');
-    if (archiveBtn) {
-      try {
-        archiveBtn.disabled = true;
-        await setPostArchived(archiveBtn.dataset.postArchive, true);
-      } catch (error) {
-        showError(errorText(error));
-      } finally {
-        archiveBtn.disabled = false;
-      }
-      return;
-    }
-
-    var unarchiveBtn = event.target.closest('[data-post-unarchive]');
-    if (unarchiveBtn) {
-      try {
-        unarchiveBtn.disabled = true;
-        await setPostArchived(unarchiveBtn.dataset.postUnarchive, false);
-      } catch (error) {
-        showError(errorText(error));
-      } finally {
-        unarchiveBtn.disabled = false;
-      }
-      return;
-    }
-
-    var deleteBtn = event.target.closest('[data-post-delete]');
-    if (deleteBtn) {
-      var postName = deleteBtn.dataset.postDelete;
-      var post = ghPostsCache.find(function (p) { return p.name === postName; });
-      window.Admin.confirmDialog({
-        title: '[ 删除文章 ]',
-        message: '确认删除文章「' + (post ? post.title : postName) + '」？此操作会从仓库删除文件，不可恢复。',
-        confirmText: '删除',
-        danger: true
-      }).then(async function (ok) {
-        if (!ok) return;
-      try {
-        deleteBtn.disabled = true;
-        var target = ghPostsCache.find(function (p) { return p.name === postName; });
-        if (!target) throw new Error('未找到文章 ' + postName);
-        await ghFetch('/repos/' + GH_REPO + '/contents/content/posts/' + postName, {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: '删除: ' + (target.title || postName), sha: target.sha })
-        });
-        showToast('已删除：' + (target.title || postName), 'success');
-        await refreshPosts();
-      } catch (error) {
-        showError(errorText(error));
-      } finally {
-        deleteBtn.disabled = false;
-      }
-      });
-      return;
-    }
-
     var userMenuBtn = event.target.closest('[data-user-menu]');
     if (userMenuBtn) {
       openUserMenu(userMenuBtn);
@@ -2168,7 +1606,16 @@
       var umKind = userMenuApply.dataset.userMenuApply;
       var umUserId = userMenuApply.dataset.userId;
       var umValue = userMenuApply.dataset.userValue;
+      userMenuApply.closest('.admin-pop-menu')._trigger.focus({preventScroll:true})
       closeUserMenus(null);
+      const user = usersCache.find(u=>u.id===umUserId)
+      if(!user) return showError('用户不在当前列表，请刷新。')
+      const options=umKind==='role'?roleMenuOptions:statusMenuOptions
+      const current=umKind==='role'?user.role:user.account_status
+      const label=v=>options.find(o=>o.value===v)?.label || v
+      if(current===umValue || !await confirmChange({title:umKind==='role'?'更改角色':'更改账号状态',
+        message:(user.display_name||user.email||user.username)+' · '+label(current)+' → '+label(umValue),
+        confirmText:umKind==='role'?'更改角色':'更改状态', danger:umKind==='status' && umValue!=='active'})) return
       applyUserMenu(umKind, umUserId, umValue).catch(function (error) {
         showError(errorText(error));
         loadUsers();
@@ -2181,34 +1628,6 @@
 
     var userActivityBtn = event.target.closest('[data-user-activity]');
     if (userActivityBtn) { openUserActivityDialog(userActivityBtn.dataset.userActivity); return; }
-
-    var moderationButton = event.target.closest('[data-comment-action]');
-    if (moderationButton) {
-      var commentId = moderationButton.dataset.commentId;
-      var moderationStatus = moderationButton.dataset.commentAction;
-      var statusLabel = commentStatusName(moderationStatus);
-      var originalLabel = moderationButton.textContent;
-      clearError('adminCommentError');
-      moderationButton.disabled = true;
-      moderationButton.textContent = '处理中…';
-      try {
-        await Admin.moderateComment(commentId, moderationStatus);
-        showToast('评论' + statusLabel, 'success');
-        try {
-          await loadComments();
-        } catch (refreshError) {
-          showError('审核已完成，但评论列表刷新失败：' + errorText(refreshError), 'adminCommentError');
-        }
-      } catch (error) {
-        var message = '审核失败：' + errorText(error);
-        showError(message, 'adminCommentError');
-        showToast(message, 'error');
-      } finally {
-        moderationButton.disabled = false;
-        moderationButton.textContent = originalLabel;
-      }
-      return;
-    }
 
     var copyEmbed = event.target.closest('[data-copy-embed]');
     if (copyEmbed) {
@@ -2226,11 +1645,20 @@
       return;
     }
 
+    async function referenceNote(button) {
+      const name=button.closest('.admin-media-item').querySelector('strong').textContent
+      if(studio)return studio.references(name)
+      if(!ghPostsCache?.length) return '尚未读取文章引用，请先检查素材用途。'
+      const refs=ghPostsCache.filter(post=>post.search.includes(name.toLowerCase()) ||
+        post.search.includes(encodeURIComponent(name).toLowerCase()))
+      return (refs.length ? '已读取的文章中有 '+refs.length+' 篇可能引用此文件，含「'+refs[0].title+'」。' :
+        '已读取的文章中未匹配到同名文件。')+'其他页面可能仍在使用。'
+    }
     var ghDeleteMedia = event.target.closest('[data-gh-media-delete]');
     if (ghDeleteMedia) {
-      window.Admin.confirmDialog({
-        title: '[ 删除仓库文件 ]',
-        message: '确认从当前版本移除「' + ghDeleteMedia.dataset.ghMediaDelete + '」及关联预览（如有）？文件仍保留在 Git 历史中，Pages 旧缓存可能继续可访问。',
+      confirmChange({
+        title: '删除仓库文件',
+        message: await referenceNote(ghDeleteMedia)+'确认从当前版本移除「' + ghDeleteMedia.dataset.ghMediaDelete + '」及关联预览（如有）？文件仍保留在 Git 历史中，Pages 旧缓存可能继续可访问。',
         confirmText: '删除',
         danger: true
       }).then(async function (ok) {
@@ -2254,7 +1682,7 @@
         showToast('已提交删除，等待 Pages 发布。', 'success');
         await loadMedia();
       } catch (error) {
-        showError(errorText(error));
+        showError(errorText(error),'adminMediaError');
       } finally {
         ghDeleteMedia.disabled = false;
       }
@@ -2264,9 +1692,9 @@
 
     var deleteMedia = event.target.closest('[data-media-delete]');
     if (deleteMedia) {
-      window.Admin.confirmDialog({
-        title: '[ 删除媒体 ]',
-        message: '确认删除这个媒体资产？存储文件与记录将一并删除。',
+      confirmChange({
+        title: '删除媒体',
+        message: '「'+deleteMedia.closest('.admin-media-item').querySelector('strong').textContent+'」的文件与记录将一并删除。'+await referenceNote(deleteMedia),
         confirmText: '删除',
         danger: true
       }).then(async function (ok) {
@@ -2276,8 +1704,8 @@
         await Admin.deleteMedia(deleteMedia.dataset.mediaDelete);
         await loadMedia();
       } catch (error) {
-        showError(errorText(error));
-      }
+        showError(errorText(error),'adminMediaError');
+      } finally { deleteMedia.disabled=false; }
       });
     }
   });
@@ -2411,6 +1839,7 @@
     });
   }
 
+  el('musicFilter').onchange=()=>renderMusic()
   function renderMusic() {
     var library = document.getElementById('adminMusicLibrary');
     if (!library || !musicLoaded) return;
@@ -2419,11 +1848,11 @@
     document.getElementById('adminMusicMissingCovers').textContent = missingCovers || '';
     var query = document.getElementById('adminMusicSearch').value.trim().toLowerCase();
     var filtered = musicRows.filter(function (track) {
-      return !stagedMusicPaths.has(track.storage_path) && [trackTitle(track), trackArtist(track), track.album].join(' ').toLowerCase().includes(query);
+      return (!el('musicFilter').value || publicationLabel(track)===el('musicFilter').value) && !stagedMusicPaths.has(track.storage_path) && [trackTitle(track), trackArtist(track), track.album].join(' ').toLowerCase().includes(query);
     });
     if (!filtered.length) {
-      library.innerHTML = '<div class="music-empty music-library-empty">' + musicIcon + '<strong>' + (query ? '没有匹配的曲目' : '还没有上传音乐') +
-        '</strong><span>' + (query ? '试试其他曲名、歌手或专辑。' : '上传音频后，曲目和内嵌封面会显示在这里。') + '</span></div>';
+      library.innerHTML = '<div class="music-empty music-library-empty">' + musicIcon + '<strong>' + (query || el('musicFilter').value ? '没有匹配的曲目' : '还没有上传音乐') +
+        '</strong><span>' + (query || el('musicFilter').value ? '试试其他曲名、歌手或专辑。' : '上传音频后，曲目和内嵌封面会显示在这里。') + '</span></div>';
       return;
     }
     var focus = document.activeElement.closest('[data-music-action]');
@@ -2570,6 +1999,7 @@
   }
 
   async function finishMusicUpload(task, track, uploader) {
+    task.row.querySelector('.retry-publication')?.remove();
     task.track(track);
     task.status('音频已保存，正在确认可播放并提交上线…');
     try {
@@ -2583,7 +2013,22 @@
       musicPublications.add(track.id);
       task.finish('已提交加入播放器 · 站点部署后可播放');
     } catch (error) {
-      task.finish('音频已保存，加入播放器未完成：' + errorText(error) + ' 重新选择同一文件可重试。', true);
+      task.finish('音频已保存，加入播放器未完成。' + errorText(error), true);
+      const retry = document.createElement('button');
+      retry.className = 'btn retry-publication';
+      retry.textContent = '重试加入播放器';
+      retry.onclick = async () => {
+        retry.disabled = true;
+        try {
+          if ((await Auth.user())?.id !== adminProfile.id || !await Admin.isAdmin()) throw Error('请使用原管理员账号重试。');
+          if (!await loadMusicLibrary()) return;
+          const current = musicRows.find(item=>item.id===track.id && item.storage_path===track.storage_path);
+          if (!current) throw Error('曲目已变化，请在音乐库中核对。');
+          await finishMusicUpload(task, current, uploader);
+        } catch(e) {showError(errorText(e),'adminMusicError')}
+        finally {retry.disabled=false}
+      };
+      task.row.querySelector('.music-upload-info').appendChild(retry);
     }
     renderMusic();
   }
@@ -2704,7 +2149,7 @@
 
     function updatePublishControl() {
       var button = byId('Publish');
-      button.disabled = !publicationKnown;
+      button.disabled = byId('Delete').disabled = !publicationKnown || byId('Cancel').disabled;
       button.setAttribute('aria-checked', String(Boolean(publication)));
       button.title = publication ? '从播放器下线' : '上线到播放器';
       var live = liveMusic && liveMusic.has('library:' + editingTrack.id);
@@ -2755,9 +2200,8 @@
         (row ? row.querySelector('[data-music-action="edit"]') : byId('Search')).focus();
       }
     });
-    editor.addEventListener('cancel', function (event) {
-      if (byId('Cancel').disabled) event.preventDefault();
-    });
+    byId('Cancel').onclick = guardEditor(editor, () => byId('Cancel').disabled,
+      () => draftCover !== (editingTrack.cover_url || null) || draftDuration !== editingTrack.duration)
     musicLibrary.addEventListener('error', function (event) {
       if (event.target.tagName === 'IMG') event.target.hidden = true;
     }, true);
@@ -2837,6 +2281,7 @@
         fields.title.value = trackTitle(track) === unnamedTrack ? '' : track.title;
         fields.artist.value = trackArtist(track) === '未知歌手' ? '' : track.artist;
         fields.album.value = track.album || '';
+        for (const field of Object.values(fields)) field.defaultValue = field.value
         draftDuration = track.duration;
         setDraftCover(track.cover_url || null);
         byId('Source').textContent = '原始文件：' + track.file_name;
@@ -2859,7 +2304,6 @@
       });
     });
 
-    byId('Cancel').onclick = function () { editor.close(); };
     byId('ChooseCover').onclick = function () { byId('CoverInput').click(); };
     byId('ClearCover').onclick = function () { setDraftCover(null); editMessage('保存后移除封面。'); };
     byId('CoverInput').onchange = function (event) {
@@ -2940,16 +2384,28 @@
     });
     byId('Delete').onclick = function () {
       var track = editingTrack;
+      const current = publication
       var storage = window.BlogStorage.from('user-audio');
       var matchesStorage = function (candidate) { return audioLink(candidate.getPublicUrl(track.storage_path).data.publicUrl) === audioLink(track.audio_url); };
       if (!matchesStorage(storage)) storage = window.blogSupabase.storage.from('user-audio');
       if (!matchesStorage(storage)) { editMessage('此曲目的存储地址与当前配置不匹配，未删除文件。'); return; }
       var historyNote = storage.provider === 'github-pages' ? ' 音频会在部署后从站点下架，仓库历史仍会保留。' : ' 此操作不可撤销。';
-      var confirmText = publication ? '「' + trackTitle(track) + '」仍在公开歌单。先提交下线，等部署完成后再删除音频？'
-        : '确定删除「' + trackTitle(track) + '」及其音频？' + historyNote;
-      if (!confirm(confirmText)) return;
       editOperation(async function () {
+        editMessage('正在核对曲目…')
+        let message = current ? '「' + trackTitle(track) + '」仍在公开歌单。本次只提交下线，部署后可再删除音频。'
+          : '将删除「' + trackTitle(track) + '」及其音频。' + historyNote
+        if (!current && studio) message += await studio.references(track.storage_path.split('/').pop(), track.id)
+        editMessage('')
+        if (!await confirmChange({
+          title: current ? '先从播放器下线' : '删除音频',
+          message, confirmText: current ? '提交下线' : '删除音频', danger: !current,
+        })) return
+        editMessage('正在核对发布版本…')
         var entry = await readMusicPublication(track);
+        if (Boolean(entry) !== Boolean(current) || entry?.sha !== current?.sha) {
+          publication = entry
+          throw new Error('歌单已变化，本次未做修改。请核对发布状态后重试。')
+        }
         if (entry) {
           await writeMusicPublication(track, entry, null);
           await updatePublicationStatus(track, false);
@@ -2993,19 +2449,27 @@
     }, 100);
   }
 
+  async function showLimitedWorkspace() {
+    if (getGhToken() && retryLoad.hidden) loadingText.textContent = '正在确认媒体管理权限…';
+    try {
+      if (await openRepositoryMedia()) return;
+    } catch (error) {
+      if (repositoryMode) return showError(error.message, 'adminMediaError');
+      showError(error.message, 'repositoryAuthError');
+    }
+    show(unauthorized);
+  }
+
   whenAuthReady(function () {
+    loadingText.textContent = '正在验证登录状态…';
     (window.Auth ? window.Auth.user() : Promise.resolve(null)).then(async function (user) {
-      if (!user) {
-        show(unauthorized);
-        try { await openRepositoryMedia(); } catch (e) { showError(e.message, 'repositoryAuthError'); }
-        return;
-      }
+      if (!user) return showLimitedWorkspace();
       try {
+        if (retryLoad.hidden) loadingText.textContent = '正在确认管理权限…';
         adminProfile = await Admin.profile();
         if (!adminProfile || adminProfile.role !== 'superadmin' || adminProfile.account_status !== 'active') {
-          show(unauthorized);
-          try { await openRepositoryMedia(); } catch (e) { showError(e.message, 'repositoryAuthError'); }
-          return;
+          el('adminGateTitle').textContent='当前账号无完整管理权限'
+          return showLimitedWorkspace();
         }
         var meta = user.user_metadata || {};
         var ghName = meta.user_name || meta.preferred_username || '';
@@ -3013,15 +2477,14 @@
         var avatar = adminProfile.avatar_url || adminProfile.github_avatar_url || meta.avatar_url || '';
         var nameEl = document.getElementById('adminUserName');
         var emailEl = document.getElementById('adminUserEmail');
-        var avatarEl = document.getElementById('adminUserAvatar');
-        var roleEl = document.getElementById('adminRole');
-        var roleSmEl = document.getElementById('adminRoleSm');
-        var roleName = String(adminProfile.role || 'user').toUpperCase();
         if (nameEl) nameEl.textContent = name;
         if (emailEl) emailEl.textContent = user.email;
-        window.BlogAvatar.set([avatarEl], user.id, avatar);
-        if (roleEl) roleEl.textContent = roleName;
-        if (roleSmEl) roleSmEl.textContent = roleName;
+        if (avatar) {
+          const avatarEl = new Image();
+          avatarEl.alt = '';
+          avatarEl.onload = () => document.querySelector('.desk-avatar').replaceChildren(avatarEl);
+          window.BlogAvatar.set([avatarEl], user.id, avatar);
+        }
         /* 超管可新增账号 (后台本身仅 superadmin 可进, 按钮兜底显示) */
         var addUserBtn = document.getElementById('adminAddUserBtn');
         if (addUserBtn) {
@@ -3070,19 +2533,15 @@
           });
         }
 
-        await loadDashboard();
-        if (window.location.hash === '#perception') switchSection('perception');
-        if (window.location.hash === '#perception-films') switchSection('perception-films');
-        loadNavBehaviorConfig();
-        updateGhAuthStatus();
+        startWorkspace()
       } catch (error) {
-        show(unauthorized);
+        el('adminGateTitle').textContent='后台加载失败，请重试'
         showError(errorText(error), 'repositoryAuthError');
-        try { await openRepositoryMedia(); } catch (e) { showError(e.message, 'repositoryAuthError'); }
+        return showLimitedWorkspace();
       }
     }).catch(async function () {
-      show(unauthorized);
-      try { await openRepositoryMedia(); } catch (e) { showError(e.message, 'repositoryAuthError'); }
+      el('adminGateTitle').textContent='暂时无法验证登录状态'
+      return showLimitedWorkspace();
     });
   });
 })();
