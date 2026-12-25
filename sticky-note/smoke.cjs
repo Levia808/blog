@@ -45,6 +45,23 @@ const {chromium} = require('playwright');
     const scale=page.getByRole('slider',{name:'字号'});
     const pixels=()=>sheet.locator('.peel-top .message').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     const fullSize=await pixels();
+    const message=page.getByLabel('留言');
+    const initialText=await message.inputValue();
+    const long='天'.repeat(188)+'🌤'+'\n晴'.repeat(11);
+    for(const [value,error] of [[long+'天','超出 1 字'],[long+'\n','超出 1 行']]){
+      await message.fill(value);
+      assert.equal(await message.inputValue(),value);
+      assert.equal(await message.evaluate(el=>el.validationMessage),error);
+    }
+    await message.fill(long);
+    assert.equal(await page.locator('#message-count').textContent(),'200 / 200 字 · 12 / 12 行');
+    assert(await message.evaluate(el=>el.validity.valid));
+    assert(await pixels()>0 && await pixels()<fullSize);
+    assert(await sheet.locator('.peel-top .message').evaluate(el=>
+      el.offsetHeight<=el.parentElement.clientHeight && el.scrollWidth<=el.parentElement.clientWidth));
+    await message.fill(initialText);
+    assert.equal(await pixels(),fullSize);
+    assert.equal(await ink()===originalInk,true,'shortening restores ink');
     await scale.press('Home');
     assert(await pixels()<fullSize*.7);
     assert(await ink()!==originalInk,'size change repaints handwriting');

@@ -106,7 +106,10 @@ textarea,input:not([type]) {
   margin-top:6px; width:100%; display:block; padding:9px 12px; font:var(--editing-size,21px)/1.3 var(--editing-font),cursive;
   border:1px solid var(--line); border-radius:7px; background:var(--surface); resize:vertical;
 }
-textarea { height:102px }
+label[for=message] { margin-bottom:6px }
+.note-count { float:right; color:var(--muted); font-variant-numeric:tabular-nums }
+.note-count.over { color:light-dark(#aa2620,#ffaaa3); font-weight:600 }
+textarea { height:130px }
 input[name=signature] { height:48px }
 .row { display:flex; align-items:center; gap:12px; min-height:36px }
 input[type=range] { min-width:0; flex:1 }

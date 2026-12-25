@@ -129,6 +129,9 @@
     input,textarea,button{font:inherit;color:inherit}
     textarea,input[type=text]{border:1px solid var(--line);border-radius:9px;background:var(--soft);padding:8px 10px;min-width:0;resize:none;font-size:16px}
     textarea{margin-top:13px;display:block;width:100%}
+    .note-count{display:block;text-align:right;font-variant-numeric:tabular-nums;margin:3px 0 -4px}
+    .note-count.over{color:#aa2620;font-weight:600}
+    :host([dark]) .note-count.over{color:#ffaaa3}
     input{min-width:0;min-height:24px;margin:0;flex:1}
     input[type=checkbox]{flex:0 0 auto;width:17px}
     button{cursor:pointer;min-height:38px;background:none;border:0;border-radius:10px;padding:0 13px}
@@ -164,7 +167,8 @@
   <button id="undo" hidden>撤销丢弃</button>
   <form popover="manual" hidden aria-label="便利贴编辑器">
     <header><strong>写便利贴</strong><small>${local?'仅保存在本机':'发布后公开可见'}</small></header>
-    <textarea name="message" rows="3" maxlength="56" placeholder="写点什么…" aria-label="便签内容" required></textarea>
+    <textarea name="message" rows="3" aria-describedby="message-count" placeholder="写点什么…" aria-label="便签内容" required></textarea>
+    <small id="message-count" class="note-count"></small>
     <label>署名<input name="signature" type="text" maxlength="14" placeholder="可留空"></label>
     <div class="note-fonts"></div>
     <div class="colors" role="group" aria-label="纸张颜色"></div>
@@ -289,8 +293,8 @@
     for(const prop of ['font_scale','size','angle']) f[prop].nextElementSibling.value=f[prop].value+(prop==='angle'?'°':'%');
     for(const b of form.querySelectorAll('.colors button'))b.setAttribute('aria-pressed',b.value===draft.color);
     const data=fields();
-    f.message.setCustomValidity(!data.message?'请先写下内容':data.message.split('\n').length>5?'最多五行':'');
     cancelAnimationFrame(renderFrame);
+    if(!checkStickyMessage(f.message))return;
     renderFrame=requestAnimationFrame(()=>{
       if(draft)draft.item.view.update({...data,message:data.message||'写点什么…',discardable:false});
     });

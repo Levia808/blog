@@ -54,7 +54,8 @@
   <dialog aria-labelledby="editTitle">
     <form>
       <h2 id="editTitle">编辑便签</h2>
-      <label>留言<textarea name="message" maxlength="56" rows="3" required></textarea></label>
+      <label for="message">留言<small id="message-count" class="note-count"></small></label>
+      <textarea id="message" name="message" aria-label="留言" aria-describedby="message-count" rows="3" required></textarea>
       <label>署名<input name="signature" maxlength="14" autocomplete="off" placeholder="留空可隐藏"></label>
       <div class="note-fonts"></div>
       <label class="row">字号<input type="range" name="font_scale" min="60" max="150" step="5" aria-label="字号"><output></output></label>

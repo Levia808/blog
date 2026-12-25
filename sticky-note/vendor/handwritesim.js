@@ -62,10 +62,10 @@
     }
   }
 
-  // A fixed em makes the same stroke variations survive responsive resizing.
+  // Base the scratch resolution on the ink texture, independent of viewport pixels.
   window.drawHandwrittenRun = function(ctx,text,x,y,em,family,seed) {
     const random=()=> ((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
-    const unit=96;
+    const unit=em*ctx.getTransform().a<60 ? 56 : 96;
     pen.font=unit+'px '+family;
     pen.textAlign='center';
     pen.textBaseline='middle';

@@ -21,6 +21,22 @@
     fonts.set(id,{face,label,name});
   }
 
+  // Count Unicode code points like PostgreSQL. Line breaks have their own limit.
+  window.checkStickyMessage = function(input) {
+    const value=input.value;
+    let chars=0, lines=1;
+    for(const char of value) {
+      if(char==='\n') lines++;
+      else chars++;
+    }
+    const error=chars>200?'超出 '+(chars-200)+' 字':lines>12?'超出 '+(lines-12)+' 行':'';
+    input.setCustomValidity(error || (!value.trim()?'请写下留言':''));
+    const meter=input.form.querySelector('.note-count');
+    meter.textContent=error || chars+' / 200 字 · '+lines+' / 12 行';
+    meter.classList.toggle('over',!!error);
+    return !error;
+  };
+
   // The same catalog drives both editors. Keep unselected samples inside the
   // closed popover so simply opening the editor doesn't download every font.
   window.setStickyFontPicker = function(form,id) {
@@ -317,17 +333,17 @@
       }
       .peel-back .ink { opacity:.085; transform:scaleX(-1); transform-origin:center }
       .content {
-        inset:14% 7% auto; width:86%; height:var(--room);
+        inset:14% auto auto 50%; transform:translateX(-50%); width:var(--measure); height:var(--room);
         display:flex; align-items:center; justify-content:center;
       }
       .message {
         margin:0; font:normal 11cqw/1.32 var(--note-font),"Kaiti SC",KaiTi,cursive;
-        white-space:pre-wrap; overflow-wrap:anywhere; transform:rotate(.8deg);
+        max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; tab-size:2; transform:rotate(.8deg);
         color:transparent;
       }
-      .doodle { position:absolute; left:13%; top:53%; width:46%; transform:rotate(-2deg) }
+      .doodle { position:absolute; left:var(--cat-left); top:var(--cat-top); width:var(--cat-width); transform:rotate(-2deg) }
       .signature {
-        position:absolute; right:10%; bottom:11%; max-width:65%;
+        position:absolute; right:10%; bottom:var(--sig-inset); max-width:65%;
         font:normal 10cqw/1 var(--note-font),"Kaiti SC",KaiTi,cursive; transform:rotate(-6deg);
         overflow-wrap:anywhere;
       }
@@ -433,17 +449,38 @@
     function fit() {
       const text = $('.message'), sig = $('.signature');
       const box = $('.content');
-      // The slider sets the preferred type size. Shrink only if the copy would clip.
       const scale=(config.font_scale ?? 100)/100;
-      text.style.fontSize = 11*scale+'cqw';
-      sig.style.fontSize = 10*scale+'cqw';
-      for(let n=11*scale-.25; n>=3; n-=.25) {
-        if (text.offsetHeight <= box.clientHeight && text.scrollWidth <= box.clientWidth) break;
-        text.style.fontSize = n+'cqw';
+      // Measure real wrapping in the chosen font. The illustration makes room
+      // for long copy while the paper and the author's preferred size stay put.
+      function fits(em) {
+        const tight=clamp((11-em)/6.5,0,1);
+        const room=config.cat?40+24*tight:config.signature?58+7*tight:72+8*tight;
+        sheet.style.setProperty('--room',room+'%');
+        sheet.style.setProperty('--measure',86+4*tight+'%');
+        text.style.fontSize=em+'cqw';
+        text.style.lineHeight=1.32-.07*tight;
+        return text.offsetHeight<=box.clientHeight && text.scrollWidth<=box.clientWidth;
       }
-      for(let n=10*scale-.5; n>=2.5; n-=.5) {
-        if (sig.offsetWidth < size*(config.cat ? .32 : .65) && sig.offsetHeight < size*.14) break;
-        sig.style.fontSize = n+'cqw';
+      let em=11*scale;
+      if(!fits(em)) {
+        let low=0, high=em;
+        for(let i=0;i<9;i++) {
+          const mid=(low+high)/2;
+          if(fits(mid)) low=mid;
+          else high=mid;
+        }
+        em=low;
+        fits(em);
+      }
+      const tight=clamp((11-em)/6.5,0,1);
+      sheet.style.setProperty('--cat-left',13-6*tight+'%');
+      sheet.style.setProperty('--cat-top',53+26*tight+'%');
+      sheet.style.setProperty('--cat-width',46-26*tight+'%');
+      sheet.style.setProperty('--sig-inset',11-6*tight+'%');
+      sig.style.fontSize=Math.min(10*scale,em+1)+'cqw';
+      for(let n=parseFloat(sig.style.fontSize); n>2.5; n-=.5) {
+        if(sig.offsetWidth<=size*(config.cat ? .32+.22*tight:.65) && sig.offsetHeight<=size*.14) break;
+        sig.style.fontSize=Math.max(2.5,n-.5)+'cqw';
       }
       const key=JSON.stringify([size,config.message,config.signature,config.cat,config.font_id,scale,activeFont.status]);
       if(key!==inkKey) {
@@ -493,7 +530,6 @@
       }
       removed = sheet.hidden = false;
       sheet.style.setProperty('--color',config.color);
-      sheet.style.setProperty('--room',config.cat?'40%':config.signature?'58%':'72%');
       $('.message').textContent = config.message;
       $('.signature span').textContent = config.signature;
       $('.signature').hidden = !config.signature;

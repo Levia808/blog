@@ -15,7 +15,7 @@ const edit=db.prepare('update notes set stamp=?,body=? where id=? and page=? and
 const remove=db.prepare('delete from notes where id=? and page=? and stamp=?');
 const between=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi;
 function valid(v){
-  return typeof v?.message==='string' && v.message.trim() && v.message.length<=56 && v.message.split('\n').length<=5 &&
+  return typeof v?.message==='string' && v.message.trim() && Array.from(v.message.replaceAll('\n','')).length<=200 && v.message.split('\n').length<=12 &&
     (v.font_id===undefined || ['guanxu','xihuan','bangbang','xiaoya','zhangqingping','woyiqingchen'].includes(v.font_id)) &&
     (v.font_scale===undefined || (Number.isInteger(v.font_scale) && between(v.font_scale,60,150))) &&
     typeof v.signature==='string' && v.signature.length<=14 && typeof v.cat==='boolean' &&

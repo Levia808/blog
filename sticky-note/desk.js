@@ -73,16 +73,17 @@ find('#edit').onclick=()=>{
   for(const key of ['message','signature','font_scale','size','angle']) fields[key].value=design[key];
   setStickyFontPicker(form,design.font_id);
   fields.cat.checked=design.cat;
-  fields.message.setCustomValidity('');
+  checkStickyMessage(fields.message);
   readSliders();
   dialog.showModal();
 };
 dialog.oncancel=()=>note.update(design);
-form.oninput=e=>{
-  if(['font_id','font_scale'].includes(e.target.name))note.update({font_id:fields.font_id.value,font_scale:+fields.font_scale.value});
+form.oninput=()=>{
   readSliders();
-  const message=fields.message.value;
-  fields.message.setCustomValidity(!message.trim()?'请写下留言':message.split('\n').length>5?'最多可写五行':'');
+  if(checkStickyMessage(fields.message)) {
+    note.update({message:fields.message.value.trim(),signature:fields.signature.value.trim(),
+      cat:fields.cat.checked,font_id:fields.font_id.value,font_scale:+fields.font_scale.value});
+  }
 };
 find('#cancel').onclick=()=>{note.update(design);dialog.close()};
 form.onsubmit=e=>{

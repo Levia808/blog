@@ -3,8 +3,7 @@ begin;
 create table if not exists public.blog_sticky_notes (
   id uuid primary key default gen_random_uuid(),
   page_path text not null check (left(page_path,1) = '/' and length(page_path) <= 2048),
-  message text not null check (length(btrim(message)) between 1 and 56
-    and length(message)-length(replace(message, chr(10), '')) <= 4),
+  message text not null,
   signature text not null default '' check (length(signature) <= 14),
   color text not null check (color ~ '^#[0-9a-fA-F]{6}$'),
   cat boolean not null default false,
@@ -22,6 +21,11 @@ create table if not exists public.blog_sticky_notes (
 alter table public.blog_sticky_notes add column if not exists font_id text
   not null default 'guanxu';
 alter table public.blog_sticky_notes
+  drop constraint if exists blog_sticky_notes_message_check,
+  add constraint blog_sticky_notes_message_check check (
+    length(btrim(replace(message, chr(10), ''))) > 0
+    and length(replace(message, chr(10), '')) <= 200
+    and length(message)-length(replace(message, chr(10), '')) <= 11),
   add column if not exists font_scale integer not null default 100 check (font_scale between 60 and 150),
   drop constraint if exists blog_sticky_notes_font_id_check,
   add constraint blog_sticky_notes_font_id_check check (font_id in ('guanxu','xihuan','bangbang','xiaoya','zhangqingping','woyiqingchen'));

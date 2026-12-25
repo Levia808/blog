@@ -5,7 +5,8 @@ const assert=require('node:assert/strict');
 const site='http://127.0.0.1:1450',api='http://127.0.0.1:1451';
 const path='/archives/';
 const pageKey=process.env.KEEP_NOTES_DEMO ? path : '/tests/view-'+Date.now()+'/';
-const label='嗨，路过的你！\n今天也要开心呀';
+const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开心呀':
+  Array.from({length:12},(_,i)=>'清晨的阳光'.repeat(4).slice(0,i<8?17:16)).join('\n');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome'});
   const writes=[],errors=[];
@@ -68,6 +69,8 @@ const label='嗨，路过的你！\n今天也要开心呀';
       assert.equal(await sheet(p).getAttribute('data-font'),'xihuan');
       assert.match(await p.locator('.peel-top .message').evaluate(e=>getComputedStyle(e).fontFamily),/LeviaXiHuan/);
       assert(await p.evaluate(()=>[...document.fonts].some(f=>f.family==='LeviaXiHuan' && f.status==='loaded')));
+      assert(await p.locator('.peel-top .message').evaluate(el=>
+        el.offsetHeight<=el.parentElement.clientHeight && el.scrollWidth<=el.parentElement.clientWidth));
       await p.waitForTimeout(300);
     }
     await snap(guest,'visitor');await snap(phone,'mobile');

@@ -101,10 +101,14 @@
     c.drawImage(find('.handwriting'),0,0,size,size);
     const sig=find('.signature');
     if(settings.cat && cat.naturalWidth) {
+      // Match the responsive doodle placement used by the flat paper.
+      const drawing=find('.doodle');
+      const width=drawing.clientWidth, height=drawing.clientHeight;
+      const style=getComputedStyle(drawing);
       c.save();
-      c.translate(size*.36,size*.695);
+      c.translate(parseFloat(style.left)+width/2,parseFloat(style.top)+height/2);
       c.rotate(-.035);
-      c.drawImage(cat,-size*.23,-size*.165,size*.46,size*.33);
+      c.drawImage(cat,-width/2,-height/2,width,height);
       c.restore();
     }
     if(settings.signature) {
