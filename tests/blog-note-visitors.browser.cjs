@@ -9,15 +9,16 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
   Array.from({length:12},(_,i)=>'清晨的阳光'.repeat(4).slice(0,i<8?17:16)).join('\n');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome'});
-  const writes=[],errors=[];
-  async function visit(name,mobile=false){
-    const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:800},
+  const writes=[],errors=[],requests=[];
+  async function visit(name,mobile=false,narrow=mobile){
+    const p=await browser.newPage({viewport:narrow?{width:390,height:844}:{width:1280,height:800},
       hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
     p.setDefaultTimeout(7500);
     p.on('pageerror',e=>errors.push(e.message));
     await p.route('**/*',r=>{
       const req=r.request(),url=new URL(req.url());
       if(url.origin===api){
+        requests.push({name,mobile});
         if(req.method()==='POST')writes.push(name);
         if(url.searchParams.get('page')===path)url.searchParams.set('page',pageKey);
         return r.continue({url:url.href});
@@ -57,8 +58,18 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
     assert.equal(published[0].font_id,'xihuan');
     assert.equal(published[0].font_scale,90);
     assert.equal(published[0].color,'#fff7e4');
-    const guest=await visit('desktop'),phone=await visit('mobile',true);
-    for(const p of [guest,phone]){
+    const guest=await visit('desktop'),narrow=await visit('narrow',false,true);
+    const phone=await visit('mobile',true),phoneOwner=await visit('owner',true);
+    for(const mobile of [phone,phoneOwner]){
+      assert.equal(await mobile.locator('levia-note,blog-note-tools').count(),0);
+      assert.equal(await mobile.evaluate(()=>typeof window.BlogNotes),'undefined');
+      assert.equal(await mobile.evaluate(()=>sessionStorage.getItem('levia-sticky-demo')),null);
+      await mobile.mouse.click(120,200,{button:'right'});
+      await mobile.locator('blog-context #main:not([hidden])').waitFor();
+      assert.equal(await mobile.getByRole('menuitem',{name:/便利贴/}).count(),0);
+    }
+    assert.equal(requests.some(request=>request.mobile),false);
+    for(const p of [guest,narrow]){
       await sheet(p).waitFor();
       assert(await bin(p).isHidden());
       await p.locator('.paper3d').waitFor();
@@ -75,7 +86,7 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
     }
     await snap(guest,'visitor');await snap(phone,'mobile');
     // Move the paper behind each header. Hit testing must still reach the navigation.
-    for(const p of [guest,phone]){
+    for(const p of [guest,narrow]){
       await sheet(p).focus();
       await p.keyboard.press('ArrowUp');
       for(let i=0;i<12;i++)await p.keyboard.press('Shift+ArrowUp');
@@ -89,7 +100,7 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
         return el.contains(stack[0]) && stack.some(node=>node.matches('levia-note'));
       },cx);
       assert(hit,'the navigation must stay above the note');
-      await snap(p,p===guest?'desktop-held':'phone-held');
+      await snap(p,p===guest?'desktop-held':'narrow-held');
       await p.keyboard.press('Escape');
       await bin(p).waitFor({state:'hidden'});
     }
@@ -141,7 +152,7 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
     const undo=guest.getByRole('button',{name:'撤销丢弃'});
     await undo.waitFor();
     assert(await sheet(guest).isHidden());
-    assert(await sheet(phone).isVisible());
+    assert(await sheet(narrow).isVisible());
     await snap(guest,'discarded');
     await undo.click();
     assert(Math.abs((await center(sheet(guest)))[0]-430)<2);
@@ -167,38 +178,27 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
     await sheet(guest).waitFor();
     assert(await guest.evaluate(()=>window.appearance),'paper fades in once ink is ready');
     assert.deepEqual(await center(sheet(guest)),[x,y]);
-    const cd=await phone.context().newCDPSession(phone);
-    const touch=(type,x,y)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y}]});
-    const [a,b]=await center(sheet(phone));
-    await touch('touchStart',a,b+88);
-    await touch('touchMove',a,b-28);
-    await bin(phone).waitFor();
-    await bin(phone).evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
-    const [bx,by]=await center(bin(phone));
-    assert(bx>290 && by>664);
-    await touch('touchMove',bx,by);
-    await touch('touchEnd');
-    await phone.getByRole('button',{name:'撤销丢弃'}).waitFor();
-    assert(await sheet(phone).isHidden());
-    assert(await bin(phone).isHidden());
-    await phone.reload();await sheet(phone).waitFor();
-    for(const p of [guest,phone])assert.equal(await sheet(p).getAttribute('data-font'),'xihuan');
+    await phone.reload();
+    assert.equal(await phone.locator('levia-note,blog-note-tools').count(),0);
+    assert.equal(requests.some(request=>request.mobile),false);
+    for(const p of [guest,narrow])assert.equal(await sheet(p).getAttribute('data-font'),'xihuan');
     assert.deepEqual(await rows(),published);
     assert.deepEqual(writes,['owner']);
     assert.deepEqual(errors,[]);
     if(!process.env.KEEP_NOTES_DEMO){
-      // Open the same saved note in a fresh touch author's browser, then
+      // Open the same saved note in a narrow desktop author's browser, then
       // change its font and check the new version from a guest browser.
-      const editor=await visit('owner',true);
+      const editor=await visit('owner',false,true);
       await sheet(editor).waitFor();
       const [cx,cy]=await center(sheet(editor));
-      await editor.touchscreen.tap(cx,cy-20);
+      await editor.mouse.click(cx,cy-20,{button:'right'});
+      await editor.getByRole('menuitem',{name:'编辑便利贴'}).click();
       assert.equal(await editor.getByRole('slider',{name:'字号'}).inputValue(),'90');
-      await editor.getByRole('button',{name:/字体.*喜脉喜欢体/}).tap();
+      await editor.getByRole('button',{name:/字体.*喜脉喜欢体/}).click();
       const menu=await editor.getByRole('menu',{name:'字体'}).boundingBox();
       assert(menu.x>=10 && menu.x+menu.width<=380 && menu.y>=10 && menu.y+menu.height<=834);
-      await editor.getByRole('menuitemradio',{name:'贯旭体'}).tap();
-      await editor.getByText('发布到预览',{exact:true}).tap();
+      await editor.getByRole('menuitemradio',{name:'贯旭体'}).click();
+      await editor.getByText('发布到预览',{exact:true}).click();
       await editor.getByLabel('便签内容').waitFor({state:'hidden'});
       assert.equal((await rows())[0].font_id,'guanxu');
       await guest.reload();
@@ -210,6 +210,6 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
       await owner.getByRole('menuitem',{name:'删除便利贴'}).click();
       await sheet(owner).waitFor({state:'detached'});
     }
-    console.log('PASS independent author, desktop and touch guests, nav stacking, interruptible bin, WebGL, move, discard, undo, reload, no guest writes.');
+    console.log('PASS desktop note editing and visitor actions, no mobile note UI, loading or writes.');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

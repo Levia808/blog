@@ -82,6 +82,17 @@
     {{- end -}}
   {{- end -}}
   {{- $bridge = printf "%s%s" $bridge (partial "about-frame.html" .) -}}
+  {{- /* Pinch retains zoom and vertical pan; only touch pan drops its horizontal component. */ -}}
+  {{- $touchPans := dict
+    "hill" (slice "$o(t*.5,n*.5)" `$o(i.pointerType==="touch"?0:t*.5,n*.5)`)
+    "atrium" (slice "m(P*.5,D*.5)" `m(R.pointerType==="touch"?0:P*.5,D*.5)`)
+    "museum" (slice "this._pan(this._panDelta.x,this._panDelta.y),this._panStart.copy(this._panEnd)}_handleTouchMoveDolly" "this._pan(0,this._panDelta.y),this._panStart.copy(this._panEnd)}_handleTouchMoveDolly")
+  -}}
+  {{- with index $touchPans .id -}}
+    {{- $from := index . 0 -}}
+    {{- if ne (strings.Count $from $page) 1 }}{{ errorf "Check %s touch pan integration" $source.Name }}{{ end -}}
+    {{- $page = replace $page $from (index . 1) 1 -}}
+  {{- end -}}
   {{- if eq .id "atrium" -}}
     {{- /* Keep the atrium's own asynchronous startup and first-frame signal. */ -}}
     {{- $loop := "s.setAnimationLoop(R=>{" -}}

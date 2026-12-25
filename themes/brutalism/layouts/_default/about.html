@@ -109,6 +109,11 @@
     );
   })();
 </script>
+{{- /* Keep the vendor file intact; constrain only model-viewer's two-finger pan. */ -}}
+{{- $modelViewer := readFile "static/vendor/model-viewer-4.4.0.min.js" -}}
+{{- $touchPan := "this.panPerPixel>0&&this.movePan(t,e)},this.disableScroll" -}}
+{{- if ne (strings.Count $touchPan $modelViewer) 1 }}{{ errorf "Check model-viewer touch pan integration" }}{{ end -}}
+{{- $appleViewer := resources.FromString "vendor/model-viewer-about.js" (replace $modelViewer $touchPan "this.panPerPixel>0&&this.movePan(0,e)},this.disableScroll" 1) | fingerprint -}}
 <script type="module" async>
   const apple = document.getElementById('apple');
   const preview = document.querySelector('.apple-preview');
@@ -152,7 +157,7 @@
   const probe = document.createElement('canvas').getContext('webgl2');
   if (probe) {
     probe.getExtension('WEBGL_lose_context')?.loseContext();
-    import('{{ "vendor/model-viewer-4.4.0.min.js" | relURL }}').catch(showPoster);
+    import('{{ $appleViewer.RelPermalink }}').catch(showPoster);
   } else {
     showPoster();
   }

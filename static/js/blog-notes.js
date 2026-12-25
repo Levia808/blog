@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  if(matchMedia('(hover: none) and (pointer: coarse)').matches) return;
   const script=document.currentScript;
   const {mode,page}=script.dataset;
   let pagePath=page, loadVersion=0, writes=0;

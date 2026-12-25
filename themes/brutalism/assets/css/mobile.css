@@ -6,6 +6,11 @@
 
 .mobile-menu-fab, .drawer-fan-settings { display: none; }
 
+/* Stop viewport bounce sideways; leave vertical scrolling and local scrollers alone. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  html { overscroll-behavior-x: none; }
+}
+
 /* Allow scrolling while reserving page zoom gestures on touch devices. */
 @media (any-pointer: coarse) {
   html, body { touch-action: pan-x pan-y; }

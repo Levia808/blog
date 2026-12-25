@@ -13,9 +13,10 @@ const arrow=(p,direction)=>p.locator('.scene-switch [data-direction="'+direction
     args:process.env.USE_VULKAN?['--use-angle=vulkan','--enable-features=Vulkan','--enable-gpu']:[]});
   const writes=[], errors=[];
   let sceneId,scenePath;
-  async function visit(owner){
-    const p=await browser.newPage(owner?{viewport:{width:940,height:640}}:
-      {viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  async function visit(owner,mobile=false){
+    const p=await browser.newPage(mobile?
+      {viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'}:
+      {viewport:{width:940,height:640}});
     p.setDefaultTimeout(20000);
     p.on('pageerror',e=>errors.push(e.message));
     await p.route('**/*',r=>{
@@ -125,7 +126,10 @@ const arrow=(p,direction)=>p.locator('.scene-switch [data-direction="'+direction
     await guest.waitForLoadState('networkidle');
     await check(guest,'红苹果');
     assert.deepEqual(writes,[[true,apple],[true,scenePath]]);
+    const phone=await visit(false,true);
+    assert.equal(await phone.locator('levia-note,blog-note-tools').count(),0);
+    assert.equal(await phone.evaluate(()=>typeof window.BlogNotes),'undefined');
     assert.deepEqual(errors,[]);
-    console.log('PASS scene-specific publishing, iframe menu, draft protection, mobile guest, undo, stale response.');
+    console.log('PASS scene-specific publishing, iframe menu, draft protection, undo, stale response, no notes on mobile.');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

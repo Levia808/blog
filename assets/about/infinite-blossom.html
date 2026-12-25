@@ -707,7 +707,7 @@ function start() {
       const other = [...pointers.values()].find(p => p.pointerId!==e.pointerId);
       const distance = p => Math.max(1, Math.hypot(p.clientX-other.clientX, p.clientY-other.clientY));
       zoom(distance(e)/distance(last));
-      pan(dx/2, dy/2);
+      pan(e.pointerType==='touch' ? 0 : dx/2, dy/2);
     } else if (e.buttons===2) {
       pan(dx, dy);
     } else if (pointers.size===1) {

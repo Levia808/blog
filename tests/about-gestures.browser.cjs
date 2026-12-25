@@ -45,6 +45,36 @@ const assert = require('node:assert/strict');
       });
       assert.ok(await frame.evaluate(() => inputs.moves > 0));
       if (!index) assert.notEqual(await orbit(), before);
+      if (!index) {
+        const target = () => page.locator('#apple').evaluate(el => {
+          const { x, y, z } = el.getCameraTarget();
+          return [x, y, z];
+        });
+        const pan = async (dx, dy) => {
+          for (const [type, x, y] of [['touchStart', 0, 0], ['touchMove', dx, dy]]) {
+            await session.send('Input.dispatchTouchEvent', {
+              type,
+              touchPoints: [150, 230].map((base, id) => ({ x: base + x, y: 390 + y, id })),
+            });
+          }
+        };
+        const endPan = () => session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        const start = await target();
+        await pan(50, 0);
+        await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.deepEqual(await target(), start, 'horizontal touch pan should leave the camera target in place');
+        await endPan();
+        // Model-viewer can re-anchor depth along the sight line after release.
+        await frame.evaluate(() => document.querySelector('#apple').jumpCameraToGoal());
+        await frame.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const verticalStart = await target();
+        await pan(0, 50);
+        await page.waitForFunction(start => {
+          const { x, y, z } = document.querySelector('#apple').getCameraTarget();
+          return Math.hypot(x - start[0], y - start[1], z - start[2]) > 0.001;
+        }, verticalStart);
+        await endPan();
+      }
       await session.send('Input.synthesizePinchGesture', {
         x: 195, y: 390, scaleFactor: 1.4, gestureSourceType: 'touch'
       });

@@ -3,6 +3,9 @@
   margin: 0;
   background: #10161a;
 }
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  html:has(.fj-standalone) { overflow-x: clip; overscroll-behavior-x: none; }
+}
 .film-archive[data-journal] {
   overflow: auto;
   overscroll-behavior: contain;
