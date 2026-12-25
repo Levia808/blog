@@ -295,7 +295,7 @@ body.admin-workspace .admin-table{border-collapse:separate;border-spacing:0;font
 .admin-workspace .record-admin .record-editor{max-width:none}
 .admin-workspace .fm-pane [data-close]{min-width:44px;min-height:44px;display:grid;place-items:center}
 @container pages (min-width:801px){
-  .admin-workspace .fm-pane{top:calc(var(--desk-bar) + 12px);max-height:calc(100dvh - var(--desk-bar) - 24px)}
+  .admin-workspace .film-admin:not([data-adding]) .fm-pane{top:calc(var(--desk-bar) + 12px);max-height:calc(100dvh - var(--desk-bar) - 24px)}
   .admin-workspace .record-collection{top:calc(var(--desk-bar) + 12px)}
   .admin-workspace #recordList{max-height:max(125px,100dvh - var(--desk-bar) - 144px)}
 }
@@ -461,7 +461,8 @@ body.admin-workspace #adminUnauthorized p{font:400 var(--desk-body-size)/1.7 var
   .desk-history li a{min-height:44px}
   .desk-activity .desk-filters{margin-inline-start:auto}
   .desk-history.desk-wait{min-height:280px}
-  .admin-workspace .film-admin .fm-top h1{flex-basis:100%}
+  .admin-workspace .film-admin:not([data-adding]) .fm-top h1{flex-basis:100%}
+  .admin-workspace .film-admin[data-adding] .fm-top h1{flex:1 0 calc(100% - 52px)}
   .admin-workspace .film-admin .fm-top .btn{flex:1;padding-inline:7px;white-space:nowrap}
   .admin-workspace .film-admin .fm-top{gap:10px 6px}
 }

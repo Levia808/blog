@@ -151,13 +151,13 @@ async function filmApi(name, p = {}, signal, group = 'import') {
     body: JSON.stringify({ id: 'import', ...p, ...(remote ? { editor } : {}) }),
   }).catch((error) => {
     if (!remote || signal?.aborted) throw error;
-    throw Error('影视服务暂时无法连接，请稍后重试或选择手动新增。');
+    throw Error('影视服务暂时无法连接，请稍后重试或选择手动录入。');
   });
   const result = await response.json().catch(() => null);
   if (remote && !response.ok) {
     const message = response.status === 401 || response.status === 403
       ? '请重新登录博客超级管理员账号。'
-      : '影视服务暂不可用，请稍后重试或选择手动新增。';
+      : '影视服务暂不可用，请稍后重试或选择手动录入。';
     throw Object.assign(Error(result?.error || message), { status: response.status });
   }
   if (!result || !response.ok) throw Error(result?.error || '影视服务不可用，已保存的任务可稍后继续。');
@@ -174,6 +174,8 @@ export function filmImport(root, host) {
     list = root.querySelector('#fi-options');
   const results = get('results'),
     feedback = get('feedback'),
+    guide = get('guide'),
+    singleGuide = remote ? '可输入「沙丘 2021」、TMDB ID 或 IMDb 链接。检索结果仅临时保留。' : guide.textContent,
     error = get('error');
   let submitting = null,
     canPublish = false,
@@ -181,6 +183,7 @@ export function filmImport(root, host) {
     seq = 0,
     timer,
     controller,
+    searching = false,
     poll,
     options = [],
     cursor = -1,
@@ -222,6 +225,7 @@ export function filmImport(root, host) {
     clearTimeout(timer);
     clearTimeout(poll);
     controller?.abort();
+    searching = false;
     clearOptions();
   }
   function hide() {
@@ -240,8 +244,8 @@ export function filmImport(root, host) {
     lines.parentElement.hidden = !batch;
     query.parentElement.hidden = batch;
     get('batch-options').hidden = !batch;
-    get('search-film').hidden = !batch;
-    get('search-film').textContent = batch ? '解析片单' : '检索';
+    get('search-film').textContent = batch ? '解析片单' : '搜索';
+    guide.textContent = batch ? '每行输入一个片名、ID 或链接，最多 25 部。解析后可逐项核对。' : singleGuide;
     draw([]);
     (batch ? lines : query).focus();
   }
@@ -288,7 +292,7 @@ export function filmImport(root, host) {
     if (batch) return start();
     if (!query.value.trim()) throw Error('请先填写片名、ID 或链接。');
     if (
-      submitting ||
+      submitting || searching ||
       jobs.some((j) => j.input === query.value.trim() && (active(j) || ready(j) || pending(j)))
     )
       return;
@@ -301,6 +305,7 @@ export function filmImport(root, host) {
     if (!input || locked) return;
     const n = seq;
     controller = new AbortController();
+    searching = true;
     feedback.textContent = remote ? '正在检索 TMDB，首次连接可能需要几十秒…' : '正在检索…';
     try {
       const r = await api('Search', { input, instant: true }, controller.signal);
@@ -326,6 +331,8 @@ export function filmImport(root, host) {
         feedback.textContent = '';
         problem(e.message);
       }
+    } finally {
+      if (seq === n) searching = false;
     }
   }
   function change() {
@@ -341,7 +348,7 @@ export function filmImport(root, host) {
   }
   async function start(choice, refresh = false, auto = false) {
     const input = (batch ? lines : query).value.trim();
-    if (!input) throw Error('请先填写片名、ID 或链接。');
+    if (!input) throw Error(batch ? '请先输入片单，每行一部。' : '请先填写片名、ID 或链接。');
     if (
       !choice &&
       !refresh &&
@@ -682,11 +689,11 @@ export function filmImport(root, host) {
       edit.selection = selection;
       const approval = check('已确认所选海报可存储并公开展示，随资料保存', edit.allowArt);
       approval.firstChild.onchange = (event) => { edit.allowArt = event.target.checked; };
-      box.append(approval, el('p', '不勾选时只导入资料，保留已有海报。', 'hint'));
+      info.append(approval, el('p', '不勾选时只导入资料，保留已有海报。', 'hint'));
     }
-    if (j.previewOnly && f.cover) box.append(el('p', '海报仅供本机临时预览，公开使用权限待核验。', 'hint'));
-    if (!j.canConfirm && !j.existing) box.append(el('p', '需要正面海报，请重试或上传授权图片。', 'hint'));
-    if (j.warnings?.length) box.append(el('p', show(j.warnings), 'hint'));
+    if (j.previewOnly && f.cover) info.append(el('p', '海报仅供本机临时预览，公开使用权限待核验。', 'hint'));
+    if (!j.canConfirm && !j.existing) info.append(el('p', '需要正面海报，请重试或上传授权图片。', 'hint'));
+    if (j.warnings?.length) info.append(el('p', show(j.warnings), 'hint'));
     if (j.changes && editing) {
       const delta = details(box, '核对更新 · 默认只补全空缺');
       for (const c of j.changes) {
@@ -1013,11 +1020,7 @@ export function filmImport(root, host) {
         : '';
     actions.hidden = !count && !saved;
     const copy = rows.length === 1 && results.querySelector('.fi-copy');
-    if (copy && remote) {
-      // Keep rights and destination visible before the final action, including on narrow screens.
-      const job = results.querySelector('.fi-job');
-      job.insertBefore(actions, job.querySelector(':scope > details'));
-    } else if (copy) copy.append(actions);
+    if (copy) copy.append(actions);
     else results.after(actions);
     get('history-bar').hidden = !jobs.length || (!batch && jobs.length === 1);
     get('refresh').hidden = batch || !query.value.trim() || !jobs.length || waiting;
@@ -1081,7 +1084,7 @@ export function filmImport(root, host) {
         const remaining = jobs.filter(j => !ids.includes(j.id));
         if (!remaining.length) (batch ? lines : query).value = '';
         draw(remaining);
-        feedback.textContent = completed ? '已提交，等待博客构建。' : '已加入本页，关闭面板后可授权并保存。';
+        feedback.textContent = completed ? '已提交，等待博客构建。' : '已加入本页，尚未发布。';
         if (!root.hidden) (batch ? lines : query).focus({ preventScroll: true });
         return;
       }
@@ -1168,13 +1171,12 @@ export function filmImport(root, host) {
     hide();
     host.manual();
   };
-  get('exit').onclick = () => {
-    hide();
-    host.close();
-  };
-  get('batch-mode').onclick = () => mode(true);
-  get('single').onclick = () => mode(false);
-  get('search-film').onclick = guard(submitSearch);
+  get('batch-mode').onclick = () => batch ? lines.focus() : mode(true);
+  get('single').onclick = () => batch ? mode(false) : query.focus();
+  get('search-film').onclick = guard(() => {
+    (batch ? lines : query).focus({ preventScroll: true });
+    return submitSearch();
+  });
   get('refresh').onclick = guard(() => start(null, true));
   get('retry').onclick = guard(async () => {
     for (const j of jobs.filter(retryable)) await control(j, 'retry');
@@ -1233,7 +1235,6 @@ export function filmImport(root, host) {
     } else if (refresh && jobs.length && !locked) guard(update)();
     (batch ? lines : query).focus({ preventScroll: true });
     if (remote) {
-      get('guide').textContent = '输入片名和年份、TMDB ID 或 IMDb 链接。结果临时保留，请及时确认。';
       get('provider-status').textContent = 'TMDB · 通过博客服务检索';
       get('provider-status').dataset.state = 'configured';
       get('provider-test').hidden = false;
@@ -1241,7 +1242,7 @@ export function filmImport(root, host) {
       for (const option of [...get('concurrency').options]) if (+option.value > 2) option.remove();
       root.querySelector('.fi-advanced > summary').textContent = '数据源与连接测试';
     } else if (host.offline) {
-      get('guide').textContent = '私有服务尚未启用，可使用手动新增。';
+      guide.textContent = '私有服务尚未启用，可使用手动录入。';
       query.disabled = lines.disabled = get('search-film').disabled = true;
     }
   }

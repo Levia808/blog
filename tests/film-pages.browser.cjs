@@ -87,11 +87,21 @@ async function check(browser, mobile) {
   try {
     await page.click('[data-film-new]');
     assert(await query.evaluate(el => el === document.activeElement));
+    assert(await page.isHidden('.film-admin-collection'));
+    assert(await page.isHidden('[data-film-new]'));
+    const panelBox = await page.locator('.film-admin').boundingBox();
+    const formBox = await page.locator('[data-import]').boundingBox();
+    assert(Math.abs(panelBox.width - formBox.width) <= 1);
+    assert(Math.abs(panelBox.x - formBox.x) <= 1);
     await query.fill('沙丘');
+    await page.click('[data-search-film]');
     await page.waitForSelector('[role=option]');
+    assert(await query.evaluate(el => el === document.activeElement));
     await query.press('ArrowDown');
     assert.equal(await query.getAttribute('aria-activedescendant'), 'film-choice-0');
     await query.press('Escape');
+    assert(await page.isHidden('#fi-options'));
+    assert(await query.isVisible());
     await query.fill('降临');
     await page.waitForSelector('[data-confirm]:visible');
     assert.match(await page.innerText('.fi-copy'), /Denis Villeneuve/);
@@ -101,6 +111,18 @@ async function check(browser, mobile) {
     if (mobile) {
       await page.click('[data-manual]');
       await page.waitForSelector('[data-film-field=title]:visible');
+      assert(await page.isHidden('.film-admin-collection'));
+      await page.keyboard.press('Escape');
+      assert.equal(await page.innerText('#filmAdminCount'), '0 部');
+      assert(await page.isHidden('#filmAdminSave'));
+      await page.click('[data-film-new]');
+      await page.click('[data-film-new-kind=series]');
+      assert.equal(await page.inputValue('[data-film-field=kind]'), 'series');
+      await page.fill('[data-film-field=title]', '本地测试剧集');
+      await page.click('[data-film-back]');
+      assert.equal(await page.innerText('#filmAdminCount'), '1 部');
+      assert(await page.isVisible('#filmAdminSave:enabled'));
+      assert.equal(await page.evaluate(() => window.saves.length), 0);
       assert.deepEqual(errors, []);
       return;
     }
@@ -147,6 +169,8 @@ async function check(browser, mobile) {
     assert.deepEqual(batch.films.map(f => f.title), ['降临', '盗梦空间', '星际穿越']);
     assert.equal(batch.startIndex, 0);
     assert.equal(batch.files.length, 0);
+    await page.click('[data-film-back]');
+    assert(await page.locator('[data-film-new]').evaluate(el => el === document.activeElement));
     await page.locator('#filmAdminList button').filter({ hasText: '星际穿越' }).click();
     await page.click('[data-tab=art]');
     await page.click('[data-research]');

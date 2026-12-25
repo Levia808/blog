@@ -52,6 +52,9 @@ export function mount(panel, api) {
   if (offline) $('[data-paper]').hidden = true;
 
   const pane = $('.fm-pane'),
+    back = $('[data-film-back]'),
+    collection = $('.film-admin-collection'),
+    main = panel.closest('#adminMain'),
     marked = new Set(),
     changedFilms = new Set(),
     originals = new WeakMap();
@@ -76,6 +79,8 @@ export function mount(panel, api) {
     m.previewOnly || (desk.previewOnly && m.credit === 'TMDB' && m.sourceId && m.mode !== 'manual');
   let desk = { tasks: [], states: {}, preferences: {} },
     view = '',
+    untouched,
+    collectionScroll,
     lastFocus,
     visible = [],
     toastTimer,
@@ -148,27 +153,58 @@ export function mount(panel, api) {
     model.replaceChildren();
     $('[data-three]').textContent = '打开三维预览';
   }
-  function display(key, title) {
-    if (!view || !pane.contains(document.activeElement)) lastFocus = document.activeElement;
+  function setAdding(adding, title) {
+    if (adding && back.hidden) {
+      collectionScroll = { top: main?.scrollTop, page: window.scrollY };
+    }
+    if (adding) panel.dataset.adding = view === 'edit' ? 'manual' : 'import';
+    else delete panel.dataset.adding;
+    back.hidden = !adding;
+    collection.hidden = ui('Count').hidden = $('[data-film-new]').hidden = adding;
+    ui('Auth').hidden = adding && Boolean(api.getGhToken());
+    $('[data-tasks]').hidden = offline || adding;
+    $('.fm-pane-head').hidden = adding;
+    $('[data-film-heading]').textContent = adding ? title : '影视收藏';
+    if (adding || collectionScroll) {
+      if (main) main.scrollTop = adding ? 0 : collectionScroll.top;
+      window.scrollTo(0, adding ? 0 : collectionScroll.page);
+      if (!adding) collectionScroll = null;
+    }
+  }
+  function display(key, title, adding = false) {
+    if (!view || (back.hidden && !pane.contains(document.activeElement))) lastFocus = document.activeElement;
     stopModel();
     view = key;
+    setAdding(adding, title);
     pane.hidden = false;
     $('[data-panel-title]').textContent = title;
     if (key !== 'add') importer.hide();
     ui('Editor').hidden = key !== 'edit';
     $('[data-center]').hidden = key !== 'tasks';
     pane.scrollTop = 0;
-    $('.film-admin-collection').inert = narrow.matches;
-    if (key !== 'add') $('[data-panel-title]').focus({ preventScroll: true });
+    collection.inert = narrow.matches;
+    if (!adding) $('[data-panel-title]').focus({ preventScroll: true });
   }
   function closePanel() {
+    if (busy) return;
+    if (untouched) {
+      // Leaving a blank manual form must not create an invalid catalog entry.
+      posters.reset(untouched);
+      films = films.filter((f) => f !== untouched);
+      untouched = null;
+      setFirstVisible();
+      current = first || films[0] || null;
+    }
     view = '';
     stopModel();
     pane.hidden = true;
     importer.hide();
-    $('.film-admin-collection').inert = false;
-    (lastFocus?.isConnected ? lastFocus : ui('Query')).focus({ preventScroll: true });
+    collection.inert = false;
+    setAdding(false);
     list();
+    const target = lastFocus?.isConnected && lastFocus !== document.body && lastFocus.getClientRects().length
+      ? lastFocus : $('[data-film-new]');
+    target.focus({ preventScroll: true });
   }
   function tab(name) {
     if (name !== 'look') stopModel();
@@ -186,10 +222,9 @@ export function mount(panel, api) {
     render();
   }
   function add(group) {
-    if (busy || !sha) return;
+    if (busy || !sha || !back.hidden) return;
     if (offline && !direct) return addManual();
-    display('add', '添加电影');
-    list();
+    display('add', '添加电影', true);
     return group ? importer.recover(group) : importer.open();
   }
   function sleeve() {
@@ -636,12 +671,12 @@ export function mount(panel, api) {
     };
   for (const b of panel.querySelectorAll('[data-tab]')) b.onclick = () => tab(b.dataset.tab);
   $('[data-filter]').onchange = $('[data-sort]').onchange = list;
-  $('[data-close]').onclick = closePanel;
+  back.onclick = $('[data-close]').onclick = closePanel;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopModel();
     else if (!panel.hidden) sync();
   });
-  narrow.addEventListener('change', () => ($('.film-admin-collection').inert = narrow.matches && !!view));
+  narrow.addEventListener('change', () => (collection.inert = narrow.matches && !!view));
   new MutationObserver(() => {
     if (panel.hidden) stopModel();
     else sync();
@@ -656,6 +691,11 @@ export function mount(panel, api) {
       return;
     if (e.key === '/') {
       e.preventDefault();
+      if (view === 'add') return $('[data-import] label:not([hidden]) > :is([data-query],[data-lines])').focus();
+      if (!back.hidden) {
+        tab('overview');
+        return $('[data-film-field="title"]').focus();
+      }
       if (view && narrow.matches) closePanel();
       ui('Query').focus();
     }
@@ -669,8 +709,9 @@ export function mount(panel, api) {
       '[data-stage],[data-auto],[data-scan],[data-tasks],[data-one],[data-op]:not([data-op="clear"])',
     ))
       (e.closest('label') || e).hidden = true;
-  function message(value) {
+  function message(value, passive = false) {
     ui('Status').textContent = value;
+    ui('Status').toggleAttribute('data-passive', passive);
   }
   function problem(value = '') {
     error.textContent = value;
@@ -680,17 +721,18 @@ export function mount(panel, api) {
   function lock(value) {
     busy = value;
     workspace.disabled = value || !sha;
-    $('[data-film-new]').disabled = value || !sha;
+    back.disabled = $('[data-film-new]').disabled = value || !sha;
     ui('Save').disabled = ui('SaveBottom').disabled = value || !dirty || !sha;
     ui('Reload').disabled = ui('Auth').disabled = value;
   }
   function changed(f = current) {
+    if (f === untouched) untouched = null;
     if (f && films.includes(f)) changedFilms.add(f);
     dirty = true;
     ui('Save').hidden = false;
     if (current && view === 'edit') sleeve();
     ui('Save').disabled = ui('SaveBottom').disabled = busy;
-    message('有未保存的修改，切换影片会保留本页编辑。');
+    message('有未保存的修改，切换影片会保留本页编辑。', true);
   }
   function cleanup(film) {
     for (const url of objectUrls.get(film) || []) URL.revokeObjectURL(url);
@@ -1097,11 +1139,13 @@ export function mount(panel, api) {
       visual: { medium: 'vhs', wearIntensity: 0.12 },
     };
     films.push(current);
+    untouched = current;
     posters.added(current);
     if (!first) first = current;
-    changed();
-    editFilm(current);
-    panel.querySelector('[data-film-field="title"]').focus();
+    display('edit', kind === 'series' ? '添加剧集' : '手动添加电影', true);
+    tab('overview');
+    render();
+    $('[data-film-field="title"]').focus({ preventScroll: true });
   }
   panel.querySelectorAll('[data-film-new-kind]').forEach((button) => {
     button.onclick = () => addManual(button.dataset.filmNewKind);
@@ -1140,6 +1184,7 @@ export function mount(panel, api) {
     });
   });
   panel.querySelector('[data-film-action="delete"]').addEventListener('click', () => {
+    if (untouched) return closePanel();
     if (
       !confirm('从影视收藏中删除「' + (current.title || '未命名影片') + '」？已上传的图片会保留在媒体库中。')
     )
@@ -1154,6 +1199,7 @@ export function mount(panel, api) {
     setFirstVisible();
     changed();
     render();
+    if (!back.hidden) closePanel();
   });
 
   ui('CoverChoose').addEventListener('click', () => {
@@ -1356,6 +1402,7 @@ export function mount(panel, api) {
       workspace.hidden = false;
       message(
         api.getGhToken() ? '已读取仓库版本。' : offline ? '保存前请先授权 GitHub。' : '正在同步影视任务…',
+        true,
       );
       await sync();
     } catch (e) {
@@ -1457,8 +1504,9 @@ export function mount(panel, api) {
     try {
       await window.GitHubMedia.authorize();
       api.updateGhAuthStatus();
+      ui('Auth').hidden = !back.hidden && Boolean(api.getGhToken());
       problem();
-      if (!dirty) await load();
+      if (!dirty && !untouched) await load();
       else message('已授权，可保存当前修改。');
     } catch (e) {
       problem(e.message);
