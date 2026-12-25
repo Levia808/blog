@@ -1,0 +1,11 @@
+2026-12-25
+The full WOFF2 files retain all mapped characters. Files named *-label.woff2
+contain only the font name used in the picker.
+
+guanxu: 贯旭体, Guan Xu. SIL OFL 1.1 (guanxu-OFL.txt).
+xihuan: 字制区喜脉喜欢体, 探火（深圳）品牌策划有限公司. SIL OFL 1.1 (xihuan-OFL.txt).
+bangbang: 认真体 · 棒棒体 7308. Converted from OTF. Arphic Public License (ARPHICPL.TXT).
+xiaoya: 认真体 · 小芽体 1417. Converted from OTF. Arphic Public License (ARPHICPL.TXT).
+Both Arphic derivatives retain the original credits in their font metadata.
+zhangqingping: 瑞美加张清平硬笔行书, Ramega. Converted from TTF with authorization for this blog.
+woyiqingchen: 我逸清晨体, Copyright (c) Beijing Bro Co.,Ltd. 2016. Converted from TTF with authorization for this blog.

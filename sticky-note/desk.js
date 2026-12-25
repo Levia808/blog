@@ -3,14 +3,14 @@
 const defaults = {
   message: '嗨，路过的你！\n今天也要开心呀',
   signature: 'Levia',
-  font_id: 'guanxu',
+  font_id: 'guanxu', font_scale:100,
   cat: true,
   color: '#ffeb80',
   position:'fixed', x:.5, y:.465, angle:-6, size:100
 };
 const colors = [
   ['柠檬黄',defaults.color],['樱花粉','#ffb9c9'],['薄荷绿','#b6e6c4'],
-  ['晴空蓝','#b3dcff'],['香芋紫','#d4c1f6']
+  ['晴空蓝','#b3dcff'],['香芋紫','#d4c1f6'],['米白色','#fff7e4']
 ];
 const find = selector => document.querySelector(selector);
 const bin=find('#bin'), hint=find('#hint'), palette=find('#palette');
@@ -66,10 +66,11 @@ find('#reset').onclick=()=>{
 };
 find('#undo').onclick=note.restore;
 function readSliders() {
-  for(const key of ['size','angle']) fields[key].nextElementSibling.value=fields[key].value+(key==='size'?'%':'°');
+  form.style.setProperty('--editing-size',21*fields.font_scale.value/100+'px');
+  for(const key of ['font_scale','size','angle']) fields[key].nextElementSibling.value=fields[key].value+(key==='angle'?'°':'%');
 }
 find('#edit').onclick=()=>{
-  for(const key of ['message','signature','size','angle']) fields[key].value=design[key];
+  for(const key of ['message','signature','font_scale','size','angle']) fields[key].value=design[key];
   setStickyFontPicker(form,design.font_id);
   fields.cat.checked=design.cat;
   fields.message.setCustomValidity('');
@@ -78,7 +79,7 @@ find('#edit').onclick=()=>{
 };
 dialog.oncancel=()=>note.update(design);
 form.oninput=e=>{
-  if(e.target.name==='font_id')note.update({font_id:fields.font_id.value});
+  if(['font_id','font_scale'].includes(e.target.name))note.update({font_id:fields.font_id.value,font_scale:+fields.font_scale.value});
   readSliders();
   const message=fields.message.value;
   fields.message.setCustomValidity(!message.trim()?'请写下留言':message.split('\n').length>5?'最多可写五行':'');
@@ -88,7 +89,7 @@ form.onsubmit=e=>{
   e.preventDefault();
   Object.assign(design,{
     message:fields.message.value.trim(),signature:fields.signature.value.trim(),
-    font_id:fields.font_id.value,angle:+fields.angle.value,size:+fields.size.value,cat:fields.cat.checked
+    font_id:fields.font_id.value,font_scale:+fields.font_scale.value,angle:+fields.angle.value,size:+fields.size.value,cat:fields.cat.checked
   });
   note.update(design);
   dialog.close();

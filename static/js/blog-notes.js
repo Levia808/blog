@@ -68,12 +68,13 @@
 
   // Load the 3D renderer and handwriting fonts only on pages that need them.
   const base=new URL('../sticky-note/',script.src);
+  const version=new URL(script.src).search;
   let loading;
   function loadRenderer(){
     if(!loading) loading=Promise.all(['vendor/peel.js','vendor/twgl.js','vendor/handwritesim.js','paper3d.js','note.js','bin.js'].map(name=>new Promise((resolve,reject)=>{
       const tag=document.createElement('script');
       tag.async=false;
-      tag.src=new URL(name,base);
+      tag.src=new URL(name+version,base);
       tag.onload=resolve;
       tag.onerror=()=>{tag.remove();reject(Error('便利贴组件加载失败，请刷新重试'))};
       document.head.append(tag);
@@ -108,7 +109,7 @@
   }
   const host=document.createElement('blog-note-tools');
   const root=host.attachShadow({mode:'open'});
-  const colors=['#ffeb80','#ffb9c9','#b6e6c4','#b3dcff','#d4c1f6'];
+  const colors=['#ffeb80','#ffb9c9','#b6e6c4','#b3dcff','#d4c1f6','#fff7e4'];
   root.innerHTML=`
   <style>
     :host{all:initial!important;--ink:#191919;--bg:#fafafa;--line:#0002;--soft:#0001;--muted:#555}
@@ -135,7 +136,7 @@
     button:disabled{cursor:wait;opacity:.55}
     output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
     .save{background:var(--ink);color:var(--bg)}.save:hover{background:var(--ink);opacity:.86}
-    .colors{gap:9px;margin:8px 0}
+    .colors{gap:clamp(6px,2.5vw,10px);margin:8px 0}
     .colors button{min-height:30px;width:30px;border-radius:50%;background:var(--tone);border:1px solid #0001}
     .colors [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
     :focus-visible{outline:2px solid #4284da;outline-offset:3px}
@@ -156,8 +157,8 @@
     #undo{min-height:44px}
     @media(max-width:650px){#bin,#undo{--edge:max(12px,env(safe-area-inset-right))}#bin{width:64px}}
     @media(prefers-reduced-motion:reduce){#bin,#bin.active,#bin svg{transition:none}}
-    @media(max-width:650px){form{max-height:50dvh;padding:12px}label{margin:6px 0}textarea{margin-top:6px;height:64px}
-      button{min-height:44px}footer{position:sticky;bottom:-12px;background:var(--bg);padding:6px 0}}
+    @media(max-width:650px){form{max-height:54dvh;padding:10px 12px}label{margin:4px 0}textarea{margin-top:6px;height:64px}
+      button{min-height:44px}footer{position:sticky;bottom:-10px;background:var(--bg);padding:4px 0 0}}
   </style>
   <div id="bin" role="img" aria-label="纸篓"><span>松手丢弃</span></div>
   <button id="undo" hidden>撤销丢弃</button>
@@ -167,7 +168,8 @@
     <label>署名<input name="signature" type="text" maxlength="14" placeholder="可留空"></label>
     <div class="note-fonts"></div>
     <div class="colors" role="group" aria-label="纸张颜色"></div>
-    <label>大小<input type="range" name="size" min="48" max="100"><output></output></label>
+    <label>字号<input type="range" name="font_scale" min="60" max="150" step="5" aria-label="字号"><output></output></label>
+    <label>纸张<input type="range" name="size" min="48" max="100"><output></output></label>
     <label>角度<input type="range" name="angle" min="-18" max="18"><output></output></label>
     <label><input type="checkbox" name="cat">小猫涂鸦</label>
     <footer><button type="button" id="cancel">取消</button><button class="save">${local?'保存到本机':'发布便签'}</button></footer>
@@ -220,7 +222,7 @@
     refreshBin();
   };
   function mount(row){
-    row={font_id:'guanxu',...row};
+    row={font_id:'guanxu',font_scale:100,...row};
     const item={row,position:row,moved:false,gone:false};
     const [cx,cy]=locate(row);
     // Keep paper below the blog's floating menu (179), headers (180/240) and journal nav (8).
@@ -278,13 +280,13 @@
   new ResizeObserver(reflow).observe(document.body);
   window.addEventListener('resize',()=>requestAnimationFrame(reflow));
   function fields(){
-    return {message:f.message.value.trim(),signature:f.signature.value.trim(),font_id:f.font_id.value,color:draft.color,
+    return {message:f.message.value.trim(),signature:f.signature.value.trim(),font_id:f.font_id.value,font_scale:+f.font_scale.value,color:draft.color,
       size:+f.size.value,angle:+f.angle.value,cat:f.cat.checked};
   }
   function preview(){
     if(!draft)return;
     if(!form.hidden)positionEditor();
-    for(const prop of ['size','angle']) f[prop].nextElementSibling.value=f[prop].value+(prop==='size'?'%':'°');
+    for(const prop of ['font_scale','size','angle']) f[prop].nextElementSibling.value=f[prop].value+(prop==='angle'?'°':'%');
     for(const b of form.querySelectorAll('.colors button'))b.setAttribute('aria-pressed',b.value===draft.color);
     const data=fields();
     f.message.setCustomValidity(!data.message?'请先写下内容':data.message.split('\n').length>5?'最多五行':'');
@@ -297,7 +299,7 @@
     const btn=document.createElement('button');
     btn.type='button';
     btn.value=tone;
-    btn.setAttribute('aria-label',['柠檬黄','樱花粉','薄荷绿','晴空蓝','香芋紫'][i]);
+    btn.setAttribute('aria-label',['柠檬黄','樱花粉','薄荷绿','晴空蓝','香芋紫','米白色'][i]);
     btn.style.setProperty('--tone',tone);
     btn.onclick=()=>{draft.color=tone;preview()};
     form.querySelector('.colors').append(btn);
@@ -308,10 +310,10 @@
     try{
       await loadRenderer();
       if(!writable())return;
-      const row=item?.row || {...pos,message:'',signature:'Levia',color:colors[0],cat:true,size:72,angle:-5};
+      const row=item?.row || {...pos,message:'',signature:'Levia',color:colors[0],cat:true,font_scale:100,size:72,angle:-5};
       item ||= mount(row);
       draft={item,color:row.color,previous:item.position,moved:item.moved};
-      for(const field of ['message','signature','size','angle'])f[field].value=row[field];
+      for(const field of ['message','signature','font_scale','size','angle'])f[field].value=row[field];
       setStickyFontPicker(form,row.font_id);
       f.cat.checked=row.cat;
       const sharedEdit=shared&&!row.privateTrial;
@@ -372,8 +374,8 @@
       if(item){
         add('编辑便利贴','edit',()=>edit(item));
         if(item.row.privateTrial) add('发布副本到预览','note',async()=>{
-          const {message,signature,font_id,cat,size,color,angle}=item.row;
-          const row=await write({message,signature,font_id,cat,size,color,angle,...positionFields(item.position)},null);
+          const {message,signature,font_id,font_scale,cat,size,color,angle}=item.row;
+          const row=await write({message,signature,font_id,font_scale,cat,size,color,angle,...positionFields(item.position)},null);
           remove(item);
           mount(row);
           toast('已发布副本，原稿仍在此浏览器');

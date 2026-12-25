@@ -74,7 +74,7 @@ assert.equal(new URL(origin).hostname,'127.0.0.1');
     assert(await input.isVisible());
     await font.press('ArrowRight');
     await page.getByRole('menuitemradio',{name:'贯旭体',checked:true}).waitFor();
-    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await page.locator('.sheet[data-font=xihuan]').waitFor();
     await page.getByRole('button',{name:'取消',exact:true}).click();

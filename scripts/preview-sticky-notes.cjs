@@ -16,7 +16,8 @@ const remove=db.prepare('delete from notes where id=? and page=? and stamp=?');
 const between=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi;
 function valid(v){
   return typeof v?.message==='string' && v.message.trim() && v.message.length<=56 && v.message.split('\n').length<=5 &&
-    (v.font_id===undefined || ['guanxu','xihuan'].includes(v.font_id)) &&
+    (v.font_id===undefined || ['guanxu','xihuan','bangbang','xiaoya','zhangqingping','woyiqingchen'].includes(v.font_id)) &&
+    (v.font_scale===undefined || (Number.isInteger(v.font_scale) && between(v.font_scale,60,150))) &&
     typeof v.signature==='string' && v.signature.length<=14 && typeof v.cat==='boolean' &&
     typeof v.color==='string' && /^#[\da-f]{6}$/i.test(v.color) &&
     between(v.size,48,100) && between(v.angle,-18,18) && between(v.x_ratio,0,1) && between(v.y_px,0,1e7) &&
@@ -44,7 +45,7 @@ http.createServer(async(req,res)=>{
       return send(remove.run(id,page,updated_at).changes?200:409,null);
     }
     if(!valid(values))return send(400,null);
-    const row={font_id:'guanxu',...values,id:id||randomUUID(),page_path:page,updated_at:randomUUID()};
+    const row={font_id:'guanxu',font_scale:100,...values,id:id||randomUUID(),page_path:page,updated_at:randomUUID()};
     const data=JSON.stringify(row);
     if(id){
       if(!edit.run(row.updated_at,data,id,page,updated_at).changes)return send(409,null);

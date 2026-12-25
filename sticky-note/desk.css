@@ -103,9 +103,11 @@ dialog::backdrop { background:#17171540 }
 h2 { font-size:20px; margin:0 0 18px }
 label { display:block; margin:14px 0; font-size:14px }
 textarea,input:not([type]) {
-  margin-top:6px; width:100%; display:block; padding:9px 12px; font:21px/1.3 var(--editing-font),cursive;
+  margin-top:6px; width:100%; display:block; padding:9px 12px; font:var(--editing-size,21px)/1.3 var(--editing-font),cursive;
   border:1px solid var(--line); border-radius:7px; background:var(--surface); resize:vertical;
 }
+textarea { height:102px }
+input[name=signature] { height:48px }
 .row { display:flex; align-items:center; gap:12px; min-height:36px }
 input[type=range] { min-width:0; flex:1 }
 input[type=checkbox] { width:18px; height:18px; margin:0 }
@@ -118,7 +120,7 @@ footer { justify-content:flex-end; margin-top:20px }
   button { padding-inline:10px; gap:5px }
   .primary { padding-inline:13px }
   #palette { padding:4px 6px; bottom:max(4vh,env(safe-area-inset-bottom)); left:var(--space); transform:none }
-  #palette button { width:44px }
+  #palette button { width:clamp(32px,calc((100vw - 126px)/6),44px) }
   #palette button::before { width:29px; height:29px }
   #bin { width:72px; right:12px; bottom:max(3vh,env(safe-area-inset-bottom)) }
   #hint { font-size:22px }
@@ -126,7 +128,7 @@ footer { justify-content:flex-end; margin-top:20px }
   #hint:not([hidden]) { display:flex; align-items:end; gap:6px }
 }
 @media(max-width:350px) {
-  #palette button { width:40px }
+  #palette button::before { width:25px; height:25px }
   #bin { right:2px; width:63px }
   nav button { padding-inline:8px }
 }

@@ -20,7 +20,11 @@ create table if not exists public.blog_sticky_notes (
 );
 -- Also upgrade existing notes. Persist a catalog ID, never a user-provided font URL.
 alter table public.blog_sticky_notes add column if not exists font_id text
-  not null default 'guanxu' check (font_id in ('guanxu','xihuan'));
+  not null default 'guanxu';
+alter table public.blog_sticky_notes
+  add column if not exists font_scale integer not null default 100 check (font_scale between 60 and 150),
+  drop constraint if exists blog_sticky_notes_font_id_check,
+  add constraint blog_sticky_notes_font_id_check check (font_id in ('guanxu','xihuan','bangbang','xiaoya','zhangqingping','woyiqingchen'));
 create index if not exists blog_sticky_notes_path on public.blog_sticky_notes(page_path);
 drop trigger if exists sticky_note_stamp on public.blog_sticky_notes;
 create trigger sticky_note_stamp before update on public.blog_sticky_notes
@@ -28,8 +32,8 @@ create trigger sticky_note_stamp before update on public.blog_sticky_notes
 alter table public.blog_sticky_notes enable row level security;
 revoke all on public.blog_sticky_notes from public, anon, authenticated;
 grant select on public.blog_sticky_notes to anon, authenticated;
-grant insert (page_path,message,signature,font_id,color,cat,size,angle,x_ratio,y_px,anchor_key,anchor_x,anchor_y),
-      update (message,signature,font_id,color,cat,size,angle,x_ratio,y_px,anchor_key,anchor_x,anchor_y),
+grant insert (page_path,message,signature,font_id,font_scale,color,cat,size,angle,x_ratio,y_px,anchor_key,anchor_x,anchor_y),
+      update (message,signature,font_id,font_scale,color,cat,size,angle,x_ratio,y_px,anchor_key,anchor_x,anchor_y),
       delete on public.blog_sticky_notes to authenticated;
 drop policy if exists sticky_note_read on public.blog_sticky_notes;
 create policy sticky_note_read on public.blog_sticky_notes for select to anon,authenticated using (true);

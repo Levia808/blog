@@ -24,9 +24,9 @@ Hugo 的 `partials/blog-notes.html` 为普通页面和杂志阅读页输出规�
 
 ## 随机手写
 
-右键已有便签选择「编辑便利贴」，手机上以博主身份点按便签上半部。点击「字体」展开二级菜单，选择后正文和署名同步预览。方向键可移动焦点，回车选择，Esc 先关闭二级菜单。发布时每张便签单独保存 `font_id`，取消编辑恢复原字迹。旧便签默认使用贯旭体。
+右键已有便签选择「编辑便利贴」，手机上以博主身份点按便签上半部。点击「字体」展开二级菜单，选择后正文和署名同步预览。方向键可移动焦点，回车选择，Esc 先关闭二级菜单。发布时每张便签单独保存 `font_id` 和 `font_scale`，取消编辑恢复原字迹。旧便签保留原来的字体和 100% 字号。字号可在 60% 到 150% 之间调节，正文与署名随纸张等比缩放，放不下时会自动缩小。米白色与其他纸色共用纸浆和纤维纹理，3D 模式下光照会随弯曲变化。
 
-[贯旭体](vendor/guanxu-OFL.txt) 和 [字制区喜脉喜欢体](vendor/xihuan-OFL.txt) 均由原始字体转换为完整 WOFF2，采用 SIL OFL 1.1。线上优先从 [固定版本的云端字库](https://github.com/Levia808/blog/tree/99260f4aaed76ad9aed25a1078ae8fd9339b5d18) 经 jsDelivr 加载，失败时回退到站内副本。本地预览优先访问站内副本。访客只加载当前页面便签用到的字体。新增字体时将文件和许可同步到云端与 `vendor/`，在 `note.js` 更新版本和字体列表，并同步更新预览服务及数据库的 `font_id` 约束。二级菜单自动从列表生成。
+[贯旭体](vendor/guanxu-OFL.txt) 和 [字制区喜脉喜欢体](vendor/xihuan-OFL.txt) 均由原始字体转换为完整 WOFF2，采用 SIL OFL 1.1。棒棒体 7308 和小芽体 1417 依 [Arphic Public License](vendor/ARPHICPL.TXT) 分发。瑞美加张清平硬笔行书与我逸清晨体由博主提供并确认网页授权，详见[字库说明](vendor/FONTS.txt)。菜单预览使用仅含名称的字库子集。线上优先从 [固定版本的云端字库](https://github.com/Levia808/blog/tree/d3361e87cab20be70657610756782d4ed807dec6) 经 jsDelivr 加载，失败时回退到站内副本。本地预览优先访问站内副本。访客只加载当前页面便签用到的字体。新增字体时将文件和许可同步到云端与 `vendor/`，在 `note.js` 更新版本和字体列表，并同步更新预览服务及数据库的 `font_id` 约束。二级菜单自动从列表生成。
 
 `vendor/handwritesim.js` 将 [HandWriteSim 的 ink.py](https://github.com/bamboostrip/Handwriting-simulator/blob/c267e7637ac394b37176d7ea1b74599170094f81/src/handwritesim/core/ink.py) 中的弹性形变和墨色浓淡算法移植到 Canvas，许可见 [MIT](vendor/handwritesim-LICENSE.txt)。所有处理均在本地浏览器完成。
 

@@ -62,13 +62,19 @@
     }`;
   const fragment = `
     precision mediump float;
-    uniform sampler2D printMap;
+    uniform sampler2D printMap, pulpMap;
     uniform vec3 paper;
     varying vec2 st;
     varying vec3 normal;
     varying float occlusion;
     void main() {
       vec3 n = normalize(normal)*(gl_FrontFacing ? 1. : -1.);
+      // Sample in material coordinates so the grain travels with the curl.
+      const float stepUV=1./512.;
+      float height=texture2D(pulpMap,st).r;
+      vec2 relief=vec2(texture2D(pulpMap,st+vec2(stepUV,0.)).r,
+                       texture2D(pulpMap,st+vec2(0.,stepUV)).r)-height;
+      n=normalize(n+vec3(relief*.32,0.));
       vec3 ink = texture2D(printMap,st).rgb;
       vec3 base = gl_FrontFacing ? ink : mix(paper+vec3(.018,.016,.048),ink,.104);
       vec3 light = normalize(vec3(-.45,-.65,.82));
@@ -77,23 +83,18 @@
       float shade = .765+.311*diffuse+.044*sheen-.27*occlusion;
       if(!gl_FrontFacing) shade = .84+.17*diffuse+.07*sheen;
       float band = (1.-smoothstep(.136,.146,st.y))*.046;
-      vec3 rgb = base*(shade-band)+vec3(.023,.019,.01)*sheen;
+      float grain=(height-.5)*.165;
+      vec3 rgb = base*(shade-band-.036+grain)+vec3(.023,.019,.01)*sheen;
       gl_FragColor = vec4(rgb,1.);
     }`;
 
   // Reuse the ink layer when the paper or illustration changes.
-  function printMaster(sheet,settings,tile,cat) {
+  function printMaster(sheet,settings,cat) {
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=1024;
     const c=canvas.getContext('2d'), size=sheet.offsetWidth;
     c.fillStyle=settings.color;
     c.fillRect(0,0,1024,1024);
-    c.globalCompositeOperation='multiply';
-    c.globalAlpha=.092;
-    c.fillStyle=c.createPattern(tile,'repeat');
-    c.fillRect(0,0,1024,1024);
-    c.globalCompositeOperation='source-over';
-    c.globalAlpha=1;
     c.scale(1024/size,1024/size);
     c.fillStyle=c.strokeStyle='#282621';
     const find=s=>sheet.querySelector('.peel-top '+s);
@@ -161,6 +162,10 @@
     const program=NoteGL.createProgramInfo(gl,[vertex,fragment]);
     if(!program) return null;
     const buffers=mesh(gl), texture=gl.createTexture();
+    const pulp=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,pulp);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tile);
+    gl.generateMipmap(gl.TEXTURE_2D);
     gl.useProgram(program.program);
     NoteGL.setBuffersAndAttributes(gl,program,buffers);
     gl.enable(gl.DEPTH_TEST);
@@ -186,12 +191,12 @@
 
     function upload() {
       gl.bindTexture(gl.TEXTURE_2D,texture);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,printMaster(sheet,settings,tile,cat));
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,printMaster(sheet,settings,cat));
       gl.generateMipmap(gl.TEXTURE_2D);
       render();
     }
     function render(){
-      const uniforms={across,printMap:texture,paper:color};
+      const uniforms={across,printMap:texture,pulpMap:pulp,paper:color};
       for(const name in modes) uniforms[name]=modes[name].value;
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       NoteGL.setUniforms(program,uniforms);
@@ -277,6 +282,7 @@
         disposed=true;
         reset();
         gl.deleteTexture(texture);
+        gl.deleteTexture(pulp);
         gl.deleteBuffer(buffers.indices);
         gl.deleteBuffer(buffers.attribs.uv.buffer);
         gl.deleteProgram(program.program);

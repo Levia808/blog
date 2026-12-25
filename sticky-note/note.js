@@ -1,17 +1,24 @@
 (() => {
   'use strict';
   const base = document.currentScript.src || document.baseURI;
-  const cdn = 'https://cdn.jsdelivr.net/gh/Levia808/blog@99260f4aaed76ad9aed25a1078ae8fd9339b5d18/';
+  const cdn = 'https://cdn.jsdelivr.net/gh/Levia808/blog@d3361e87cab20be70657610756782d4ed807dec6/';
   const local = location.protocol==='file:' || ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
   const fonts = new Map();
   // Only catalog keys can select a resource. Registering a face does not fetch it.
-  for(const [id,family,name] of [['guanxu','LeviaGuanXu','贯旭体'],['xihuan','LeviaXiHuan','喜脉喜欢体']]) {
+  for(const [id,family,name] of [
+    ['guanxu','LeviaGuanXu','贯旭体'],['xihuan','LeviaXiHuan','喜脉喜欢体'],
+    ['bangbang','LeviaBangBang','棒棒体'],['xiaoya','LeviaXiaoYa','小芽体'],
+    ['zhangqingping','LeviaZhangQingPing','瑞美加张清平硬笔行书'],
+    ['woyiqingchen','LeviaWoYiQingChen','我逸清晨体']
+  ]) {
     const file=id+'.woff2';
     const bundled=new URL('vendor/'+file,base).href;
     const sources=local ? [bundled,cdn+file] : [cdn+file,bundled];
     const face=new FontFace(family,sources.map(url=>'url("'+url+'") format("woff2")').join(','));
     document.fonts.add(face);
-    fonts.set(id,{face,name});
+    const label=new FontFace(family+'Label','url("'+new URL('vendor/'+id+'-label.woff2',base).href+'") format("woff2")');
+    document.fonts.add(label);
+    fonts.set(id,{face,label,name});
   }
 
   // The same catalog drives both editors. Keep unselected samples inside the
@@ -27,7 +34,7 @@
         .font-trigger span {margin-left:auto;font-size:21px;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
         .font-trigger svg {width:16px;height:16px;transition:rotate .16s}
         .font-trigger[aria-expanded=true] svg {rotate:90deg}
-        .note-fonts [role=menu] {position:fixed;inset:auto;margin:0;width:min(208px,100vw - 24px);
+        .note-fonts [role=menu] {position:fixed;inset:auto;margin:0;width:min(252px,100vw - 24px);
           max-height:min(320px,55dvh);overflow:auto;overscroll-behavior:contain;padding:6px;
           color:var(--ink);background:var(--bg,var(--panel));border:1px solid var(--line);
           box-shadow:0 8px 28px #10101024;border-radius:14px;opacity:0;scale:.96;
@@ -35,7 +42,7 @@
         .note-fonts [role=menu]:popover-open {opacity:1;scale:1}
         .note-fonts [role=menu]:not(:popover-open) {pointer-events:none}
         @starting-style { .note-fonts [role=menu]:popover-open {opacity:0;scale:.96} }
-        .note-fonts [role=menuitemradio] {font-size:23px;line-height:1.3;justify-content:space-between}
+        .note-fonts [role=menuitemradio] {font-size:clamp(16px,6vw,20px);line-height:1.3;justify-content:space-between;padding:0 8px}
         .note-fonts [aria-checked=true]::after {content:"";width:6px;height:12px;border:solid currentColor;
           border-width:0 2px 2px 0;rotate:45deg;margin:-3px 4px 0 0}
         .note-fonts button:is(:hover,[aria-expanded=true],[aria-checked=true]) {background:#8882}
@@ -50,7 +57,7 @@
       const trigger=group.querySelector('button'), menu=group.querySelector('[role=menu]');
       const field=form.elements.font_id;
       const close=()=>{menu.hidePopover();trigger.focus({preventScroll:true})};
-      for(const [key,{face,name}] of fonts) {
+      for(const [key,{label,name}] of fonts) {
         const option=document.createElement('button');
         option.type='button';
         option.tabIndex=-1;
@@ -58,7 +65,7 @@
         option.setAttribute('aria-label',name);
         option.value=key;
         option.textContent=name;
-        option.style.fontFamily=face.family+', cursive';
+        option.style.fontFamily=label.family+', cursive';
         option.onclick=()=>{
           close();
           if(field.value===key)return;
@@ -70,10 +77,13 @@
       function position(){
         const row=trigger.getBoundingClientRect();
         const box=(form.closest('dialog') || form).getBoundingClientRect();
-        const w=menu.offsetWidth, h=menu.offsetHeight;
+        const w=menu.offsetWidth;
         const left=box.left>=w+20 && (form.dataset.side==='left' || innerWidth-box.right<w+20);
         const right=!left && innerWidth-box.right>=w+20;
-        const below=innerHeight-row.bottom>=h+18;
+        const spaceBelow=innerHeight-row.bottom-18, spaceAbove=row.top-18;
+        const below=spaceBelow>=Math.min(menu.scrollHeight+2,320) || spaceBelow>=spaceAbove;
+        menu.style.maxHeight=right||left?'':'min(320px,'+Math.max(90,spaceBelow,spaceAbove)+'px)';
+        const h=menu.offsetHeight;
         const x=right?box.right+8:left?box.left-w-8:row.right-w;
         const y=right||left?row.top-6:below?row.bottom+6:row.top-h-6;
         menu.style.left=Math.max(12,Math.min(x,innerWidth-w-12))+'px';
@@ -120,34 +130,51 @@
       window.addEventListener('resize',dismiss);
     }
     const key=fonts.has(id)?id:'guanxu';
-    const {face,name}=fonts.get(key), current=group.querySelector('span');
+    const {face,name,label}=fonts.get(key), current=group.querySelector('span');
     form.elements.font_id.value=key;
     current.textContent=name;
-    current.style.fontFamily=face.family+', cursive';
+    current.style.fontFamily=label.family+', cursive';
     form.style.setProperty('--editing-font',face.family);
     for(const option of group.querySelectorAll('[role=menuitemradio]')) option.setAttribute('aria-checked',option.value===key);
   };
 
-  // A small tile of fine pulp and longer fibres, shared by both faces.
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = 240;
-  const ctx = tile.getContext('2d');
-  const pixels = ctx.createImageData(240,240);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = Math.random()*255;
-    pixels.data[i+3] = 255;
+  // One deterministic height field for the whole sheet. Clumps of pulp have
+  // softer edges than individual fibres, which mostly follow the paper grain.
+  function paperStock() {
+    let seed=731;
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+    const tile=document.createElement('canvas'), c=tile.getContext('2d');
+    tile.width=tile.height=512;
+    c.fillStyle='#808080';
+    c.fillRect(0,0,512,512);
+    const layer=document.createElement('canvas'), noise=layer.getContext('2d');
+    for(const [size,weight] of [[18,.14],[68,.20],[215,.27],[512,.31]]){
+      layer.width=layer.height=size;
+      const image=noise.createImageData(size,size), data=image.data;
+      for(let i=0;i<data.length;i+=4){
+        data[i]=data[i+1]=data[i+2]=255*random();
+        data[i+3]=255;
+      }
+      noise.putImageData(image,0,0);
+      c.globalAlpha=weight;
+      c.drawImage(layer,0,0,512,512);
+    }
+    c.lineCap='round';
+    for(let i=0;i<6300;i++){
+      const x=random()*512, y=random()*512, a=(random()-.5)*Math.PI;
+      const length=3+random()**3*29, dx=Math.cos(a)*length, dy=Math.sin(a)*length*.7;
+      c.globalAlpha=.13+random()*.46;
+      c.lineWidth=.42+random()*.85;
+      c.strokeStyle=random()<.52?'#fff':'#211d12';
+      c.beginPath();
+      c.moveTo(x,y);
+      c.quadraticCurveTo(x+dx*.5+random()*4-2,y+dy*.5+random()*4-2,x+dx,y+dy);
+      c.stroke();
+    }
+    return tile;
   }
-  ctx.putImageData(pixels,0,0);
-  ctx.lineWidth = .65;
-  for(let i=0; i<460; i++) {
-    const x = Math.random()*240, y = Math.random()*240;
-    ctx.beginPath();
-    ctx.moveTo(x,y);
-    ctx.lineTo(x+Math.random()*13-6,y+Math.random()*7-3);
-    ctx.strokeStyle = i%2 ? '#ffffffad' : '#0009';
-    ctx.stroke();
-  }
-  const grain = tile.toDataURL();
+  const tile=paperStock();
+  const grain=tile.toDataURL('image/jpeg',.88);
   const clamp = (n,min,max) => Math.max(min,Math.min(n,max));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -275,13 +302,15 @@
         overflow:hidden;
       }
       .peel-top::before,.peel-back::before {
-        content:""; position:absolute; inset:0; opacity:.125;
-        background:url(${grain}) repeat 0 0/168px 168px;
-        mix-blend-mode:soft-light;
+        content:""; position:absolute; inset:0; opacity:.18;
+        background:var(--pulp) center/100% 100%;
+        mix-blend-mode:overlay;
       }
-      .peel-top::after {
-        content:""; position:absolute; inset:0; background:url(${grain}); opacity:.052; mix-blend-mode:multiply;
+      .peel-top::after,.peel-back::after {
+        content:""; position:absolute; inset:0; pointer-events:none;
+        background:var(--pulp) center/100% 100%; opacity:.08; mix-blend-mode:multiply;
       }
+      .peel-back::after { transform:scaleX(-1) }
       .peel-back {
         background-image:linear-gradient(110deg,#fff4,transparent 70%,#fff2);
         box-shadow:inset -1px 0 #fff7,inset 0 -1px #fff9;
@@ -341,6 +370,7 @@
     const $ = s => root.querySelector(s);
     const sheet = $('.sheet');
     const paper = $('.paper');
+    paper.style.setProperty('--pulp','url('+grain+')');
     const grip = $('.grip');
     const bin = options.bin;
     const nativeLayer = layer===null && typeof host.showPopover === 'function';
@@ -403,17 +433,19 @@
     function fit() {
       const text = $('.message'), sig = $('.signature');
       const box = $('.content');
-      text.style.fontSize = '';
-      sig.style.fontSize = '';
-      for(let n=10.75; n>=3; n-=.25) {
+      // The slider sets the preferred type size. Shrink only if the copy would clip.
+      const scale=(config.font_scale ?? 100)/100;
+      text.style.fontSize = 11*scale+'cqw';
+      sig.style.fontSize = 10*scale+'cqw';
+      for(let n=11*scale-.25; n>=3; n-=.25) {
         if (text.offsetHeight <= box.clientHeight && text.scrollWidth <= box.clientWidth) break;
         text.style.fontSize = n+'cqw';
       }
-      for(let n=9.5; n>=2.5; n-=.5) {
+      for(let n=10*scale-.5; n>=2.5; n-=.5) {
         if (sig.offsetWidth < size*(config.cat ? .32 : .65) && sig.offsetHeight < size*.14) break;
         sig.style.fontSize = n+'cqw';
       }
-      const key=JSON.stringify([size,config.message,config.signature,config.cat,config.font_id,activeFont.status]);
+      const key=JSON.stringify([size,config.message,config.signature,config.cat,config.font_id,scale,activeFont.status]);
       if(key!==inkKey) {
         writeInk(sheet,handwriting,size);
         inkKey=key;

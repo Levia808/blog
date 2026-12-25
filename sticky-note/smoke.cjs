@@ -42,7 +42,15 @@ const {chromium} = require('playwright');
     const originalInk=await ink();
     await page.locator('#edit').click();
     const font=page.locator('.font-trigger');
-    for(const name of ['喜脉喜欢体','贯旭体','喜脉喜欢体']){
+    const scale=page.getByRole('slider',{name:'字号'});
+    const pixels=()=>sheet.locator('.peel-top .message').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+    const fullSize=await pixels();
+    await scale.press('Home');
+    assert(await pixels()<fullSize*.7);
+    assert(await ink()!==originalInk,'size change repaints handwriting');
+    for(let i=0;i<8;i++)await scale.press('ArrowRight');
+    assert(await ink()===originalInk,'restoring size restores ink');
+    for(const name of ['棒棒体','小芽体','瑞美加张清平硬笔行书','我逸清晨体','贯旭体','喜脉喜欢体']){
       await font.click();
       await page.getByRole('menuitemradio',{name}).click();
       await page.evaluate(()=>document.fonts.ready);
