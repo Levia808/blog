@@ -40,6 +40,14 @@
   .scene-flight canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   [data-theme="dark"] .scene-veil { background: #000; }
   .hill-error { display: none; text-align: center; }
+  .hill-error:has(.scene-still), .scene-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hill-error:has(.scene-still) button {
+    position: absolute; bottom: max(84px, env(safe-area-inset-bottom) + 72px); left: 50%; transform: translateX(-50%);
+    border-radius: 999px; white-space: nowrap; font-size: 14px;
+  }
+  @media (max-width: 519px) {
+    .hill-error:has(.scene-still) button { bottom: calc(140px + env(safe-area-inset-bottom)); }
+  }
   .hill-error button { padding: 10px 18px; color: inherit; border: 1px solid var(--swiss-line-strong); background: var(--swiss-bg); cursor: pointer; }
   .landscape-scene[data-state="error"] .hill-error { display: block; }
   @media (prefers-reduced-motion: reduce) {
@@ -63,6 +71,15 @@
   {{- $source := resources.Get (printf "about/%s.html" .slug) -}}
   {{- $bridge := partial .style . | string -}}
   {{- $page := $source.Content -}}
+  {{- /* Re-encode oversized inlined textures at build time, keeping their native dimensions. */ -}}
+  {{- if eq .id "atrium" -}}
+    {{- range findRE `data:image/jpeg;base64,[A-Za-z0-9+/=]+` $page -}}
+      {{- $raw := strings.TrimPrefix "data:image/jpeg;base64," . -}}
+      {{- $image := resources.FromString (printf "textures/%s.jpg" (sha256 $raw)) (base64Decode $raw) -}}
+      {{- $compact := base64Encode ($image.Process "jpg q93").Content -}}
+      {{- if lt (len $compact) (len $raw) }}{{ $page = replace $page $raw $compact 1 }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
   {{- $bridge = printf "%s%s" $bridge (partial "about-frame.html" .) -}}
   {{- if eq .id "atrium" -}}
     {{- /* Keep the atrium's own asynchronous startup and first-frame signal. */ -}}
@@ -109,11 +126,16 @@
   {{- if ne .id "museum" -}}
     {{- $page = replace $page "</body>" (printf "%s</body>" (partial "about-scene-ui.html" .)) -}}
   {{- end -}}
-  {{- $scene := resources.FromString (printf "scenes/%s.html" .slug) (replace $page "</head>" (printf "%s</head>" $bridge)) | fingerprint -}}
-<div class="about-scene landscape-scene" id="{{ .id }}-scene" role="group" aria-label="{{ .label }}" data-title="{{ .label }} · {{ .title }}" data-src="{{ $scene.RelPermalink }}" data-state="loading" hidden>
+  {{- $scene := resources.FromString (printf "scenes/%s.html" .slug) (replace $page "</head>" (printf "%s</head>" $bridge)) -}}
+<div class="about-scene landscape-scene" id="{{ .id }}-scene" role="group" aria-label="{{ .label }}" data-title="{{ .label }} · {{ .title }}" data-src="{{ $scene.RelPermalink }}?v={{ sha256 $scene.Content }}" data-state="loading" hidden>
   <div class="hill-error" role="alert">
-    <p>{{ .label }}未能载入，请检查网络或浏览器的硬件加速设置。</p>
+    {{ $label := .label }}{{ with resources.Get (printf "about/%s-scene.webp" .id) }}
+    <img class="scene-still" fetchpriority="low" src="{{ .RelPermalink }}" alt="{{ $label }}静态预览">
+    <button type="button">静态预览 · 重试 3D</button>
+    {{ else }}
+    <p>{{ .label }}的 3D 场景加载失败</p>
     <button type="button">重新加载</button>
+    {{ end }}
   </div>
 </div>
 {{ end }}

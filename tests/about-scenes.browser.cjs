@@ -3,16 +3,22 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN,
+    args: process.env.USE_VULKAN ? ['--use-angle=vulkan','--enable-features=Vulkan','--enable-gpu'] : [] });
   try {
     const page = await browser.newPage({ viewport: { width: 1050, height: 710 } });
     const origin = process.env.ABOUT_ORIGIN || 'http://127.0.0.1:1313';
     await page.route('**/*', route => new URL(route.request().url()).origin === origin
       ? route.continue() : route.abort());
+    const workers = [], requests = [];
+    page.on('worker', worker => workers.push(worker.url()));
+    page.on('request', req => {
+      if (new URL(req.url()).pathname.startsWith('/scenes/')) requests.push(req.url());
+    });
     // Hold the second document so a return during loading is deterministic.
     let release;
     const hold = new Promise(resolve => { release = resolve; });
-    await page.route('**/scenes/quiet-hillside.*.html', async route => {
+    await page.route('**/scenes/quiet-hillside.html?*', async route => {
       await hold;
       await route.abort();
     });
@@ -224,7 +230,9 @@ const assert = require('node:assert/strict');
     assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth), 1050);
 
     // Extension scripts can raise SecurityError while the sandboxed scene renders normally.
-    await page.unroute('**/scenes/quiet-hillside.*.html');
+    await page.unroute('**/scenes/quiet-hillside.html?*');
+    // A failed request automatically retries once, without starting a second flight.
+    await page.route('**/scenes/quiet-hillside.html?*', route => route.fulfill({ status: 503 }), { times: 1 });
     const storageError = page.waitForEvent('pageerror', {
       predicate: error => error.message.includes('sessionStorage')
     });
@@ -278,6 +286,12 @@ const assert = require('node:assert/strict');
     await page.frames().find(frame => frame.url().includes('quiet-hillside')).waitForFunction(() => !document.getElementById('auto').checked);
     await page.frames().find(frame => frame.url().includes('quiet-hillside')).waitForFunction(() => !holdingScene);
     assert.ok(await scene.locator('body > h1').isHidden());
+    await scene.locator('canvas').evaluate(canvas => canvas.dispatchEvent(new Event('webglcontextlost')));
+    await hill.locator('.hill-error').waitFor({ state: 'visible' });
+    assert.ok(await hill.locator('.scene-still').evaluate(img => img.naturalWidth > 0));
+    await hill.getByRole('button', { name: /重试 3D/ }).click();
+    await idle.waitFor();
+    assert.equal(await hill.getAttribute('data-state'), 'ready');
     await scene.locator('canvas').evaluate(canvas => canvas.dispatchEvent(new Event('webglcontextlost')));
     await hill.locator('.hill-error').waitFor({ state: 'visible' });
     assert.equal(await hill.locator('iframe').count(), 0);
@@ -465,6 +479,10 @@ const assert = require('node:assert/strict');
     await idle.waitFor();
     assert.ok(await atrium.isVisible());
     await navHidden();
+    for (const name of ['aureum-museum', 'luminous-atrium', 'bloom-signal']) {
+      assert.equal(requests.filter(url => url.includes(name)).length, 1, name + ' should reuse its document');
+    }
+    assert.equal(workers.filter(url => url.startsWith('blob:')).length, 1);
   } finally {
     await browser.close();
   }

@@ -19,7 +19,7 @@
 
 以下用虚构的 `mist` 场景示范。将选择器、文件名和取值范围换成作品里的实际值。
 
-1. 将作品放进 `assets/about/misty-valley.html`。保留原件里的渲染和输入逻辑。先核对脚本数量、资源地址、画布、首帧信号、镜头复位方法，以及原设置控件的事件绑定方式。页面在沙箱内运行，相对资源地址会以生成后的 `/scenes/` 为基准。
+1. 将作品放进 `assets/about/misty-valley.html`。保留原件里的渲染和输入逻辑。先核对脚本数量、资源地址、画布、首帧信号、镜头复位方法，以及原设置控件的事件绑定方式。浏览器以 Blob 地址在沙箱内运行场景，贴图等资源应内嵌，不能依赖相对路径。可将无界面的场景截图放在 `assets/about/mist-scene.webp`，加载失败时会提供静态预览与重试按钮。
 2. 在 `about-scenes.html` 的 `$landscapes` 中按展示顺序插入一项。每项使用唯一的 `id` 和 `slug`。模板自动生成 `#mist-scene`、带指纹的地址和重试按钮。上一场、下一场由 DOM 顺序循环计算。
 
    ```go-html-template
@@ -54,6 +54,9 @@
 
 ## 首帧和转场
 
+- **本地动画**。[转场控制器](assets/js/about-flight.js) 在同一页内复用一个 Worker，[燕子绘制程序](assets/js/about-swallow.js) 随页面提供，轨迹积分和网点绘制都在设备上完成。浏览器不支持离屏画布时使用本地 Canvas，减弱动态效果时只画静态燕子。
+- **复用场景**。父页按需读取 `/scenes/<slug>.html?v=<内容指纹>`，保留本页访问过的文档 Blob。切走时取消未完成的请求，回访时重新创建沙箱和 WebGL 上下文，复用已下载的文档。首次下载或首帧报错时自动重试一次。后台标签页暂停超时判断。
+
 - **普通单模块**。当前通用模板假设源文件只有一个精确的 `<script type="module">` 和一个 `</script>`，有明确的 `</head>`、`</body>`，执行时能找到画布。模块经 `bootScene` 包装，首次成功执行传入的 `requestAnimationFrame` 回调后报告就绪。确认这一次调用确实画出了有效场景。
 - **普通脚本与异步资源**。花与信号灯使用单个经典 `<script>`，在内嵌贴图解码后才发起首帧。初始化异常通过 `failScene` 回到重试界面。它的风力与三个时段复用原事件，右键平移由 [场景适配器](themes/brutalism/layouts/partials/about-bloom.html) 计算，复用场景原有相机阻尼。原作没有播放键，左侧工具栏会自动收起该按钮。
 - **特殊渲染循环**。遇到多个脚本、静态 import、顶层 await、异步创建画布或引擎接管帧调度，先为该场景单独处理注入。避免通用替换误改其他脚本。秋日湖畔适配了 Three.js 的帧调度，微光庭院用 [专属适配器](themes/brutalism/layouts/partials/about-atrium.html) 观察真实就绪状态。替换压缩代码片段前用 `strings.Count` 和 `errorf` 验证只命中一次。
@@ -76,7 +79,7 @@
 
 日常构建直接使用已入库的场景和材质。只有替换原作时才运行 `python3 scripts/import-aureum.py /path/to/AUREUM_Museum_Interactive.html`。脚本保留原作 React 控件、响应式布局、渲染和天气物理，生成 `assets/about/aureum-museum.html` 和 `assets/about/aureum/*.jpg`。不要手改生成件。原件更新时核对脚本匹配位置及材质顺序，并检查 Pages 文件大小限制。
 
-[资源模板](themes/brutalism/layouts/partials/about-museum.html) 把七张原图分别打包成带指纹的脚本，避免在沙箱里使用跨域 WebGL 纹理。只在进入博物馆时请求。[博物馆适配器](assets/js/about-museum.js) 在原作绘制首帧并挂载工具栏后报告成功。
+[资源模板](themes/brutalism/layouts/partials/about-museum.html) 在构建时以原分辨率重新压缩七张材质并内嵌到博物馆文档，避免每次重建沙箱都下载材质。[博物馆适配器](assets/js/about-museum.js) 在原作绘制首帧并挂载工具栏后报告成功。
 
 **博物馆沿用原作布局。** 不注入通用 `about-scene-ui.html`，也不重复显示父页工具栏。左侧依次是设置、镜头预设、镜头复位、全屏和自动环绕。中间保留时段、天气和屋顶按钮。三个独立弹窗、二级面板、触摸和键盘操作均由原作管理。[样式覆盖](themes/brutalism/assets/css/about-museum.css) 只调整明暗材质、字体、选中状态和博客菜单所需的避让。窄屏保留原作的上下两排。
 

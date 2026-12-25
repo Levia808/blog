@@ -164,7 +164,17 @@
   const edge = document.querySelector('.scene-nav-edge');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let current = fruit;
-  let frame, loadTimer;
+  // Keep the self-contained scene documents, never their WebGL contexts.
+  const documents = new Map();
+  let frame, loadTimer, download, retried;
+  function watchLoad() {
+    if (!frame || current.dataset.state !== 'loading') return;
+    clearTimeout(loadTimer);
+    if (document.hidden) return;
+    const large = ['atrium-scene', 'museum-scene'].includes(current.id);
+    loadTimer = setTimeout(() => frameFailed('timeout'), large ? 120000 : 30000);
+  }
+  document.addEventListener('visibilitychange', watchLoad);
 
   function hideNavigation() {
     document.body.classList.remove('scene-nav-open');
@@ -185,31 +195,64 @@
   function closeFrame() {
     hideNavigation();
     clearTimeout(loadTimer);
+    download?.abort();
+    download = null;
     if (current.id === 'museum-scene') toolbar.dismiss();
     frame?.remove();
     frame = null;
     current.dataset.state = 'loading';
   }
-  function frameFailed() {
+  function frameFailed(reason) {
+    const retry = phase === 'loading' && !retried && reason !== 'timeout' && reason !== 'unsupported';
     closeFrame();
+    if (retry) {
+      retried = true;
+      loadTimer = setTimeout(openFrame, 350);
+      return;
+    }
+    const src = current.dataset.src;
+    if (documents.has(src)) {
+      URL.revokeObjectURL(documents.get(src));
+      documents.delete(src);
+    }
     current.dataset.state = 'error';
     toolbar.dismiss();
     if (phase === 'loading' || phase === 'ready') reveal(180);
   }
-  function openFrame() {
-    frame = document.createElement('iframe');
-    frame.title = current.dataset.title;
-    frame.setAttribute('sandbox', 'allow-scripts');
-    if (current.id === 'museum-scene') frame.sandbox.add('allow-downloads');
-    frame.allowFullscreen = true;
-    frame.src = current.dataset.src;
-    current.prepend(frame);
-    // Allow more time for scenes with large material and geometry payloads.
-    loadTimer = setTimeout(frameFailed, ['atrium-scene', 'museum-scene'].includes(current.id) ? 120000 : 30000);
+  async function openFrame() {
+    const scene = current, src = scene.dataset.src;
+    const active = frame = document.createElement('iframe');
+    active.title = scene.dataset.title;
+    active.setAttribute('sandbox', 'allow-scripts');
+    if (scene.id === 'museum-scene') active.sandbox.add('allow-downloads');
+    active.allowFullscreen = true;
+    scene.prepend(active);
+    watchLoad();
+    try {
+      if (!documents.has(src)) {
+        download = new AbortController();
+        const response = await fetch(src, {
+          signal: download.signal, cache: retried ? 'reload' : 'force-cache', mode: 'same-origin'
+        });
+        if (!response.ok || !/^text\/html\b/i.test(response.headers.get('content-type') || '')) {
+          throw Error('Scene HTTP ' + response.status);
+        }
+        const file = await response.blob();
+        if (active !== frame) return;
+        download = null;
+        documents.set(src, URL.createObjectURL(file));
+      }
+      active.src = documents.get(src) + '#' + src.split('/').pop();
+      watchLoad();
+    } catch (error) {
+      if (active !== frame) return;
+      console.warn(scene.id, error);
+      frameFailed('download');
+    }
   }
   window.addEventListener('message', event => {
     if (!frame || event.source !== frame.contentWindow) return;
-    if (event.data === 'about-scene:error') frameFailed();
+    if (event.data === 'about-scene:error') frameFailed('render');
     if (event.data === 'about-scene:ready') {
       clearTimeout(loadTimer);
       current.dataset.state = 'ready';
@@ -220,8 +263,11 @@
   });
   const flight = document.querySelector('.scene-flight');
   const veil = flight.querySelector('.scene-veil');
-  const animator = import('{{ (resources.Get "js/about-swallow.js" | minify | fingerprint).RelPermalink }}')
-    .catch(() => null);
+  function flightRenderer() {
+    {{ (resources.Get "js/about-swallow.js").Content | safeJS }}
+    return animate;
+  }
+  {{ (resources.Get "js/about-flight.js").Content | safeJS }}
   let target = fruit, phase = 'idle', fade, bird;
   onAppleReady = () => {
     if (current !== fruit) return;
@@ -267,6 +313,7 @@
   }
 
   function switchScene() {
+    const manualRetry = current === target && current.dataset.state === 'error';
     current.hidden = true;
     if (current !== fruit) closeFrame();
     else if (apple.autoRotate) apple.autoRotate = false;
@@ -275,7 +322,9 @@
     current.hidden = false;
     phase = 'loading';
     if (current !== fruit) {
-      openFrame();
+      retried = manualRetry;
+      if (probe || manualRetry) openFrame();
+      else frameFailed('unsupported');
     } else if (apple.loaded && !apple.hidden) {
       resetView();
       apple.resetTurntableRotation();
@@ -305,12 +354,8 @@
     controls.setAttribute('aria-busy', 'true');
     flight.hidden = false;
     bird?.stop();
-    bird = null;
-    animator.then(module => {
-      if (!module || (phase !== 'cover' && phase !== 'loading') || bird) return;
-      bird = module.startSwallow(flight, reduced, duration => {
-        if (phase === 'ready') reveal(duration);
-      });
+    bird = startSwallow(flight, reduced, duration => {
+      if (phase === 'ready') reveal(duration);
     });
     shade(1, 240, switchScene);
   }

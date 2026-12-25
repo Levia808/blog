@@ -1,12 +1,11 @@
-{{/* A sandboxed iframe has an opaque origin. Classic scripts keep the original
-     texture bytes usable by WebGL without CORS or same-origin permissions. */}}
-<script>window.museumMaps = {};</script>
-{{- range resources.Match "about/aureum/*.jpg" -}}
-  {{- $name := path.BaseName .Name -}}
-  {{- $data := printf "window.museumMaps[%q]='data:image/jpeg;base64,%s';" $name (base64Encode .Content) -}}
-  {{- $asset := resources.FromString (printf "scenes/aureum/%s.js" $name) $data | fingerprint -}}
-  <script defer src="{{ $asset.RelPermalink }}"></script>
-{{- end }}
+{{/* Keep each scene self-contained so a return visit needs no new sandbox requests. */}}
+<script>
+  window.museumMaps = {};
+  {{- range resources.Match "about/aureum/*.jpg" }}
+    {{- $map := .Process "jpg q93" -}}
+    {{ printf "window.museumMaps[%q]='data:image/jpeg;base64,%s';" (path.BaseName .Name) (base64Encode $map.Content) | safeJS }}
+  {{- end }}
+</script>
 <style>{{ (resources.Get "css/about-museum.css" | minify).Content | safeCSS }}</style>
 <script>{{ (resources.Get "js/about-museum-performance.js").Content | safeJS }}</script>
 <script>{{ (resources.Get "js/about-museum.js").Content | safeJS }}</script>

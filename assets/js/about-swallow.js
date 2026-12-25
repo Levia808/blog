@@ -1,6 +1,6 @@
 // The rig paints a small greyscale light map. Only its sampled dots reach the page.
 function swallowArtist(surface) {
-  const size = 320;
+  const size = 256;
   const canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(size, size) : document.createElement('canvas');
   canvas.width = canvas.height = size;
   const view = surface.getContext('2d', { desynchronized: true });
@@ -342,8 +342,9 @@ function route(edge) {
       angle += h * at(angle + .5 * h * at(angle).rate).rate;
     }
     const pose = at(angle);
-    if (!outbound && ready && angle > 5.94 && cos(angle) > .94) {
-      outbound = extension(angle, -edge);
+    // Take the next tangent in either direction instead of waiting a full lap.
+    if (!outbound && ready && angle >= 0 && Math.abs(cos(angle)) > .91) {
+      outbound = extension(angle, pose.forward[0] < 0 ? -edge : edge);
       // Integrate ds/v along the actual departing arc to time the fade.
       const step = (outbound.end - angle) / 32;
       let duration = 0;
@@ -405,7 +406,7 @@ function animate(surface, departing) {
   }
   function paint(time) {
     frame = 0;
-    const dt = last ? Math.min(.05, (time - last) / 1000) : 0;
+    const dt = last ? Math.min(.08, (time - last) / 1000) : 0;
     last = time;
     const { departure, finished } = tick(dt, view);
     if (departure && !sent) {
@@ -432,62 +433,14 @@ function animate(surface, departing) {
 }
 
 if (typeof document === 'undefined') {
+  let update;
   self.onmessage = ({ data }) => {
-    const update = animate(data, duration => self.postMessage(duration));
-    self.onmessage = event => update(event.data);
-  };
-}
-
-export function startSwallow(layer, reduced, departing) {
-  let canvas = document.createElement('canvas');
-  layer.append(canvas);
-  let update, worker, ready = false, stopped = false;
-  function sync() {
-    if (stopped) return;
-    const w = layer.clientWidth, h = layer.clientHeight;
-    const density = Math.min(2, Math.max(1, devicePixelRatio), Math.sqrt(2200000 / (w * h)));
-    update({ w, h, density, ready, hidden: document.hidden, reduced: reduced.matches, dark: document.documentElement.dataset.theme === 'dark' });
-  }
-  function fallback() {
-    if (stopped) return;
-    worker?.terminate();
-    worker = null;
-    const replacement = document.createElement('canvas');
-    canvas.replaceWith(replacement);
-    canvas = replacement;
-    update = animate(canvas, departing);
-    sync();
-  }
-  if (canvas.transferControlToOffscreen && window.Worker && !reduced.matches) {
-    try {
-      worker = new Worker(import.meta.url, { type: 'module' });
-      worker.onmessage = event => departing(event.data);
-      worker.onerror = fallback;
-      const surface = canvas.transferControlToOffscreen();
-      worker.postMessage(surface, [surface]);
-      update = data => worker.postMessage(data);
-    } catch { fallback(); }
-  } else {
-    update = animate(canvas, departing);
-  }
-  const resize = new ResizeObserver(sync);
-  resize.observe(layer);
-  const theme = new MutationObserver(sync);
-  theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
-  reduced.addEventListener('change', sync);
-  document.addEventListener('visibilitychange', sync);
-  sync();
-  return {
-    ready() { ready = true; sync(); },
-    stop() {
-      stopped = true;
-      resize.disconnect();
-      theme.disconnect();
-      reduced.removeEventListener('change', sync);
-      document.removeEventListener('visibilitychange', sync);
-      if (worker) worker.terminate();
-      else update(null);
-      canvas.remove();
+    if (data?.surface) {
+      const { surface, id } = data;
+      update = animate(surface, duration => self.postMessage({ id, duration }));
+    } else {
+      update?.(data);
+      if (!data) update = null;
     }
   };
 }
