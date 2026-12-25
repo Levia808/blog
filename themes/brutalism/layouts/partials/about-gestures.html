@@ -1,0 +1,29 @@
+{{/* Browser gestures are handled separately in the host and each sandbox. */}}
+<style>
+  html, body { overscroll-behavior: none; }
+  {{ . | safeCSS }} {
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+</style>
+<script>
+  (() => {
+    const surface = '{{ . }}';
+    const capture = { capture: true, passive: false };
+    function preventNative(event) {
+      if (event.cancelable && event.target.matches?.(surface)) event.preventDefault();
+    }
+    // Leave Pointer Events and wheel propagation intact for the camera controls.
+    // Cancelling secondary pointerdown also suppresses compatibility mouse drags.
+    window.addEventListener('pointerdown', event => {
+      if (event.button === 1 || event.button === 2) preventNative(event);
+    }, capture);
+    for (const type of ['touchmove', 'gesturestart', 'gesturechange', 'gestureend',
+                        'wheel', 'dragstart', 'selectstart', 'auxclick']) {
+      window.addEventListener(type, preventNative, capture);
+    }
+  })();
+</script>
