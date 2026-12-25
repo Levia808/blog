@@ -855,6 +855,218 @@
       "relatedArticles": [],
       "favorite": false,
       "watchedAt": null
+    },
+    {
+      "id": "tmdb-37257",
+      "kind": "movie",
+      "tmdbId": "37257",
+      "imdbId": "tt0051201",
+      "title": "控方证人",
+      "originalTitle": "Witness for the Prosecution",
+      "englishTitle": "Witness for the Prosecution",
+      "alternativeTitles": [
+        "Testimone d'accusa",
+        "Testigo de cargo",
+        "Témoin à charge",
+        "Testemunha de Acusação",
+        "控方证人",
+        "情妇",
+        "Bezwarend getuige",
+        "Свидетел на обвинението",
+        "Anklagerens vidne",
+        "Todistaja",
+        "情婦",
+        "Μάρτυρας Κατηγορίας",
+        "Åklagarens vittne",
+        "검찰 측의 증인",
+        "검찰 측 증인",
+        "검찰측 증인",
+        "A vád tanúja",
+        "정부",
+        "شاهدی برای تعقیب",
+        "Zeugin der Anklage",
+        "Свидетель обвинения",
+        "Svědek obžaloby",
+        "Beklenmeyen Şahit",
+        "Μάρτυς Κατηγορίας",
+        "Świadek oskarżenia",
+        "עד התביעה",
+        "Свідок обвинувачення",
+        "雄才偉略",
+        "Martorul acuzării",
+        "الشاهد للادعاء"
+      ],
+      "year": 1957,
+      "releaseDate": "1957-12-17",
+      "runtime": 116,
+      "genres": [
+        "剧情",
+        "悬疑",
+        "犯罪"
+      ],
+      "countries": [
+        "United States"
+      ],
+      "originalLanguage": "en",
+      "overview": "本片改编自阿加莎·克里斯蒂同名小说。 伦敦著名刑案辩护律师韦菲爵士接受了心脏病治疗，但是身体依旧虚弱，第一天回家休养，护士一直严厉监督他服药，并杜绝烟酒。管家为了便于上楼，还专门为他修了电梯。但是，种种关心照顾，对于这位桀骜不驯、牙尖嘴利的大律师根本不起作用，反倒是一纸诉状令他倍感兴奋。律师梅休和当事人沃尔登门拜访，请他出山打官司。原来，沃尔结识了富婆，两人相见甚欢，虽然仆人对他发明的打蛋器充满鄙夷，但是富婆却对他充满爱意，甚至为他修改了遗嘱，把8万英镑留给了他。然而，富婆却惨遭毒手。于是，沃尔成为警方的头号嫌疑犯。他的唯一证人是妻子克里斯汀，然而后者登门时的冷漠与淡定，令韦菲爵士怀疑这其中另有隐情。在扑朔迷离的案件背后，隐藏着一个个环环相扣、不可告人的秘密……",
+      "tagline": "我们时代最激动人心的娱乐盛宴！",
+      "companies": [
+        "Edward Small Productions"
+      ],
+      "director": [
+        "比利·怀尔德"
+      ],
+      "credits": {
+        "writers": [
+          "哈里·库尔尼茨",
+          "比利·怀尔德"
+        ],
+        "cinematographers": [
+          "Russell Harlan"
+        ],
+        "editors": [
+          "Daniel Mandell"
+        ],
+        "composers": [
+          "Matty Malneck"
+        ],
+        "cast": [
+          {
+            "name": "泰隆·鲍华",
+            "character": "Leonard Vole"
+          },
+          {
+            "name": "玛琳·黛德丽",
+            "character": "Christine"
+          },
+          {
+            "name": "查尔斯·劳顿",
+            "character": "Sir Wilfrid"
+          },
+          {
+            "name": "爱尔莎·兰切斯特",
+            "character": "Miss Plimsoll"
+          },
+          {
+            "name": "约翰·威廉姆斯",
+            "character": "Brogan-Moore"
+          },
+          {
+            "name": "亨利·丹尼尔",
+            "character": "Mayhew"
+          },
+          {
+            "name": "伊恩·沃尔夫",
+            "character": "Carter"
+          },
+          {
+            "name": "托林·撒切尔",
+            "character": "Mr. Myers"
+          },
+          {
+            "name": "诺玛·瓦尔登",
+            "character": "Mrs. French"
+          },
+          {
+            "name": "Una O'Connor",
+            "character": "Janet"
+          },
+          {
+            "name": "Francis Compton",
+            "character": "Judge"
+          },
+          {
+            "name": "Philip Tonge",
+            "character": "Inspector Hearne"
+          },
+          {
+            "name": "Ruta Lee",
+            "character": "Diana"
+          },
+          {
+            "name": "Patrick Aherne",
+            "character": "Court Officer (uncredited)"
+          },
+          {
+            "name": "Walter Bacon",
+            "character": "Bar Patron (uncredited)"
+          },
+          {
+            "name": "埃迪·贝克",
+            "character": "Courtroom Spectator (uncredited)"
+          }
+        ]
+      },
+      "ratings": [
+        {
+          "provider": "tmdb",
+          "value": 8.205,
+          "scale": 10,
+          "voteCount": 1848,
+          "sourceUrl": "https://www.themoviedb.org/movie/37257",
+          "fetchedAt": "2026-12-25T15:20:01.761Z"
+        }
+      ],
+      "links": [
+        {
+          "label": "TMDB",
+          "url": "https://www.themoviedb.org/movie/37257"
+        },
+        {
+          "label": "IMDb",
+          "url": "https://www.imdb.com/title/tt0051201/"
+        }
+      ],
+      "trailers": [],
+      "cover": "/media/media/perception-films/tmdb-37257/32e551298b26335b99f58362de84cc45f200b9704e22bd3b259e41ac3595d07e.webp",
+      "visual": {
+        "medium": "vhs",
+        "wearIntensity": 0.12,
+        "spineColor": "#ae926f",
+        "textColor": "#0b0b0b",
+        "posters": {
+          "front": {
+            "assetId": "32e551298b26335b99f58362de84cc45f200b9704e22bd3b259e41ac3595d07e",
+            "sourceId": "p-d4611f04bf37364462679c43050542766adc2531ed299e1fbff48d92acb331eb",
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": "/media/media/perception-films/tmdb-37257/32e551298b26335b99f58362de84cc45f200b9704e22bd3b259e41ac3595d07e.webp",
+            "credit": "TMDB",
+            "reviewed": true,
+            "contentHash": "d4bc2fc340f357125bb15f71101259429674ac8a489f480d3a98ed0e81591f94"
+          },
+          "back": {
+            "assetId": "5991e1ec0fdc8cba17680675cd0dbdd928b777da9cbac30cf3317954db2253d5",
+            "sourceId": "p-25b0db3891be8d3bf557e3d76b0cc8027564b2ffcdab48dd536005cd5820d412",
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": "/media/media/perception-films/tmdb-37257/5991e1ec0fdc8cba17680675cd0dbdd928b777da9cbac30cf3317954db2253d5.webp",
+            "credit": "TMDB",
+            "reviewed": true,
+            "contentHash": "2cbfd395dd0e2c7a0ba937071be69da49d4074906d4fa5f63bc7149eaba1e46e"
+          }
+        }
+      },
+      "addedAt": "2026-12-25T15:20:20.242Z",
+      "hidden": false,
+      "fieldLocks": {},
+      "importSource": "tmdb",
+      "note": "",
+      "detail": "",
+      "backdrops": [],
+      "relatedArticles": [],
+      "favorite": false,
+      "watchedAt": null
     }
   ]
 }
