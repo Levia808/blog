@@ -78,3 +78,16 @@ menu:
     - name: 关于
       url: about/
       weight: 30
+
+# Share the standalone note renderer without publishing its demo or tests.
+module:
+  mounts:
+    - source: static
+      target: static
+    - source: sticky-note
+      target: static/sticky-note
+      files:
+        - "vendor/**"
+        - "note.js"
+        - "paper3d.js"
+        - "bin.js"

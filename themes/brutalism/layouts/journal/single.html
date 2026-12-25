@@ -11,5 +11,10 @@
 </head>
 <body class="fj-standalone">
   <main>{{ .Params.bodyHTML | safeHTML }}</main>
+  {{ partial "blog-notes.html" . }}
+  {{ if or hugo.IsServer (eq site.Params.stickyNotesBackend "supabase") }}
+  <script defer src="{{ "vendor/pinned/supabase-2.120.0.min.js" | relURL }}"></script>
+  <script defer src="{{ "js/supabase.js" | relURL }}"></script>
+  {{ end }}
 </body>
 </html>

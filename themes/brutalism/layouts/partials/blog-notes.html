@@ -1,0 +1,11 @@
+{{- $mode := "menu" -}}
+{{- if eq .Layout "admin" -}}
+  {{- $mode = "menu" -}}
+{{- else if hugo.IsServer -}}
+  {{- $mode = "local" -}}
+{{- else if eq site.Params.stickyNotesBackend "supabase" -}}
+  {{- $mode = "supabase" -}}
+{{- end -}}
+<script src="{{ "vendor/floating-ui.min.js" | relURL }}"></script>
+<script src="{{ "js/blog-menu.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/blog-menu.js" "static/js/blog-menu.js" }}" data-home="{{ "" | relLangURL }}"></script>
+<script src="{{ "js/blog-notes.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/blog-notes.js" "static/js/blog-notes.js" }}" data-mode="{{ $mode }}" data-page="{{ .RelPermalink }}" data-home="{{ "" | relLangURL }}"></script>

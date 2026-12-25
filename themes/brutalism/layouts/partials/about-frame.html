@@ -1,4 +1,12 @@
 <script>
+  // These sandboxed, first-party scenes cannot access the parent DOM.
+  if (window !== parent) {
+    window.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      parent.postMessage({type:'about-scene:menu',x:event.clientX,y:event.clientY}, '*');
+    }, true);
+    window.addEventListener('pointerdown', () => parent.postMessage('about-scene:dismiss-menu', '*'), true);
+  }
   // Give the GPU back to the flight once the first scene frame has been painted.
   let holdingScene = window !== parent;
   window.addEventListener('message', event => {
