@@ -4,7 +4,7 @@
   'use strict';
   const vertex = `
     attribute vec2 uv;
-    uniform float pull, edge, across, lift, tip, roll, pitch, yaw;
+    uniform float pull, edge, across, lift, tip, roll, pitch, yaw, landing;
     varying vec2 st;
     varying vec3 normal;
     varying float occlusion;
@@ -35,6 +35,13 @@
       float lengthOnRoll = .045+(.405-.071*dist*dist)*pow(amount,.82);
       float d = dot(t-vec2(across,1.),axis)+lengthOnRoll;
       p = curl(p,axis,d,.112+.021*dist*dist,2.74*sqrt(amount));
+
+      // The adhesive lands first. The rest unrolls without stretching the ink.
+      if(landing>0.) {
+        float flex=landing*(1.-smoothstep(0.,.45,amount));
+        p=curl(p,vec2(0.,1.),t.y-.14,.47/max(flex,.001),1.06*flex);
+        p.y-=.055*smoothstep(.55,1.,flex);
+      }
 
       // The free end follows the glued edge with its own flexural mode.
       float bend = .54*tip + .30*pitch;
@@ -140,7 +147,7 @@
 
   const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
   // Damped bending modes. Reflect a fraction of the normal velocity at contact.
-  function spring(frequency,damping,restitution=0) {
+  function spring(frequency,damping,restitution=0,minRebound=0) {
     let value=0, speed=0;
     return {
       get value(){return value},
@@ -149,7 +156,11 @@
       step(dt) {
         speed+=(frequency*frequency*(this.target-value)-2*damping*frequency*speed)*dt;
         value+=speed*dt;
-        if(restitution && value<0) {value=0;speed*=-restitution}
+        if(restitution && value<0) {
+          value=0;
+          speed*=-restitution;
+          if(speed<minRebound) speed=0;
+        }
         if(!this.active) {value=this.target;speed=0}
       },
       set(n){value=this.target=n;speed=0},
@@ -157,7 +168,7 @@
     };
   }
 
-  window.createPaperSurface=function(sheet,tile) {
+  window.createPaperSurface=function(sheet,tile,onPrinted) {
     const canvas=document.createElement('canvas');
     canvas.className='paper3d';
     canvas.setAttribute('aria-hidden','true');
@@ -181,7 +192,9 @@
 
     const pull=spring(20,.51,.36), edge=spring(19,.57,.28), lift=spring(26,.76,.14);
     const tip=spring(18,.36,.47), roll=spring(18,.48), pitch=spring(20,.5), yaw=spring(16,.48);
-    const modes={pull,edge,lift,tip,roll,pitch,yaw};
+    // Stop at contact once the next rebound would move the edge less than a pixel.
+    const landing=spring(12,.14,.76,.85);
+    const modes={pull,edge,lift,tip,roll,pitch,yaw,landing};
     const all=Object.values(modes);
     let across=.5, frame=0, last=0, vx=0, vy=0, color, settings, disposed=false;
     const cat=new Image();
@@ -190,7 +203,7 @@
     svg.setAttribute('width','664');
     svg.setAttribute('height','476');
     svg.removeAttribute('hidden');
-    cat.onload=()=>{if(!disposed && settings?.cat && !sheet.hidden) upload()};
+    cat.onload=cat.onerror=()=>{if(!disposed && settings?.cat && !sheet.hidden) upload()};
     const drawing=svg.outerHTML.replaceAll('currentColor','#282621');
 
     function upload() {
@@ -198,6 +211,7 @@
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,printMaster(sheet,settings,cat));
       gl.generateMipmap(gl.TEXTURE_2D);
       render();
+      if(!settings.cat || cat.complete) onPrinted(settings);
     }
     function render(){
       const uniforms={across,printMap:texture,pulpMap:pulp,paper:color};
@@ -205,7 +219,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       NoteGL.setUniforms(program,uniforms);
       NoteGL.drawBufferInfo(gl,buffers);
-      const depth=lift.value+.52*pull.value+.24*tip.value;
+      const depth=lift.value+.52*pull.value+.24*tip.value+.86*landing.value;
       canvas.style.filter=`drop-shadow(0 1px 1px rgba(46,32,13,${.17*(1-Math.min(1,depth))})) drop-shadow(${2+depth*6}px ${6+depth*16}px ${5+depth*10}px rgba(42,28,12,.23))`;
     }
     function tick(now) {
@@ -258,6 +272,12 @@
         swatch.fillRect(0,0,1,1);
         color=Array.from(swatch.getImageData(0,0,1,1).data.slice(0,3),n=>n/255);
         upload();
+      },
+      land(){
+        landing.set(1);
+        landing.target=0;
+        render();
+        wake();
       },
       grip(at){across=clamp(at,0,1)},
       peel(progress){

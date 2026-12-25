@@ -8,4 +8,9 @@
 {{- end -}}
 <script src="{{ "vendor/floating-ui.min.js" | relURL }}"></script>
 <script src="{{ "js/blog-menu.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/blog-menu.js" "static/js/blog-menu.js" }}" data-home="{{ "" | relLangURL }}"></script>
-<script src="{{ "js/blog-notes.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/blog-notes.js" "static/js/blog-notes.js" }}" data-mode="{{ $mode }}" data-page="{{ .RelPermalink }}" data-home="{{ "" | relLangURL }}"></script>
+{{/* The loader forwards its query string to the renderer and the WebGL surface. */}}
+{{- $notesVersion := "" -}}
+{{- range slice "static/js/blog-notes.js" "sticky-note/note.js" "sticky-note/paper3d.js" -}}
+  {{- $notesVersion = print $notesVersion (partialCached "asset-version.html" . .) -}}
+{{- end -}}
+<script src="{{ "js/blog-notes.js" | relURL }}?v={{ crypto.SHA256 $notesVersion }}" data-mode="{{ $mode }}" data-page="{{ .RelPermalink }}" data-home="{{ "" | relLangURL }}"></script>

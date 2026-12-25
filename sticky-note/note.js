@@ -275,6 +275,7 @@
         cursor:default; pointer-events:auto; outline:none; container-type:inline-size;
         color:#282621; text-align:center;
       }
+      .sheet.pending { visibility:hidden }
       .sheet:focus-visible { outline:3px solid #4984ce; outline-offset:8px }
       .sheet .grip {
         position:absolute; bottom:0; inset-inline:0; height:32%;
@@ -357,7 +358,7 @@
       .sheet.spatial::before,.sheet.spatial::after { display:none }
       .sheet.spatial .grip { z-index:1 }
     </style>
-    <div class="sheet" role="button" tabindex="0" aria-roledescription="便利贴" aria-describedby="help">
+    <div class="sheet pending" role="button" tabindex="0" aria-roledescription="便利贴" aria-describedby="help">
       <div class="paper" aria-hidden="true">
         <div class="peel-top">
           <div class="ink">
@@ -397,7 +398,7 @@
     let surface;
     const spatial=()=>surface?.valid && !reduce.matches;
     function selectRenderer() {
-      if(!reduce.matches && !surface && window.NoteGL) surface=window.createPaperSurface?.(sheet,tile);
+      if(!reduce.matches && !surface && window.NoteGL) surface=window.createPaperSurface?.(sheet,tile,reveal);
       sheet.classList.toggle('spatial',!!spatial());
     }
     selectRenderer();
@@ -444,9 +445,30 @@
       }
       step(start);
     }
+    // The hidden sheet keeps its layout for measuring ink, but cannot take clicks or focus.
+    function reveal(printed) {
+      if(printed!==config || !sheet.classList.contains('pending')) return;
+      sheet.classList.remove('pending');
+      sheet.animate({opacity:[0,1]},{duration:reduce.matches?120:240,easing:'ease-out'});
+      if(reduce.matches) return;
+      if(spatial()) surface.land();
+      else {
+        // Keep the same top-edge hinge when WebGL is unavailable.
+        const start=performance.now();
+        function settle(now) {
+          const t=clamp((now-start)/650,0,1);
+          lift=(1-t)**2*Math.abs(Math.cos(t*7.5));
+          foldY=.095+.32*lift;
+          draw();
+          if(t<1) frame=requestAnimationFrame(settle);
+        }
+        settle(start);
+      }
+    }
     const handwriting=$('.handwriting');
     let inkKey, activeFont;
     function fit() {
+      if(sheet.classList.contains('pending') && activeFont.status==='loading') return;
       const text = $('.message'), sig = $('.signature');
       const box = $('.content');
       const scale=(config.font_scale ?? 100)/100;
@@ -492,6 +514,7 @@
       const back=$('.peel-top .ink').cloneNode(true);
       back.querySelector('.handwriting').getContext('2d').drawImage(handwriting,0,0);
       $('.peel-back').prepend(back);
+      reveal(config);
     }
     function layout(reset=false) {
       if(removed || dropping) return;
@@ -524,9 +547,11 @@
         sheet.style.setProperty('--note-font',face.family);
         sheet.dataset.font=config.font_id;
         // A slower request for an earlier selection must never overwrite the active ink.
-        if(face.status!=='loaded') face.load().then(()=>{
+        if(face.status!=='loaded') face.load().catch(()=>{
+          console.warn(name+'加载失败，使用系统字体替代');
+        }).then(()=>{
           if(activeFont===face && host.isConnected && !removed && !dropping) fit();
-        },()=>console.warn(name+'加载失败，使用系统字体替代'));
+        });
       }
       removed = sheet.hidden = false;
       sheet.style.setProperty('--color',config.color);

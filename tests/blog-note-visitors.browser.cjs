@@ -147,7 +147,25 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
     assert(Math.abs((await center(sheet(guest)))[0]-430)<2);
     await drag();
     await undo.waitFor();
-    await guest.reload();await sheet(guest).waitFor();
+    // Hold the handwriting request to catch blank paper or a fallback-font flash.
+    const fontRequest=Promise.withResolvers();
+    await guest.route('**/xihuan.woff2',route=>fontRequest.resolve(route),{times:1});
+    await guest.reload({waitUntil:'domcontentloaded'});
+    await sheet(guest).waitFor({state:'attached'});
+    assert(await sheet(guest).isHidden());
+    await sheet(guest).evaluate(el=>{
+      window.appearance=new Promise(resolve=>{
+        const observer=new MutationObserver(()=>{
+          if(getComputedStyle(el).visibility==='hidden') return;
+          observer.disconnect();
+          resolve(el.getAnimations().some(a=>a.effect.getKeyframes()[0].opacity==='0'));
+        });
+        observer.observe(el,{attributes:true,attributeFilter:['class']});
+      });
+    });
+    await (await fontRequest.promise).continue();
+    await sheet(guest).waitFor();
+    assert(await guest.evaluate(()=>window.appearance),'paper fades in once ink is ready');
     assert.deepEqual(await center(sheet(guest)),[x,y]);
     const cd=await phone.context().newCDPSession(phone);
     const touch=(type,x,y)=>cd.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y}]});
