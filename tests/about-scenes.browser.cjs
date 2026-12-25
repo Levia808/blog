@@ -461,12 +461,30 @@ const assert = require('node:assert/strict');
     await engine.waitForFunction(() => JSON.parse(document.querySelector('canvas.scene').dataset.stats).reveal < .01);
     await next.click();
     await idle.waitFor();
+    const blossom = page.frameLocator('#blossom-scene iframe');
+    await playButton('暂停场景动态').click();
+    await blossom.locator('canvas[data-paused]').waitFor();
+    const species = await openPanel(blossom);
+    await checkPanel(species);
+    assert.equal(await species.locator('[data-chosen]').textContent(), '玫瑰');
+    for (const name of ['牡丹', '大丽花', '玫瑰']) {
+      await species.getByRole('button', { name, exact: true }).click();
+      await blossom.locator('canvas[aria-label*="' + name + '"]').waitFor();
+      assert.equal(await species.locator('[data-chosen]').textContent(), name);
+    }
+    await playButton('播放场景动态').click();
+    await blossom.locator('canvas:not([data-paused])').waitFor();
+    await next.click();
+    await idle.waitFor();
     await navShown();
     await checkGlass(tools);
     assert.ok(await fruit.isVisible());
     await playback.waitFor({ state: 'hidden' });
     assert.deepEqual(await tools.boundingBox(), toolsBox);
     assert.equal(await page.locator('.about-scene iframe').count(), 0);
+    await previous.click();
+    await idle.waitFor();
+    assert.equal(await page.locator('#blossom-scene').getAttribute('data-state'), 'ready');
     await previous.click();
     await idle.waitFor();
     assert.equal(await museum.getAttribute('data-state'), 'ready');
@@ -479,7 +497,7 @@ const assert = require('node:assert/strict');
     await idle.waitFor();
     assert.ok(await atrium.isVisible());
     await navHidden();
-    for (const name of ['aureum-museum', 'luminous-atrium', 'bloom-signal']) {
+    for (const name of ['aureum-museum', 'luminous-atrium', 'bloom-signal', 'infinite-blossom']) {
       assert.equal(requests.filter(url => url.includes(name)).length, 1, name + ' should reuse its document');
     }
     assert.equal(workers.filter(url => url.startsWith('blob:')).length, 1);

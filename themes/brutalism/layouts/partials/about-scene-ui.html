@@ -145,6 +145,15 @@
         }
       }
     }
+    {{- if eq .id "blossom" }}
+    const flower = document.querySelector('canvas');
+    options('选择花朵', document.querySelectorAll('nav button'));
+    paused = flower.hasAttribute('data-paused');
+    togglePlayback = () => {
+      paused = flower.toggleAttribute('data-paused');
+      reportPlayback();
+    };
+    {{- end }}
     if (scene === 'bloom') {
       const presets = document.querySelectorAll('#tools button[aria-pressed]');
       presets.forEach(button => button.textContent = button.getAttribute('aria-label'));
@@ -179,7 +188,9 @@
       if (!picker) bind();
       reportPlayback();
     }
+    {{- if ne .id "blossom" }}
     if (event.data === 'scene-ui:reset') get(scene === 'atrium' ? 'home' : 'reset').click();
+    {{- end }}
     if (event.data === 'scene-ui:pause') togglePlayback?.();
     if (event.data?.type !== 'scene-ui:state') return;
     document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light';

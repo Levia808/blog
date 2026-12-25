@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>花开 · 无限绽放</title>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      background: #000;
+      color: #eee;
+      font-family: system-ui, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    main {
+      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      place-items: center;
+      position: relative;
+      touch-action: none;
+    }
+    canvas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas aria-label="持续绽放的玫瑰，可拖动微调视角"></canvas>
+  </main>
+  <nav hidden aria-label="选择花朵">
+    <button type="button" style="--color:#c2203c" aria-pressed="true"><span>玫瑰</span></button>
+    <button type="button" style="--color:#f5b5c6" aria-pressed="false"><span>牡丹</span></button>
+    <button type="button" style="--color:#fff7df" aria-pressed="false"><span>大丽花</span></button>
+  </nav>
+  <script type="module">
+'use strict';
+
+// All positions are in flower space, with the flower facing +Z.
+const vertex = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 uv;
+uniform int species;
+uniform float latest, fraction, count;
+uniform vec2 scale;
+uniform float lift;
+uniform vec4 offsets[40], rotations[40];
+flat out float flight;
+uniform vec2 tilt, pan;
+uniform bool shadowPass;
+out vec3 pos, normal, tangentU;
+out vec2 petalUV;
+flat out float age, seed;
+const vec3 light = vec3(-0.512, 0.565, 0.647);
+const vec3 right = vec3(0.784, 0.0, 0.620);
+
+mat3 aroundZ(float a) {
+    float c = cos(a), s = sin(a);
+    return mat3(c,s,0, -s,c,0, 0,0,1);
+}
+
+vec3 petal(float u, float v, float t, float angle, float s) {
+    float phase = s * 6.283185;
+    float side = u*u;
+    float edge = v*v*v*v;
+    float r, z, a;
+    float wave = sin(5.0*u + phase) + 0.45*sin(11.0*u - phase + 2.0*v);
+    float ripple = sin(23.0*u + phase + 2.0*v) + 0.42*sin(39.0*u - 3.0*phase);
+    float size = 0.95 + 0.10*s;
+    float grow = smoothstep(0.0, 0.14, t);
+    float fall = smoothstep(0.68, 1.0, t);
+
+    float roundSide = 1.0-sqrt(max(0.0001,1.0-side));
+    float lipNoise = sin(47.0*u + 12.0*sin(u*4.1+phase) + phase) + 0.36*sin(91.0*u-phase);
+    if (species == 0) {
+        // High-centred hybrid tea rose. The tucked edge passes under its neighbour.
+        float opening = smoothstep(0.25,0.88,t);
+        float reach = (0.019 + 0.95*pow(t,1.36))*size;
+        float lip = smoothstep(0.68,1.0,v);
+        float fold = 0.70 + 0.24*wave + 0.14*sin(7.0*u + phase);
+        float peak = exp(-abs(u-0.16*sin(phase))*7.0)*smoothstep(0.15,0.59,t);
+        a = angle + u*(2.24-1.43*pow(t,0.72))*(0.72+0.28*sin(2.1*v))
+                  + 0.48*(1.0-v) + 0.115*lip*u + 0.07*sin(phase)*edge;
+        r = reach*(0.10 + 0.90*v + ((0.44-0.33*opening)*u - 0.16*side
+                   - 0.19*roundSide + 0.022*wave)*v
+                   + (1.0-opening)*0.34*sin(3.14159*v));
+        r += reach*((0.08+0.29*opening)*fold*lip - 0.10*opening*pow(v,14.0)
+                    + (0.003*lipNoise + 0.006*ripple + 0.054*peak)*edge);
+        z = mix(-0.26,0.52 - 0.34*opening - 0.23*fall,v)
+            + opening*0.19*sin(3.14159*v)
+            - (0.10*side + 0.16*roundSide)*v
+            + (0.094*u + 0.017*wave + 0.003*ripple + 0.052*(s-0.5))*edge
+            + (0.0017*lipNoise + 0.062*peak)*edge*edge
+            - (0.018 + 0.17*opening)*fold*edge*edge - 0.18*(1.0-grow);
+    } else if (species == 1) {
+        // Tree peony. Short upright inner petals open out into broad guard petals.
+        float outer = smoothstep(0.30,0.91,t);
+        float reach = (0.16 + 0.98*pow(t,1.29))*size;
+        float pleat = sin(8.0*u + phase + 1.2*v) + 0.25*ripple;
+        float frill = (1.0-0.68*outer)*(pleat+0.11*lipNoise);
+        float notch = pow(max(0.0,cos(10.0*u+phase)),7.0);
+        a = angle + u*(0.89-0.17*outer)*(0.35+0.65*sin(v*1.85))
+                  + 0.045*wave*v + 0.32*(1.0-v)*sin(phase) + 0.15*edge*cos(phase);
+        r = reach*(0.23 + 0.77*v - (0.12*side + 0.24*roundSide - 0.105*u*sin(phase))*v
+                   + 0.034*wave*v + 0.037*frill*v*v + 0.017*edge*wave
+                   - 0.018*notch*edge*edge) + 0.016*frill*edge;
+        z = mix(-0.20,0.335 + 0.078*sin(4.5*t) - 0.20*fall,v)
+            + 0.12*outer*sin(3.14159*v)
+            - (0.083*side+0.15*roundSide)*v + (0.036*wave + 0.017*frill + 0.18*(s-0.5) + 0.082*u*cos(phase))*edge
+            - 0.095*outer*edge*edge - 0.34*(1.0-grow)
+            + (0.004*lipNoise - 0.020*notch)*edge*edge;
+    } else if (species == 2) {
+        // Each ray floret folds lengthwise. Its two margins roll inward by
+        // different amounts and the tip bends to one side as it unfurls.
+        float reach = (0.029 + 1.09*pow(t,1.02))*size;
+        float tip = pow(v,9.0);
+        float roll = (1.0-smoothstep(0.04,0.65,t))*0.42 + 0.20;
+        float width = (0.48 - 0.25*sqrt(t))*(0.43 + 0.57*sin(v*2.3))
+                    * (1.0 - 0.985*pow(v,4.0));
+        a = angle + u*width*(1.16-roll*side)
+                  + (0.13+0.18*sin(phase))*(v-1.0) + 0.15*tip*cos(phase);
+        r = reach*(0.14 + 0.86*v - 0.104*side*(1.0-edge)
+                   + 0.038*u*(1.0-edge) + 0.049*tip*sin(phase) + 0.13*sin(3.14159*v));
+        z = mix(-0.20,0.48-0.37*t*t-0.29*fall,v)
+            + (0.025+0.19*t)*sin(3.14159*v)
+            + (0.052*side + 0.044*u*sin(phase) + 0.010*wave)*sin(3.14159*v)
+            + (0.076*cos(phase) + 0.018)*tip + 0.087*(s-0.5)*v - 0.16*(1.0-grow);
+    } else {
+        // Filament and two-lobed anther of the peony.
+        float radius = sqrt(t);
+        float bend = 0.022 + 0.145*radius;
+        float height = 0.335 + 0.088*s - 0.046*t;
+        vec3 axis = vec3(cos(angle),sin(angle),0.0);
+        vec3 center = axis*bend*(0.43+0.57*v*v);
+        center += vec3(axis.y,-axis.x,0.0)*(0.04*s-0.02)*sin(4.5*v);
+        center.z = mix(0.09,height,v);
+        float head = smoothstep(0.83,0.90,v)*(1.0-smoothstep(0.95,1.0,v));
+        float az = 3.14159*u;
+        float width = 0.0026 + head*(0.0048 + 0.0025*cos(2.0*az));
+        return center + width*vec3(cos(az+angle),sin(az+angle),0.0);
+    }
+    // The claw of each petal converges on the receptacle below the corolla.
+    float attachment = smoothstep(0.0,0.45,v);
+    r *= 0.015 + 0.985*attachment;
+    z += (1.0-attachment)*(species==1 ? 0.24 : 0.19);
+    r *= 1.0 - 0.086*fall*edge;
+    // The outer margins curl toward the midrib as support at the base relaxes.
+    float curl = smoothstep(0.79,0.92,t);
+    float width = species==2 ? 0.08 : 0.18;
+    a = mix(a,angle+(a-angle)*(1.0-width*side),curl);
+    z += curl*(width*side*v - 0.07*sin(v*3.14159) - 0.13*(1.0-v));
+    if (gl_InstanceID>=int(count)) {
+        // Bend the trailing lip under the same air load that turns the petal.
+        z += rotations[gl_InstanceID-int(count)].w*edge*(0.78+0.22*u);
+    }
+    return vec3(r*cos(a), r*sin(a), z);
+}
+
+void main() {
+    // A petal keeps its birth index and final geometry after separation.
+    int index = gl_InstanceID-int(count);
+    float id = float(gl_InstanceID);
+    float birth = mod(latest-id,610.0);
+    float life = min((id+fraction)/count,1.0);
+    // Ease the last increment of growth into the zero-velocity release pose.
+    age = life - 0.08*pow(max(0.0,(life-0.84)/0.16),2.0);
+    seed = fract(52.982*fract(birth*0.06711056 + 0.371) + birth*birth*0.0137);
+    float angle = birth*2.399956 - 0.19*seed;
+    if (species==3) {
+        age = (id+0.5)/count;
+        angle = id*2.399956;
+        seed = fract(52.982*fract(id*0.06711056 + 0.371));
+    }
+    float u = sin(1.57079*uv.x), v = uv.y;
+    petalUV = vec2(u,v);
+    pos = petal(u,v,age,angle,seed);
+    if (!shadowPass) {
+        vec3 du = petal(u+0.001,v,age,angle,seed) - pos;
+        vec3 dv = petal(u,v+0.001,age,angle,seed) - pos;
+        normal = normalize(cross(dv,du));
+        tangentU = normalize(du);
+    }
+    flight = 0.0;
+    if (index>=0 && species!=3) {
+        vec4 move = offsets[index];
+        flight = move.w;
+        vec3 rot = rotations[index].xyz;
+        float a = birth*2.399956;
+        vec3 c = cos(rot), s = sin(rot);
+        mat3 pitch = mat3(c.x,0,-s.x, 0,1,0, s.x,0,c.x);
+        mat3 roll = mat3(1,0,0, 0,c.y,s.y, 0,-s.y,c.y);
+        mat3 turn = aroundZ(a+rot.z)*pitch*roll*aroundZ(-a);
+        vec3 center = vec3(0.58*cos(angle),0.58*sin(angle),-0.09);
+        pos = center + move.xyz + turn*(pos-center);
+        if (!shadowPass) {
+            normal = turn*normal;
+            tangentU = turn*tangentU;
+        }
+    }
+    if (shadowPass) {
+        gl_Position = vec4(dot(pos,right)/1.25, dot(pos,cross(light,right))/1.25,
+                           -dot(pos,light)/1.6, 1.0);
+    } else {
+        vec3 eye = normalize(vec3(tilt,1.0));
+        vec3 x = normalize(vec3(1.0,0.0,-tilt.x));
+        vec3 p = pos - vec3(0,0,0.04);
+        float extent = (species==1 || species==3) ? 1.27 : 1.21;
+        vec2 projected = vec2(dot(p,x),dot(p,cross(eye,x)))*scale/extent;
+        // A detached petal receding away from the lens foreshortens in depth.
+        float focal = 1.0 + smoothstep(0.0,0.55,flight)*max(0.0,-dot(p,eye))/5.5;
+        gl_Position = vec4(projected/focal+pan+vec2(0,lift),-dot(p,eye)/12.0,1.0);
+    }
+}`;
+
+const fragment = `#version 300 es
+precision highp float;
+precision highp int;
+in vec3 pos, normal, tangentU;
+in vec2 petalUV;
+flat in float age, seed, flight;
+uniform vec2 tilt, pan;
+uniform int species;
+uniform highp sampler2DShadow shadowMap;
+uniform sampler2D grain;
+uniform highp sampler2DArray petalMap;
+out vec4 color;
+const vec3 light = vec3(-0.512, 0.565, 0.647);
+const vec3 right = vec3(0.784, 0.0, 0.620);
+
+float shadow(vec3 p) {
+    vec3 q = vec3(dot(p,right)/1.25, dot(p,cross(light,right))/1.25,
+                  -dot(p,light)/1.6)*0.5 + 0.5;
+    float sum = 0.0;
+    vec2 dir = vec2(1,0);
+    for (int i=0; i<16; ++i) {
+        float radius = sqrt(float(i)+0.5)*0.0022;
+        sum += texture(shadowMap, q + vec3(dir*radius,-0.0014-radius*0.65));
+        dir = mat2(-0.7374,0.6755,-0.6755,-0.7374)*dir;
+    }
+    return sum/16.0;
+}
+
+float noise(vec2 p) { return texture(grain,p/256.0).r - 0.5; }
+
+void main() {
+    float u = petalUV.x, v = petalUV.y;
+    vec3 eye = normalize(vec3(tilt,1));
+    vec3 geometric = normalize(normal);
+    vec3 T = normalize(tangentU-geometric*dot(tangentU,geometric));
+    vec3 B = cross(T,geometric);
+    float side = dot(geometric,eye)<0.0 ? -1.0 : 1.0;
+    float x = 0.5 + u*(0.42+0.055*seed) + (seed-0.5)*0.04;
+    x += 0.014*sin(3.4*v + 7.0*seed + 2.2*u);
+    vec4 tissue = texture(petalMap,vec3(x,v,float(min(species,2))));
+    vec2 slope = (tissue.rg*255.0-128.0)/127.0;
+    float relief = species==0 ? 0.66 : 0.87;
+    vec3 n = side*normalize(geometric + relief*(T*slope.x + B*slope.y));
+    float veins = tissue.b;
+    float roughness = clamp(tissue.a+(species==0 ? 0.16 : 0.02),0.34,0.92);
+    float width = species==2 ? 0.40 : 1.0;
+    vec2 uv = vec2(x*width,v);
+    float cells = noise(uv*vec2(540,380)+seed*31.0);
+    float fibers = noise(uv*vec2(187,19)+seed*7.0);
+    float pigment = noise(uv*vec2(11,5)+seed*67.0)+0.38*noise(uv*vec2(34,12));
+    float nl = dot(n,light);
+    float nv = clamp(dot(n,eye),0.0,1.0);
+    float rim = pow(1.0-nv,3.0);
+    float lip = smoothstep(0.86,1.0,v);
+    float edge = smoothstep(0.985,1.0,v);
+    float lit = mix(shadow(pos+side*geometric*0.003),0.70,smoothstep(0.08,0.58,flight));
+    float diffuse = max(0.0,(nl+0.34)/1.34);
+    float fill = max(0.0,dot(n,vec3(0.78,-0.55,0.29)));
+    float sky = max(0.0,dot(n,vec3(-0.74,-0.56,0.37)));
+    float thickness = clamp(0.82-0.54*v + 0.26*veins - 0.14*lip,0.1,1.0);
+
+    // Light entering the rear face travels farther through the ribs than the lip.
+    float transmit = max(0.0,-nl)*exp(-1.75*thickness);
+    float scatter = (0.31+0.69*v)*(0.43+0.57*lit);
+    float grainValue = 1.0+0.095*pigment+0.068*fibers+0.22*cells;
+    vec3 base, bounce, transmission;
+    if (species==0) {
+        float red = smoothstep(0.13,1.27,v + 0.12*seed + 0.15*pigment + 0.09*lip);
+        base = mix(vec3(0.20,0.0005,0.004),vec3(0.96,0.008,0.036),red);
+        bounce = vec3(0.17,0.025,0.052);
+        transmission = vec3(0.95,0.018,0.038);
+    } else if (species==1) {
+        float pink = smoothstep(0.22,1.46,v + 0.31*age + 0.15*pigment + 0.08*seed);
+        base = mix(vec3(0.94,0.042,0.119),vec3(1.0,0.54,0.64),pink);
+        bounce = vec3(0.68,0.24,0.26);
+        transmission = vec3(1.0,0.44,0.55);
+    } else {
+        float ivory = smoothstep(0.10,0.91,0.46*v + age + 0.09*pigment);
+        base = mix(vec3(0.91,0.46,0.20),vec3(1.0,0.967,0.90),ivory);
+        bounce = vec3(0.73,0.64,0.53);
+        transmission = vec3(1.0,0.78,0.58);
+    }
+    base *= 1.0 + (species==0 ? 0.08 : 0.16)*veins;
+    vec3 radiance = base*(bounce*(0.36+0.33*fill) + 0.32*sky + 0.15*fill
+                        + lit*diffuse*1.19);
+    radiance += transmission*(0.94*lit*transmit + scatter*(0.067+0.12*lip+0.04*rim));
+    radiance *= 0.37+0.63*smoothstep(0.05,0.91,v);
+
+    // Broad dielectric highlight plus the grazing sheen of the epidermis.
+    vec3 h = normalize(eye+light);
+    float nh = max(0.0,dot(n,h));
+    float a2 = pow(roughness,4.0);
+    float lobe = a2 / (3.14159*pow(nh*nh*(a2-1.0)+1.0,2.0));
+    float gloss = 0.031*lobe*lit*max(nl,0.0);
+    float sheen = rim*(0.095+0.18*lit) + edge*0.045;
+    if (species==0) {
+        float fuzz = max(cells+0.12,0.0);
+        gloss += (0.002+0.043*fuzz*fuzz)*(0.27+sky+rim)*v;
+    }
+    vec3 tint = species==0 ? vec3(1.0,0.28,0.36) : vec3(1.0,0.94,0.88);
+    radiance += gloss + tint*sheen*(0.38+0.62*v);
+    if (species==2) {
+        radiance += base*(0.07 + 0.26*age)*v;
+    }
+    radiance *= grainValue;
+    float fade = smoothstep(0.0,0.029,age);
+    // Attenuate light outside the softbox, while the petal remains opaque.
+    radiance *= 1.0-0.72*smoothstep(0.72,0.94,age);
+    if (species==3) {
+        float pollen = smoothstep(0.83,0.89,v);
+        radiance = mix(vec3(0.88,0.33,0.025),vec3(1.0,0.57,0.018),pollen)
+                 * (0.49 + 0.32*seed + lit*diffuse + 0.31*cells);
+        fade = 1.0;
+    }
+    radiance *= mix(1.0,0.63,smoothstep(0.5,2.5,flight));
+    fade *= 1.0-smoothstep(4.5,5.4,flight);
+    // Smooth highlight roll-off preserves the fibers on pale petals.
+    vec3 excess = max(vec3(0.0),radiance - 0.68);
+    radiance = min(radiance,vec3(0.68)) + 0.34*excess/(excess+0.34);
+    color = vec4(sqrt(max(radiance,vec3(0.0)))*fade,fade);
+}`;
+
+const screenVertex = `#version 300 es
+out vec2 uv;
+void main() {
+    uv = vec2(gl_VertexID==1 ? 2.0 : 0.0, gl_VertexID==2 ? 2.0 : 0.0);
+    gl_Position = vec4(uv*2.0-1.0,0,1);
+}`;
+
+const screenFragment = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D picture;
+uniform highp sampler2D depth;
+uniform vec2 scale;
+out vec4 color;
+void main() {
+    vec3 c = texture(picture,uv).rgb;
+    float z = texture(depth,uv).r;
+    if (z>=1.0) { color=vec4(0,0,0,1); return; }
+    // A gentle macro focus falloff behind the corolla.
+    float blur = smoothstep(0.002,0.045,abs(z-0.49))*0.004;
+    vec3 sum = c;
+    float weight = 1.0;
+    // Darken the contact line where one petal lies just above another.
+    float occlusion = 0.0;
+    vec2 dir = vec2(0.8,0.6);
+    for (int i=1; i<=20; ++i) {
+        float r = 0.0013*float(i);
+        float dz = (z-texture(depth,uv+dir*r*scale).r)*7.5;
+        if (i<=12) {
+            vec2 sampleUV = uv+dir*scale*blur*sqrt(float(i)/12.0);
+            float w = smoothstep(-0.008,0.0,texture(depth,sampleUV).r-z);
+            sum += texture(picture,sampleUV).rgb*w;
+            weight += w;
+        }
+        occlusion += smoothstep(0.10,0.78,dz/r)*(1.0-smoothstep(0.025,0.105,dz));
+        dir = mat2(-0.7374,0.6755,-0.6755,-0.7374)*dir;
+    }
+    c = sum/weight*exp(-vec3(0.041,0.054,0.055)*occlusion);
+    c *= 1.0-smoothstep(0.90,1.0,abs(uv.y*2.0-1.0));
+    color = vec4(c,1.0);
+}`;
+
+const canvas = document.querySelector('canvas');
+const buttons = [...document.querySelectorAll('nav button')];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Each layer packs a tangent-space normal (RG), vein relief (B) and roughness (A).
+// Build the vascular pattern once. The same UVs stay attached as the petal unfolds.
+function makePetalMap(kind, size) {
+  const height = new Float32Array(size*size);
+  const pixels = new Uint8Array(size*size*4);
+  let state = 137 + kind;
+  function random() {
+    state = (Math.imul(state,1664525)+1013904223) >>> 0;
+    return state/4294967296;
+  }
+
+  // Primary veins fan out from the claw. Secondary veins share their parent's
+  // position and direction at the fork, then taper off before the margin.
+  function vein(x0, y0, x1, width, strength, branches) {
+    const bend = (random()-0.5)*size*(kind===2 ? 0.017 : 0.042);
+    const length = size-y0;
+    const end = size*(0.87+0.13*random());
+    const span = Math.ceil(width*2);
+    for (let y=y0; y<end; y++) {
+      const t = (y-y0)/length;
+      const center = x0 + (x1-x0)*t + bend*Math.sin(t*Math.PI);
+      const radius = width*(1-0.58*t);
+      const gain = strength*Math.min(1,(end-y)/42,(y-y0+1)/12);
+      for (let x=Math.max(0,Math.floor(center)-span); x<=Math.min(size-1,center+span); x++) {
+        const d = (x-center)/radius;
+        height[y*size+x] += gain*Math.exp(-d*d);
+      }
+      if (branches && y>60 && y<size*0.84 && random()<0.013) {
+        const side = random()<0.5 ? -1 : 1;
+        vein(center,y,x1+side*(0.04+0.05*random())*length,width*0.42,strength*0.43,false);
+      }
+    }
+  }
+  const ribs = [17,23,9][kind];
+  for (let i=0; i<ribs; i++) {
+    const x = (i+0.5+0.42*(random()-0.5))/ribs-0.5;
+    vein(size*(0.5+x*(kind===2 ? 0.78 : 0.48)),0,size*(0.5+x*1.12),3.5,0.68,true);
+  }
+  for (let i=0; i<280; i++) {
+    const x = random()-0.5;
+    vein(size*(0.5+x*0.82),0,size*(0.5+x*1.18),1.15,0.06+random()*0.1,false);
+  }
+  for (let y=0; y<size; y++) {
+    for (let x=0; x<size; x++) {
+      const i = y*size+x;
+      const dx = height[i-(x>0?1:0)] - height[i+(x<size-1?1:0)];
+      const dy = height[i-(y>0?size:0)] - height[i+(y<size-1?size:0)];
+      const grain = random()-0.5;
+      const nx = 0.58*dx + grain*0.18;
+      const ny = 0.58*dy + (random()-0.5)*0.14;
+      const scale = 127/Math.hypot(nx,ny,1);
+      pixels[4*i] = 128+nx*scale;
+      pixels[4*i+1] = 128+ny*scale;
+      pixels[4*i+2] = Math.min(255,255*height[i]);
+      pixels[4*i+3] = 142+grain*94-30*height[i];
+    }
+  }
+  return pixels;
+}
+
+// Flight is integrated in flower radii, with Z pointing up. A 6.5 cm radius
+// and slow-motion playback keep the turnover legible at the bloom's time scale.
+const flightTime = 5.5;
+const step = 1/120;
+function release(birth, species) {
+  const angle = birth*2.399956;
+  const variation = Math.sin(birth*37.71+1.6);
+  const bias = Math.sin(birth*18.945+angle);
+  return {
+    angle, variation, bias,
+    drag: [1.32,1.72,1.06][species]*(1+0.17*variation),
+    x:0, y:0, z:0, vx:0, vy:0, vz:0,
+    pitch:0, roll:0, spin:0, dp:0, dr:0, ds:0, flex:0, flexRate:0, steps:0
+  };
+}
+
+function advance(p, time) {
+  const t = p.steps*step;
+  const heading = p.angle+p.spin;
+  const ca = Math.cos(heading), sa = Math.sin(heading);
+  const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+  const cr = Math.cos(p.roll), sr = Math.sin(p.roll);
+  // Broadside pressure acts normal to the lamina. The edge also experiences
+  // a smaller drag component parallel to the relative wind.
+  const nx = ca*sp*cr + sa*sr, ny = sa*sp*cr - ca*sr, nz = cp*cr;
+  // Periodic gusts keep the air field continuous across the animation clock wrap.
+  const windPhase = time*Math.PI/10;
+  const gust = 0.48*Math.sin(windPhase*5 + p.y*1.8) + 0.21*Math.cos(10*windPhase+p.z);
+  const wx = gust - p.vx, wy = 0.34*Math.sin(7*windPhase-p.x) - p.vy, wz = -p.vz;
+  const incidence = nx*wx+ny*wy+nz*wz;
+  const pressure = p.drag*incidence*Math.abs(incidence);
+  const friction = 0.16*p.drag*Math.hypot(wx,wy,wz);
+  const gravity = 9.81/0.065*0.18**2;
+  const recoil = (3.3+1.25*p.bias)*Math.exp(-6.5*t);
+  p.vx += step*(pressure*nx + friction*wx + recoil*ca);
+  p.vy += step*(pressure*ny + friction*wy + recoil*sa);
+  p.vz += step*(pressure*nz + friction*wz - gravity);
+  p.x += step*p.vx;
+  p.y += step*p.vy;
+  p.z += step*p.vz;
+
+  // A curved, off-centre petal rocks as the centre of pressure shifts.
+  const along = wx*ca+wy*sa, across = wy*ca-wx*sa;
+  const torque = 1.65*incidence;
+  p.dp += step*(recoil*(4.1+p.variation) + torque*(along*cp-wz*sp+0.41*p.bias) - 1.04*p.dp);
+  p.dr += step*(recoil*4.2*p.bias - torque*(across*cr+wz*sr-0.4*p.variation) - 0.94*p.dr);
+  p.ds += step*(0.85*across*incidence + 0.72*p.variation*recoil - 1.2*p.ds);
+  p.pitch += step*p.dp;
+  p.roll += step*p.dr;
+  p.spin += step*p.ds;
+  p.flexRate += step*(1.45*pressure - 126*p.flex - 4.6*p.flexRate);
+  p.flex += step*p.flexRate;
+  p.steps++;
+}
+
+function start() {
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
+  if (!gl) throw new Error('需要 WebGL 2，请开启浏览器硬件加速后重新打开。');
+
+  function program(vs, fs) {
+    const result = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(shader));
+      }
+      gl.attachShader(result, shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(result);
+    if (!gl.getProgramParameter(result, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(result));
+    }
+    const uniforms = {};
+    for (let i=0; i<gl.getProgramParameter(result, gl.ACTIVE_UNIFORMS); i++) {
+      const { name } = gl.getActiveUniform(result, i);
+      uniforms[name.replace(/\[0\]$/, '')] = gl.getUniformLocation(result, name);
+    }
+    return { handle: result, ...uniforms };
+  }
+
+  const flower = program(vertex, fragment);
+  const shadow = program(vertex, '#version 300 es\nvoid main() {}');
+  const screen = program(screenVertex, screenFragment);
+  // The much narrower dahlia petals need fewer subdivisions across their width.
+  const points = [], indices = [];
+  function grid(cols, rows) {
+    const start = indices.length;
+    const base = points.length / 2;
+    for (let y=0; y<=rows; y++) {
+      for (let x=0; x<=cols; x++) {
+        points.push(2*x/cols-1, y/rows);
+        if (y===rows || x===cols) continue;
+        const i = base + y*(cols+1) + x;
+        const j = i + cols + 1;
+        indices.push(i,j,i+1, i+1,j,j+1);
+      }
+    }
+    return { offset: start*Uint16Array.BYTES_PER_ELEMENT, length: indices.length-start };
+  }
+  const broad = grid(100,40);
+  const narrow = grid(32,32);
+  const stamens = grid(12,32);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+
+  const target = gl.TEXTURE_2D;
+  function texture(unit, filter) {
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0+unit);
+    gl.bindTexture(target, tex);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function attachment(unit, width, height, isDepth, compare=false) {
+    const tex = texture(unit, isDepth && !compare ? gl.NEAREST : gl.LINEAR);
+    gl.texImage2D(target, 0, isDepth ? gl.DEPTH_COMPONENT24 : gl.RGBA8, width, height,
+      0, isDepth ? gl.DEPTH_COMPONENT : gl.RGBA, isDepth ? gl.UNSIGNED_INT : gl.UNSIGNED_BYTE, null);
+    if (compare) gl.texParameteri(target, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, isDepth ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, target, tex, 0);
+    return tex;
+  }
+  function checkBuffer() {
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) {
+      throw new Error('图形缓冲区创建失败，请检查浏览器的硬件加速设置。');
+    }
+  }
+
+  const shadowSize = 1536;
+  const shadowBuffer = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer);
+  attachment(0, shadowSize, shadowSize, true, true);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  checkBuffer();
+
+  texture(1, gl.LINEAR);
+  const grain = new Uint8Array(256*256);
+  crypto.getRandomValues(grain);
+  gl.texImage2D(target, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, grain);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(target);
+
+  const layers = gl.TEXTURE_2D_ARRAY;
+  const mapSize = 512;
+  gl.activeTexture(gl.TEXTURE4);
+  gl.bindTexture(layers,gl.createTexture());
+  gl.texStorage3D(layers,1+Math.log2(mapSize),gl.RGBA8,mapSize,mapSize,3);
+  for (let i=0; i<3; i++) {
+    gl.texSubImage3D(layers,0,0,0,i,mapSize,mapSize,1,gl.RGBA,gl.UNSIGNED_BYTE,makePetalMap(i,mapSize));
+  }
+  gl.texParameteri(layers,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(layers,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(layers,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(layers);
+
+  const imageBuffer = gl.createFramebuffer();
+  let picture, depth, diameter, sx, sy, dirty = true;
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    diameter = Math.min(w,h*0.8);
+    sx = diameter/w;
+    sy = diameter/h;
+    const ratio = Math.min(3200/Math.max(w,h), Math.sqrt(4300000/(w*h)), Math.max(1.5,devicePixelRatio));
+    const width = Math.ceil(w*ratio), height = Math.ceil(h*ratio);
+    if (picture && canvas.width===width && canvas.height===height) return;
+    dirty = true;
+    canvas.width = width;
+    canvas.height = height;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, imageBuffer);
+    gl.deleteTexture(picture);
+    gl.deleteTexture(depth);
+    picture = attachment(2, width, height, false);
+    depth = attachment(3, width, height, true);
+    checkBuffer();
+  }
+  resize();
+  new ResizeObserver(resize).observe(canvas);
+
+  gl.useProgram(flower.handle);
+  gl.uniform1i(flower.shadowMap,0);
+  gl.uniform1i(flower.grain,1);
+  gl.uniform1i(flower.petalMap,4);
+  gl.useProgram(screen.handle);
+  gl.uniform1i(screen.picture,2);
+  gl.uniform1i(screen.depth,3);
+
+  const petalCounts = [27, 47, 134];
+  let species = 0, cycle = 0;
+  // Only the most recent detached petals can still be visible. Keep the
+  // fractional clock separate so the release frame is stable over long runs.
+  const flights = new Map();
+  const offsets = new Float32Array(4*40);
+  const rotations = new Float32Array(4*40);
+  let latest, fraction, airborne;
+  function simulate() {
+    const count = petalCounts[species];
+    const clock = cycle*count;
+    latest = Math.floor(clock);
+    fraction = clock-latest;
+    airborne = Math.ceil(flightTime*count/20);
+    const first = latest-count;
+    for (const birth of flights.keys()) {
+      if (birth>first || birth<=first-airborne) flights.delete(birth);
+    }
+    for (let i=0; i<airborne; i++) {
+      const birth = first-i;
+      const elapsed = (i+fraction)*20/count;
+      let p = flights.get(birth);
+      if (!p) {
+        p = release((birth%610+610)%610,species);
+        flights.set(birth,p);
+      }
+      const releasedAt = (latest-i)*20/count;
+      while ((p.steps+1)*step<=elapsed) advance(p,releasedAt+p.steps*step);
+      const dt = elapsed-p.steps*step;
+      offsets.set([p.x+p.vx*dt,p.y+p.vy*dt,p.z+p.vz*dt,elapsed],4*i);
+      rotations.set([p.pitch+p.dp*dt,p.roll+p.dr*dt,p.spin+p.ds*dt,p.flex+p.flexRate*dt],4*i);
+    }
+  }
+
+  const defaultX = 0.14, defaultY = -1;
+  let x = defaultX, y = defaultY, targetX = x, targetY = y;
+  const pointers = new Map();
+  const home = { zoom: 1, panX: 0, panY: 0 };
+  const view = { ...home }, goal = { ...home };
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  function zoom(factor) {
+    goal.zoom = clamp(goal.zoom*factor, 0.55, 3);
+  }
+  function pan(dx, dy) {
+    goal.panX = clamp(goal.panX+2*dx/canvas.clientWidth, -0.9, 0.9);
+    goal.panY = clamp(goal.panY-2*dy/canvas.clientHeight, -1.05, 0.65);
+  }
+  canvas.onpointerdown = e => {
+    if (e.button!==0 && e.button!==2) return;
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, e);
+  };
+  canvas.onpointermove = e => {
+    const last = pointers.get(e.pointerId);
+    if (!last) return;
+    const dx = e.clientX-last.clientX, dy = e.clientY-last.clientY;
+    pointers.set(e.pointerId, e);
+    if (pointers.size===2) {
+      const other = [...pointers.values()].find(p => p.pointerId!==e.pointerId);
+      const distance = p => Math.max(1, Math.hypot(p.clientX-other.clientX, p.clientY-other.clientY));
+      zoom(distance(e)/distance(last));
+      pan(dx/2, dy/2);
+    } else if (e.buttons===2) {
+      pan(dx, dy);
+    } else if (pointers.size===1) {
+      targetX = clamp(targetX-dx/diameter, defaultX-0.34, defaultX+0.34);
+      targetY = clamp(targetY+dy/diameter, defaultY-0.34, defaultY+0.34);
+    }
+  };
+  canvas.onlostpointercapture = e => pointers.delete(e.pointerId);
+  canvas.onwheel = e => zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode ? 0.03 : 0.0014), -0.5, 0.5)));
+  function resetView() {
+    targetX = defaultX;
+    targetY = defaultY;
+    Object.assign(goal, home);
+  }
+  canvas.ondblclick = resetView;
+
+  let transition;
+  buttons.forEach((button, i) => {
+    button.onclick = () => {
+      if (button.getAttribute('aria-pressed')==='true') return;
+      buttons.forEach((b,j) => b.setAttribute('aria-pressed', String(i===j)));
+      const opacity = getComputedStyle(canvas).opacity;
+      transition?.cancel();
+      transition = canvas.animate({ opacity: [opacity, 0] }, { duration: reduced.matches ? 0 : 160, fill: 'forwards' });
+      transition.onfinish = () => {
+        species = i;
+        dirty = true;
+        flights.clear();
+        canvas.setAttribute('aria-label', '持续绽放的'+button.textContent+'，可拖动微调视角');
+        transition.cancel();
+        transition = canvas.animate({ opacity: [0, 1] }, { duration: reduced.matches ? 0 : 300, easing: 'ease-out' });
+      };
+    };
+  });
+
+  function drawPetals(pass, buffer, width, height) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+    gl.viewport(0,0,width,height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(pass.handle);
+    gl.uniform1i(pass.species, species);
+    gl.uniform1f(pass.latest,latest%610);
+    gl.uniform1f(pass.fraction,fraction);
+    gl.uniform4fv(pass.offsets,offsets);
+    gl.uniform4fv(pass.rotations,rotations);
+    gl.uniform2f(pass.scale, sx*view.zoom, sy*view.zoom);
+    gl.uniform2f(pass.pan, view.panX, view.panY);
+    gl.uniform1f(pass.lift,0.205);
+    gl.uniform1f(pass.count, petalCounts[species]);
+    gl.uniform1i(pass.shadowPass, pass===shadow);
+    gl.uniform2f(pass.tilt, x,y);
+    const mesh = species===2 ? narrow : broad;
+    gl.drawElementsInstanced(gl.TRIANGLES, mesh.length, gl.UNSIGNED_SHORT, mesh.offset, petalCounts[species]+airborne);
+    if (species===1) {
+      gl.uniform1i(pass.species, 3);
+      gl.uniform1f(pass.count, 124);
+      gl.drawElementsInstanced(gl.TRIANGLES, stamens.length, gl.UNSIGNED_SHORT, stamens.offset, 124);
+    }
+  }
+
+  let previous;
+  canvas.toggleAttribute('data-paused', reduced.matches);
+
+  function frame(now) {
+    const dt = previous===undefined ? 0 : now-previous;
+    previous = now;
+    const paused = canvas.hasAttribute('data-paused');
+    if (!paused) cycle = (cycle + dt/20000) % 610;
+    const smoothing = reduced.matches ? 1 : 1-Math.exp(-dt/85);
+    const moving = Math.abs(targetX-x)+Math.abs(targetY-y)+Math.abs(goal.zoom-view.zoom)
+      +Math.abs(goal.panX-view.panX)+Math.abs(goal.panY-view.panY) > 0.0001;
+    if (paused && !dirty && !moving) return requestAnimationFrame(frame);
+    dirty = false;
+    for (const key in view) view[key] += (goal[key]-view[key])*smoothing;
+    x += (targetX-x)*smoothing;
+    y += (targetY-y)*smoothing;
+    gl.enable(gl.DEPTH_TEST);
+    simulate();
+    drawPetals(shadow, shadowBuffer, shadowSize, shadowSize);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    drawPetals(flower, imageBuffer, canvas.width, canvas.height);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(screen.handle);
+    gl.uniform2f(screen.scale,sx,sy);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', () => { previous = undefined; });
+  window.addEventListener('message', e => {
+    if (e.source!==parent) return;
+    if (e.data==='about-scene:play') previous = undefined;
+    if (e.data==='scene-ui:reset') resetView();
+  });
+  requestAnimationFrame(frame);
+}
+
+start();
+  </script>
+</body>
+</html>
