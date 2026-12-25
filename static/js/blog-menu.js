@@ -298,5 +298,5 @@
     } else return;
     e.preventDefault();e.stopPropagation();
   },true);
-  window.BlogMenu={toast,close};
+  window.BlogMenu={toast,close,open};
 })();

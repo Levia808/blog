@@ -98,6 +98,16 @@
 {{ partial "about-panel.html" (dict "id" "apple") }}
 </div>
 {{ partial "about-scenes.html" . }}
+<script>
+  (() => {
+    {{ (resources.Get "js/about-context-menu.js").Content | safeJS }}
+    bindSceneMenu(
+      event => event.target.closest?.('.about-scene'),
+      event => window.BlogMenu?.open(event, event.clientX, event.clientY),
+      () => window.BlogMenu?.close()
+    );
+  })();
+</script>
 <script type="module" async>
   const apple = document.getElementById('apple');
   const preview = document.querySelector('.apple-preview');

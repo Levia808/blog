@@ -45,6 +45,16 @@ const arrow=(p,direction)=>p.locator('.scene-switch [data-direction="'+direction
     assert.deepEqual(await p.locator('levia-note .peel-top .message').allTextContents(),[label]);
   }
   async function publish(p,label){
+    // A right drag must never flash the menu, even when it ends at the start.
+    const menu=p.locator('blog-context #main');
+    await p.mouse.move(325,310);
+    await p.mouse.down({button:'right'});
+    await p.mouse.move(400,350,{steps:5});
+    assert(await menu.isHidden(),'menu opened while panning');
+    await p.mouse.move(325,310,{steps:5});
+    await p.mouse.up({button:'right'});
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert(await menu.isHidden(),'menu opened after panning');
     await p.mouse.click(325,310,{button:'right'});
     await p.getByRole('menuitem',{name:'贴便利贴',exact:true}).click({noWaitAfter:true});
     const input=p.getByLabel('便签内容');

@@ -1,11 +1,17 @@
 <script>
   // These sandboxed, first-party scenes cannot access the parent DOM.
   if (window !== parent) {
+    {{ (resources.Get "js/about-context-menu.js").Content | safeJS }}
+    const openMenu = event => parent.postMessage({type:'about-scene:menu',x:event.clientX,y:event.clientY}, '*');
+    const dismissMenu = () => parent.postMessage('about-scene:dismiss-menu', '*');
+    bindSceneMenu(() => true, openMenu, dismissMenu);
     window.addEventListener('contextmenu', event => {
       event.preventDefault();
-      parent.postMessage({type:'about-scene:menu',x:event.clientX,y:event.clientY}, '*');
+      openMenu(event);
     }, true);
-    window.addEventListener('pointerdown', () => parent.postMessage('about-scene:dismiss-menu', '*'), true);
+    window.addEventListener('pointerdown', event => {
+      if (event.button !== 2) dismissMenu();
+    }, true);
   }
   // Give the GPU back to the flight once the first scene frame has been painted.
   let holdingScene = window !== parent;
