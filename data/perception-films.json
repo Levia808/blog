@@ -1229,7 +1229,7 @@
         }
       ],
       "trailers": [],
-      "cover": "",
+      "cover": "https://blog-go3.pages.dev/media/media/perception-films/tmdb-334541/cc37ad5fe35ec2c3c956fc49715da53fba9d8afa24f8212c169de5d909fdfce9.webp",
       "visual": {
         "medium": "vhs",
         "wearIntensity": 0.12,
@@ -1237,28 +1237,34 @@
         "textColor": "#0b0b0b",
         "posters": {
           "front": {
-            "assetId": null,
-            "sourceId": null,
+            "assetId": "cc37ad5fe35ec2c3c956fc49715da53fba9d8afa24f8212c169de5d909fdfce9",
+            "sourceId": "p-0a647f6dd03961dba8d1a551a94ed5174913866db9e1ae2fce75ddffead81f0c",
             "mode": "auto",
-            "locked": false,
+            "locked": true,
             "fit": "contain",
             "focalPoint": {
               "x": 0.5,
               "y": 0.5
             },
-            "url": ""
+            "url": "https://blog-go3.pages.dev/media/media/perception-films/tmdb-334541/cc37ad5fe35ec2c3c956fc49715da53fba9d8afa24f8212c169de5d909fdfce9.webp",
+            "reviewed": true,
+            "credit": "TMDB",
+            "contentHash": "90984263abd233e6bc593cff63e5af981e4f6905df251905eedd020b0d32c474"
           },
           "back": {
-            "assetId": null,
-            "sourceId": null,
+            "assetId": "5c3e266fe5a79ae553e096b0a2ddb9b4801b5d3b6ca30908ff00e9e2969dbb81",
+            "sourceId": "p-1e779e80c7a8793c72f7c83ceaa2acb3658d261a5ac42b176237ffa538daec6c",
             "mode": "auto",
-            "locked": false,
+            "locked": true,
             "fit": "contain",
             "focalPoint": {
               "x": 0.5,
               "y": 0.5
             },
-            "url": ""
+            "url": "https://blog-go3.pages.dev/media/media/perception-films/tmdb-334541/5c3e266fe5a79ae553e096b0a2ddb9b4801b5d3b6ca30908ff00e9e2969dbb81.webp",
+            "reviewed": true,
+            "credit": "TMDB",
+            "contentHash": "29e60b6d26b7752f4e1280f5adc24f7cc43bf200a15666f64a08fc0d396e4b0f"
           }
         }
       },
@@ -1271,7 +1277,8 @@
       "backdrops": [],
       "relatedArticles": [],
       "favorite": false,
-      "watchedAt": null
+      "watchedAt": null,
+      "posterDerivatives": false
     }
   ]
 }
