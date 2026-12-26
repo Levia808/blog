@@ -1067,6 +1067,211 @@
       "relatedArticles": [],
       "favorite": false,
       "watchedAt": null
+    },
+    {
+      "id": "tmdb-334541",
+      "kind": "movie",
+      "tmdbId": "334541",
+      "imdbId": "tt4034228",
+      "title": "海边的曼彻斯特",
+      "originalTitle": "Manchester by the Sea",
+      "englishTitle": "Manchester by the Sea",
+      "alternativeTitles": [
+        "Manchester junto al mar",
+        "Yaşamın Kıyısında",
+        "マンチェスター・バイ・ザ・シー：2016",
+        "מנצ'סטר ליד הים",
+        "Manchester à Beira-Mar",
+        "A régi város",
+        "Манчестер біля моря",
+        "海边的曼彻斯特",
+        "Μια Πόλη Δίπλα Στη Θάλασσα",
+        "맨체스터 바이 더 씨",
+        "海邊的曼徹斯特",
+        "Manchester frente al mar",
+        "Манчестър до морето",
+        "Mančesteris prie jūros",
+        "Манчестер у моря",
+        "Манчестер на мору",
+        "Místo u moře",
+        "Miesto pri mori",
+        "Thị Trấn Bên Bờ Biển",
+        "Mančestra pie jūras",
+        "情繫海邊之城",
+        "マンチェスター・バイ・ザ・シー",
+        "แค่ใครสักคน",
+        "مانشستر عن طريق البحر",
+        "მანჩესტერი ზღვასთან",
+        "Manchester by the sea",
+        "Dəniz kənarında Mançester"
+      ],
+      "year": 2016,
+      "releaseDate": "2016-11-17",
+      "runtime": 137,
+      "genres": [
+        "剧情"
+      ],
+      "countries": [
+        "United States"
+      ],
+      "originalLanguage": "en",
+      "overview": "在兄长猝然离世后，李·钱德勒震惊地得知自己被指定为侄子帕特里克的唯一监护人。李不得不暂停工作，勉强回到故乡曼彻斯特照顾这个十五岁的活泼少年，同时也被迫直面那段令他与妻子兰迪分离、与成长之地决裂的往事。曾被兄长凝聚的家庭纽带如今断裂，李与帕特里克在失去至亲的阴影下，艰难地摸索着与世界和解的方式。",
+      "tagline": "每个人都有权力不与自己的过去和解",
+      "companies": [
+        "Pearl Street Films",
+        "K Period Media",
+        "B Story",
+        "The Affleck/Middleton Project",
+        "The Media Farm",
+        "Big Indie Pictures"
+      ],
+      "director": [
+        "肯尼思·洛纳根"
+      ],
+      "credits": {
+        "writers": [
+          "肯尼思·洛纳根"
+        ],
+        "cinematographers": [
+          "Jody Lee Lipes"
+        ],
+        "editors": [
+          "Jennifer Lame"
+        ],
+        "composers": [
+          "Lesley Barber"
+        ],
+        "cast": [
+          {
+            "name": "卡西·阿弗莱克",
+            "character": "Lee Chandler"
+          },
+          {
+            "name": "卢卡斯·赫奇斯",
+            "character": "Patrick Chandler"
+          },
+          {
+            "name": "米歇尔·威廉姆斯",
+            "character": "Randi Chandler"
+          },
+          {
+            "name": "凯尔·钱德勒",
+            "character": "Joe Chandler"
+          },
+          {
+            "name": "C·J·威尔逊",
+            "character": "George"
+          },
+          {
+            "name": "格瑞辰·摩尔",
+            "character": "Elise Henderson"
+          },
+          {
+            "name": "马修·布罗德里克",
+            "character": "Jeffrey Garner"
+          },
+          {
+            "name": "安娜·巴里什尼科夫",
+            "character": "Sandy"
+          },
+          {
+            "name": "希瑟·伯恩斯",
+            "character": "Jill"
+          },
+          {
+            "name": "Ivy O'Brien",
+            "character": "Young Patrick Chandler"
+          },
+          {
+            "name": "卡拉·海沃德",
+            "character": "Silvie McGann"
+          },
+          {
+            "name": "Tom Kemp",
+            "character": "Stan Chandler"
+          },
+          {
+            "name": "乔什·汉弥尔顿",
+            "character": "Wes (Joe's Lawyer)"
+          },
+          {
+            "name": "泰特·多诺万",
+            "character": "Hockey Coach"
+          },
+          {
+            "name": "钱睿博",
+            "character": "Dr. Bethany"
+          },
+          {
+            "name": "Robert Sella",
+            "character": "Dr. Muller"
+          }
+        ]
+      },
+      "ratings": [
+        {
+          "provider": "tmdb",
+          "value": 7.6,
+          "scale": 10,
+          "voteCount": 6754,
+          "sourceUrl": "https://www.themoviedb.org/movie/334541",
+          "fetchedAt": "2026-12-26T06:47:07.356Z"
+        }
+      ],
+      "links": [
+        {
+          "label": "TMDB",
+          "url": "https://www.themoviedb.org/movie/334541"
+        },
+        {
+          "label": "IMDb",
+          "url": "https://www.imdb.com/title/tt4034228/"
+        }
+      ],
+      "trailers": [],
+      "cover": "",
+      "visual": {
+        "medium": "vhs",
+        "wearIntensity": 0.12,
+        "spineColor": "#b4ced2",
+        "textColor": "#0b0b0b",
+        "posters": {
+          "front": {
+            "assetId": null,
+            "sourceId": null,
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": ""
+          },
+          "back": {
+            "assetId": null,
+            "sourceId": null,
+            "mode": "auto",
+            "locked": false,
+            "fit": "contain",
+            "focalPoint": {
+              "x": 0.5,
+              "y": 0.5
+            },
+            "url": ""
+          }
+        }
+      },
+      "addedAt": "2026-12-26T06:47:47.742Z",
+      "hidden": false,
+      "fieldLocks": {},
+      "importSource": "tmdb",
+      "note": "",
+      "detail": "",
+      "backdrops": [],
+      "relatedArticles": [],
+      "favorite": false,
+      "watchedAt": null
     }
   ]
 }
