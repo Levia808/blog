@@ -1,0 +1,4 @@
+<div class="btn-group desk-views" role="group" aria-label="视图" data-views="{{ . }}">
+  <button class="btn" type="button" aria-controls="{{ . }}" data-view="list" aria-pressed="{{ eq . "filmAdminList" }}" aria-label="列表视图" title="列表视图"><i data-icon="list"></i></button>
+  <button class="btn" type="button" aria-controls="{{ . }}" data-view="grid" aria-pressed="{{ ne . "filmAdminList" }}" aria-label="网格视图" title="网格视图"><i data-icon="grid"></i></button>
+</div>

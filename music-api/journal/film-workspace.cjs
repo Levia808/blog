@@ -156,6 +156,7 @@ class FilmWorkspace {
         status: j.status,
         posterConflict: j.status === 'FAILED' && !!j.posterConflict,
         title: f?.title || j.input,
+        year: f?.year,
         filmId: j.target || j.existing || f?.id,
         changed: j.changed,
         message: j.message,

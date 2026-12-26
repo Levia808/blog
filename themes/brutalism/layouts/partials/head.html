@@ -111,7 +111,7 @@
   <link rel="stylesheet" href="{{ $momentCSS.RelPermalink }}"{{ if hugo.IsProduction }} integrity="{{ $momentCSS.Data.Integrity }}"{{ end }}>
 {{- end }}
 {{- if eq .Layout "admin" }}
-{{- $adminCSS := slice (resources.Get "css/admin-modern.css") (resources.Get "css/perception-admin.css") (resources.Get "css/film-import.css") (resources.Get "css/admin-desk.css") (resources.Get "css/admin-studio.css") | resources.Concat "css/admin-modern.css" }}
+{{- $adminCSS := slice (resources.Get "css/admin-modern.css") (resources.Get "css/perception-admin.css") (resources.Get "css/film-import.css") (resources.Get "css/admin-desk.css") (resources.Get "css/admin-studio.css") (resources.Get "css/vendor/bootstrap-admin-controls.css") (resources.Get "css/admin-controls.css") | resources.Concat "css/admin-modern.css" }}
 {{- if hugo.IsProduction }}{{ $adminCSS = $adminCSS | minify | fingerprint }}{{ end }}
 <link rel="stylesheet" href="{{ $adminCSS.RelPermalink }}{{ if not hugo.IsProduction }}?v={{ now.Unix }}{{ end }}"{{ if hugo.IsProduction }} integrity="{{ $adminCSS.Data.Integrity }}"{{ end }}>
 {{- end }}

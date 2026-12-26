@@ -101,10 +101,15 @@ function button(label, fn, cls = 'btn') {
   b.onclick = fn;
   return b;
 }
-function check(label, checked = false) {
+function check(label, checked = false, toggle = false) {
   const line = el('label', '', 'film-admin-check'),
     box = el('input');
   box.type = 'checkbox';
+  if (toggle) {
+    line.classList.add('form-switch');
+    box.className = 'form-check-input';
+    box.setAttribute('role', 'switch');
+  }
   box.checked = checked;
   line.append(box, label);
   return line;
@@ -119,7 +124,9 @@ function thumbnail(src, alt) {
 }
 function details(parent, title) {
   const d = el('details');
-  d.append(el('summary', title));
+  const summary = el('summary', title);
+  if (window.adminIcon) summary.append(window.adminIcon('chevron-down'));
+  d.append(summary);
   parent.append(d);
   return d;
 }
@@ -169,13 +176,20 @@ export function filmImport(root, host) {
     return filmApi(name, options, signal);
   }
   const get = (k) => root.querySelector('[data-' + k + ']'),
+    modes = root.closest('.film-admin').querySelector('.fi-modes'),
+    single = modes.querySelector('[data-single]'),
+    multi = modes.querySelector('[data-batch-mode]'),
     query = get('query'),
     lines = get('lines'),
-    list = root.querySelector('#fi-options');
+    list = root.querySelector('#fi-options'),
+    more = get('more'),
+    reselect = get('reselect'),
+    searchButton = get('search-film'),
+    previews = new Map();
   const results = get('results'),
     feedback = get('feedback'),
     guide = get('guide'),
-    singleGuide = remote ? '可输入「沙丘 2021」、TMDB ID 或 IMDb 链接。检索结果仅临时保留。' : guide.textContent,
+    singleGuide = remote ? '同名电影可加年份，如「沙丘 2021」。也支持 TMDB ID 和 IMDb 链接，结果临时保留。' : guide.textContent,
     error = get('error');
   let submitting = null,
     canPublish = false,
@@ -191,9 +205,9 @@ export function filmImport(root, host) {
     locked = false,
     fixture = false,
     localPreview = false,
-    automatic, base;
-  const edits = new Map(),
-    actions = get('actions');
+    automatic, base, alternate,
+    edits = new Map();
+  const actions = get('actions');
   function problem(message = '') {
     error.hidden = !message;
     error.textContent = message;
@@ -208,19 +222,25 @@ export function filmImport(root, host) {
     } catch (err) {
       if (err.name !== 'AbortError') problem(err.message);
     } finally {
-      if (b && b !== get('publish')) b.disabled = false;
+      if (b === get('search-film')) countLines();
+      else if (b && b !== get('publish')) b.disabled = false;
     }
   };
   function clearOptions() {
     list.replaceChildren();
-    list.hidden = true;
+    list.hidden = more.hidden = true;
+    results.hidden = false;
+    reselect.textContent = '重选版本';
+    searchButton.textContent = batch ? '解析片单' : '搜索';
     query.setAttribute('aria-expanded', 'false');
     query.removeAttribute('aria-activedescendant');
+    root.removeAttribute('data-no-match');
     cursor = -1;
     options = [];
   }
   function stop() {
     submitting = null;
+    results.inert = false;
     seq++;
     clearTimeout(timer);
     clearTimeout(poll);
@@ -232,64 +252,139 @@ export function filmImport(root, host) {
     root.hidden = true;
     clearTimeout(poll);
   }
-  function mode(multi) {
+  function countLines() {
+    const entries = lines.value.split(/\r?\n/).map(s => s.trim().normalize('NFKC')).filter(Boolean);
+    const count = new Set(entries).size;
+    const duplicates = entries.length - count;
+    const tooLong = entries.some(s => s.length > 500);
+    get('line-count').textContent = [
+      duplicates ? '重复 ' + duplicates + ' 行' : '',
+      tooLong ? '每行限 500 字' : '',
+      count + ' / 25 部',
+    ].filter(Boolean).join(' · ');
+    lines.setAttribute('aria-invalid', count > 25 || tooLong);
+    searchButton.disabled = host.offline || (batch ? !count || count > 25 || tooLong : !query.value.trim());
+    get('resume').hidden = batch || !!query.value.trim() || !get('resumable').childElementCount;
+  }
+  function mode(isBatch, restore = false) {
     if (locked) return;
+    const previous = restore ? alternate : null;
+    // Keep unfinished edits with their own results, without carrying paid generation consent across modes.
+    if (isBatch !== batch) alternate = { jobs, automatic, base, edits };
     stop();
-    batch = multi;
-    automatic = null;
+    batch = isBatch;
+    automatic = previous?.automatic;
+    base = previous?.base;
+    edits = previous?.edits || new Map();
+    get('generate').checked = get('cost').checked = false;
     feedback.textContent = '';
     problem();
-    get('single').setAttribute('aria-pressed', !batch);
-    get('batch-mode').setAttribute('aria-pressed', batch);
+    single.setAttribute('aria-pressed', !batch);
+    multi.setAttribute('aria-pressed', batch);
     lines.parentElement.hidden = !batch;
     query.parentElement.hidden = batch;
     get('batch-options').hidden = !batch;
-    get('search-film').textContent = batch ? '解析片单' : '搜索';
-    guide.textContent = batch ? '每行输入一个片名、ID 或链接，最多 25 部。解析后可逐项核对。' : singleGuide;
-    draw([]);
-    (batch ? lines : query).focus();
+    searchButton.textContent = batch ? '解析片单' : '搜索';
+    guide.textContent = batch ? '每行一个片名、ID 或链接。相同的行会自动合并，解析后可逐项核对。' : fixture ? '使用本地示例片库。同名电影可以加年份区分。' : singleGuide;
+    countLines();
+    draw(previous?.jobs || []);
+    if (previous?.jobs.length) guard(update)();
+    else if (restore && !batch && query.value.trim()) guard(submitSearch)();
+    (batch ? lines : query).focus({ preventScroll: true });
+  }
+  function artwork(preview) {
+    const art = el('span', '', 'fm-art');
+    if (preview) art.append(thumbnail('data:image/webp;base64,' + preview, ''));
+    else if (window.adminIcon) art.append(window.adminIcon('film'));
+    return art;
   }
   function candidate(item, fn) {
     const b = button('', guard(fn), 'fi-choice');
-    if (item.preview) b.append(thumbnail('data:image/webp;base64,' + item.preview, ''));
-    const copy = el('span');
-    copy.append(
-      el('strong', item.title),
-      el(
-        'small',
-        [item.originalTitle, show(item.director), 'TMDB ' + item.tmdbId].filter(Boolean).join(' · '),
-      ),
-    );
-    b.append(copy, el('time', item.year || '年份未知'));
+    const copy = el('span', '', 'fi-name');
+    const title = el('strong', item.title);
+    title.append(el('time', item.year || '年份未知'));
+    copy.append(title);
+    const subtitle = [item.originalTitle !== item.title && item.originalTitle, show(item.director)]
+      .filter(Boolean).join(' · ');
+    if (subtitle) copy.append(el('small', subtitle));
+    const meta = el('span', '', 'fi-id');
+    if (host.inCollection(item.tmdbId)) meta.append(el('small', '已在片库', 'fi-known'));
+    meta.append(el('small', 'TMDB ' + item.tmdbId));
+    b.append(artwork(item.preview || previews.get(item.tmdbId)), copy, meta);
+    if (window.adminIcon) b.append(window.adminIcon('chevron-right'));
     return b;
   }
-  function choices(container, items, fn, combo = false) {
-    let count = 0;
-    function more() {
-      const end = Math.min(count + 5, items.length);
-      for (; count < end; count++) {
-        const item = items[count],
-          b = candidate(item, () => fn(item));
-        if (combo) {
-          b.role = 'option';
-          b.id = 'film-choice-' + count;
-          b.tabIndex = -1;
-          options.push(b);
-        }
-        container.append(b);
-      }
-      if (count < items.length)
-        container.append(
-          button('查看更多', (e) => {
-            e.currentTarget.remove();
-            more();
-          }),
-        );
-    }
-    more();
+  function highlight(index) {
+    cursor = index;
+    options.forEach((b, i) => b.setAttribute('aria-selected', i === index));
+    query.setAttribute('aria-activedescendant', options[index].id);
+    options[index].scrollIntoView({ block: 'nearest' });
+    searchButton.textContent = '选择';
   }
+  function choices(container, items, fn, combo = false, selected = -1) {
+    const limit = selected < 5 ? 5 : items.length;
+    for (const [index, item] of items.entries()) {
+      const b = candidate(item, () => fn(item));
+      if (combo) {
+        b.role = 'option';
+        b.setAttribute('aria-selected', 'false');
+        b.id = 'film-choice-' + index;
+        b.tabIndex = -1;
+        options.push(b);
+      }
+      b.hidden = index >= limit;
+      container.append(b);
+    }
+    if (!combo) {
+      if (items.length > limit) container.append(button('显示其余 ' + (items.length - limit) + ' 部', (event) => {
+        const extra = container.querySelectorAll('.fi-choice[hidden]');
+        for (const b of extra) b.hidden = false;
+        extra[0].focus();
+        event.currentTarget.remove();
+      }));
+      return;
+    }
+    more.hidden = items.length <= limit;
+    more.textContent = '显示其余 ' + Math.max(0, items.length - limit) + ' 部';
+    if (selected >= 0) highlight(selected);
+  }
+  function expandOptions() {
+    more.hidden = true;
+    for (const b of options) b.hidden = false;
+  }
+  more.onclick = () => {
+    const first = options.findIndex(b => b.hidden);
+    expandOptions();
+    query.focus({ preventScroll: true });
+    highlight(first);
+  };
+  function showMatches(items, message, selected = -1) {
+    feedback.textContent = message || '找到 ' + items.length + ' 部电影，选择要添加的版本';
+    list.hidden = false;
+    searchButton.textContent = '收起';
+    query.setAttribute('aria-expanded', 'true');
+    choices(list, items, (item) => {
+      query.focus({ preventScroll: true });
+      if (item.tmdbId === jobs[0]?.chosenId) return dismissMatches();
+      return start(item.tmdbId);
+    }, true, selected);
+  }
+  function dismissMatches() {
+    stop();
+    feedback.textContent = '';
+    query.focus({ preventScroll: true });
+  }
+  reselect.onclick = () => {
+    if (!list.hidden) return dismissMatches();
+    const { candidates, chosenId } = jobs[0];
+    results.hidden = true;
+    reselect.textContent = '返回预览';
+    query.focus({ preventScroll: true });
+    showMatches(candidates, '', candidates.findIndex(item => item.tmdbId === chosenId));
+  };
   function submitSearch() {
     if (batch) return start();
+    if (options.length) return;
     if (!query.value.trim()) throw Error('请先填写片名、ID 或链接。');
     if (
       submitting || searching ||
@@ -315,16 +410,19 @@ export function filmImport(root, host) {
         feedback.textContent = [f.title, f.originalTitle, f.year, '正在准备资料'].filter(Boolean).join(' · ');
         return await start(null, false, true);
       }
-      feedback.textContent = r.message || '请选择对应版本。';
-      if (!r.candidates.length) return;
-      list.hidden = false;
-      query.setAttribute('aria-expanded', 'true');
-      choices(list, r.candidates, (x) => start(x.tmdbId), true);
+      if (!r.candidates.length) {
+        feedback.textContent = r.message || '没找到电影，可以换个片名或手动录入。';
+        if (r.status === 'NO_MATCH') root.setAttribute('data-no-match', '');
+        return;
+      }
+      showMatches(r.candidates, r.message);
       const thumbs = await api('Thumbs', { input }, controller.signal).catch(() => []);
       if (n === seq)
         thumbs.forEach((v, i) => {
-          if (v.preview && v.tmdbId === r.candidates[i]?.tmdbId && options[i])
-            options[i].prepend(thumbnail('data:image/webp;base64,' + v.preview, ''));
+          if (v.preview && v.tmdbId === r.candidates[i]?.tmdbId) {
+            previews.set(v.tmdbId, v.preview);
+            options[i]?.firstElementChild.replaceWith(artwork(v.preview));
+          }
         });
     } catch (e) {
       if (seq === n) {
@@ -336,12 +434,14 @@ export function filmImport(root, host) {
     }
   }
   function change() {
+    previews.clear();
     const old = automatic;
     automatic = null;
     stop();
     problem();
     draw([]);
     feedback.textContent = '';
+    countLines();
     if (old && (active(old) || previewable(old)))
       api('Control', { job: old.id, op: 'cancel' }).catch(() => {});
     if (!batch && query.value.trim()) timer = setTimeout(search, 330);
@@ -362,7 +462,8 @@ export function filmImport(root, host) {
     stop();
     problem();
     const n = seq;
-    if (!auto) feedback.textContent = '正在核对影片…';
+    if (jobs.length) results.inert = true;
+    if (!auto) feedback.textContent = batch ? '正在解析片单…' : '正在核对影片…';
     submitting = input;
     if (remote) base = host.catalog().films;
     let r;
@@ -380,7 +481,10 @@ export function filmImport(root, host) {
       feedback.textContent = '';
       throw err;
     } finally {
-      if (seq === n) submitting = null;
+      if (seq === n) {
+        results.inert = false;
+        submitting = null;
+      }
     }
     if (seq !== n) {
       if (auto) api('Control', { job: r[0].id, op: 'cancel' }).catch(() => {});
@@ -669,17 +773,18 @@ export function filmImport(root, host) {
       pair.append(fig);
     }
     const spine = el('div', f.title, 'fi-spine');
+    spine.setAttribute('aria-hidden', 'true');
     spine.style.background = f.visual.spineColor;
     spine.style.color = f.visual.textColor;
     pair.append(spine);
-    const complete = 6 - (j.missing || []).length;
-    info.append(
-      el('h5', f.title),
-      el('p', [f.originalTitle, f.year].filter(Boolean).join(' · ')),
-      el('p', show(f.director) || '导演待补全'),
-      el('p', [f.runtime ? f.runtime + ' 分钟' : '', show(f.genres)].filter(Boolean).join(' · ')),
-      el('small', '资料 ' + complete + ' / 6' + (j.missing?.length ? ' · 缺' + j.missing.join('、') : '')),
-    );
+    const title = el('h5', f.title);
+    if (f.year) title.append(el('time', f.year));
+    info.append(title);
+    if (f.originalTitle && f.originalTitle !== f.title) info.append(el('p', f.originalTitle));
+    const facts = [show(f.director), f.runtime && f.runtime + ' 分钟', show(f.genres)].filter(Boolean);
+    if (facts.length) info.append(el('p', facts.join(' · ')));
+    if (f.overview && jobs.length === 1) info.append(el('p', f.overview, 'fi-synopsis'));
+    if (j.missing?.length) info.append(el('small', '待补全 · ' + j.missing.join('、')));
     summary.append(pair, info);
     box.append(summary);
     if (remote && Object.values(f.visual.posters).some((m) => m.previewOnly)) {
@@ -792,9 +897,9 @@ export function filmImport(root, host) {
         if (j.selection?.[side] && j.replaceable?.includes(side)) group.append(l);
       }
       const v = (edit[side] ||= { fit: m.fit, x: m.focalPoint.x, y: m.focalPoint.y, locked: m.locked });
-      const lock = check('锁定' + label, v.locked);
+      const lock = check('锁定' + label, v.locked, true);
       lock.firstChild.onchange = (e) => (v.locked = e.target.checked);
-      const fit = el('select');
+      const fit = el('select', '', 'form-select');
       fit.add(new Option('完整显示', 'contain'));
       fit.add(new Option('裁切', 'cover'));
       fit.value = v.fit;
@@ -869,7 +974,7 @@ export function filmImport(root, host) {
         color ? 'color' : key === 'editionRuntime' ? 'number' : key === 'editionDate' ? 'date' : 'text',
       );
       field.value = edit.values[key] ?? (color ? f.visual[key] : f[key]) ?? '';
-      const lock = check('锁定', edit.locks.includes(key));
+      const lock = check('锁定', edit.locks.includes(key), true);
       row.append(lock);
       if (j.protected?.[key]) {
         field.disabled = true;
@@ -918,7 +1023,18 @@ export function filmImport(root, host) {
         ),
       );
     box.append(line);
-    if (jobs.length === 1 && previewable(j)) line.classList.add('fi-ready');
+    if (!batch && jobs.length === 1 && ready(j)) {
+      line.classList.add('fi-ready');
+      if (j.candidates?.length > 1) {
+        const refresh = button('刷新资料', guard(() => start(j.chosenId, true)), 'fi-refresh');
+        if (window.adminIcon) {
+          refresh.title = '刷新资料';
+          refresh.setAttribute('aria-label', '刷新资料');
+          refresh.replaceChildren(window.adminIcon('refresh-cw'));
+        }
+        line.prepend(refresh);
+      }
+    }
     if (active(j)) {
       if (j.core) {
         const body = el('div', '', 'fi-progress');
@@ -978,7 +1094,10 @@ export function filmImport(root, host) {
           j.film.title + ' · ' + j.film.year + '　' + (ready(j) ? j.message : '查看资料'),
         );
         preview(fold, j);
-      } else preview(box, j);
+      } else {
+        preview(box, j);
+        if (line.classList.contains('fi-ready')) box.querySelector('.fi-copy').prepend(line);
+      }
       if (j.editorial) box.append(el('p', j.editorial.message, 'hint'));
       if (j.editorial?.job) {
         const a = anchor('打开专题草稿', '');
@@ -1019,23 +1138,25 @@ export function filmImport(root, host) {
             .join(' · ')
         : '';
     actions.hidden = !count && !saved;
+    get('topic').hidden = remote || !count;
+    get('budget').hidden = get('topic').hidden || !get('generate').checked || !root.hasAttribute('data-model');
     const copy = rows.length === 1 && results.querySelector('.fi-copy');
-    if (copy) copy.append(actions);
+    if (copy) copy.closest('.fi-summary').after(actions);
     else results.after(actions);
-    get('history-bar').hidden = !jobs.length || (!batch && jobs.length === 1);
-    get('refresh').hidden = batch || !query.value.trim() || !jobs.length || waiting;
+    reselect.hidden = batch || jobs.length !== 1 || !ready(jobs[0]) || !(jobs[0].candidates?.length > 1);
+    get('refresh').hidden = !reselect.hidden || batch || !query.value.trim() || !jobs.length || waiting;
     get('retry').hidden = jobs.filter(retryable).length < 2;
-    if (!batch && root.querySelector('.fi-advanced') !== get('refresh').parentElement)
-      root.querySelector('.fi-advanced').append(get('refresh'));
+    searchButton.hidden = !reselect.hidden || !get('refresh').hidden;
+    get('history-bar').hidden = get('retry').hidden;
     get('confirm').hidden = !count;
     get('confirm').textContent =
-      jobs.length > 1 ? '暂存就绪项（' + count + '）' : jobs[0]?.existing ? '确认补全' : '确认新增';
+      jobs.length > 1 ? '暂存就绪项（' + count + '）' : jobs[0]?.existing ? '暂存补全资料' : '暂存到片库';
     get('publish').hidden = !saved || !!count;
     get('publish').textContent = localPreview ? '构建本地片架' : count ? '新增并发布' : '发布已暂存影片';
     get('destination').textContent = localPreview
-      ? '仅写入本地预览'
+      ? '仅限本地预览'
       : count
-        ? '默认暂存到后台'
+        ? '暂存后可在片库中发布'
         : '已保留待发布影片';
     if (remote) {
       const publish = host.canPublish();
@@ -1053,10 +1174,11 @@ export function filmImport(root, host) {
       );
   }
   async function confirmJobs(publish) {
+    if (submitting || !list.hidden) return;
     if (publish && host.dirty()) throw Error('原编辑器有未保存的修改，请先返回处理。导入任务会保留。');
     const entries = jobs.filter(ready).map((j) => edits.get(j.id));
     const ids = jobs.filter((j) => ready(j) || pending(j)).map((j) => j.id);
-    const generate = get('generate').checked;
+    const generate = !get('topic').hidden && get('generate').checked;
     if (
       publish &&
       !localPreview &&
@@ -1082,7 +1204,10 @@ export function filmImport(root, host) {
         const completed = await host.accept(entries, publishNow, base).finally(() => { feedback.textContent = ''; });
         automatic = null;
         const remaining = jobs.filter(j => !ids.includes(j.id));
-        if (!remaining.length) (batch ? lines : query).value = '';
+        if (!remaining.length) {
+          (batch ? lines : query).value = '';
+          countLines();
+        }
         draw(remaining);
         feedback.textContent = completed ? '已提交，等待博客构建。' : '已加入本页，尚未发布。';
         if (!root.hidden) (batch ? lines : query).focus({ preventScroll: true });
@@ -1106,6 +1231,7 @@ export function filmImport(root, host) {
         if (!publish && !batch && jobs.length === 1) {
           automatic = null;
           query.value = '';
+          countLines();
           draw([]);
           feedback.textContent = '';
           if (!root.hidden) query.focus({ preventScroll: true });
@@ -1149,35 +1275,51 @@ export function filmImport(root, host) {
     if (e.key === 'Escape' && !list.hidden) {
       e.stopPropagation();
       e.preventDefault();
-      stop();
-      feedback.textContent = '';
+      dismissMatches();
       return;
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      if ((e.ctrlKey || e.metaKey) && jobs.some(ready)) get('confirm').click();
+      if (list.hidden && (e.ctrlKey || e.metaKey) && jobs.some(ready)) get('confirm').click();
       else if (cursor >= 0) options[cursor].click();
       else guard(submitSearch)();
       return;
     }
     if (!options.length || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
     e.preventDefault();
-    cursor = (cursor + (e.key === 'ArrowDown' ? 1 : cursor < 0 ? 0 : -1) + options.length) % options.length;
-    options.forEach((b, i) => b.setAttribute('aria-selected', i === cursor));
-    query.setAttribute('aria-activedescendant', options[cursor].id);
-    options[cursor].scrollIntoView({ block: 'nearest' });
+    const next = (cursor + (e.key === 'ArrowDown' ? 1 : cursor < 0 ? 0 : -1) + options.length) % options.length;
+    if (options[next].hidden) expandOptions();
+    highlight(next);
   }
-  get('manual').onclick = () => {
-    hide();
-    host.manual();
+  query.onpaste = (event) => {
+    if (locked) return;
+    const text = event.clipboardData?.getData('text/plain').trim();
+    if (!text || !/[\r\n]/.test(text)) return;
+    event.preventDefault();
+    if (text.length > lines.maxLength || lines.value.trim() || query.value.trim()) {
+      problem('这是多行片单，请切换到批量导入后粘贴。');
+      return;
+    }
+    lines.value = text;
+    mode(true, true);
   };
-  get('batch-mode').onclick = () => batch ? lines.focus() : mode(true);
-  get('single').onclick = () => batch ? mode(false) : query.focus();
+  get('manual').onclick = () => {
+    if (locked) return;
+    const text = root.hasAttribute('data-no-match') ? query.value.trim() : '';
+    const title = text.length <= 160 && !/^(?:https?:|tmdb:|imdb:|tt\d+|\d{5,}$)/i.test(text) ? text : '';
+    const match = title.match(/^(.+?)(?:\s*\(((?:18|19|20|21)\d\d)\)|\s+((?:18|19|20|21)\d\d))$/);
+    if (match && (match[2] || +match[3] <= new Date().getFullYear() + 2))
+      host.manual('movie', match[1], Number(match[2] || match[3]));
+    else host.manual('movie', title);
+  };
+  multi.onclick = () => batch ? lines.focus() : mode(true, true);
+  single.onclick = () => batch ? mode(false, true) : query.focus();
   get('search-film').onclick = guard(() => {
     (batch ? lines : query).focus({ preventScroll: true });
+    if (options.length) return cursor < 0 ? dismissMatches() : options[cursor].click();
     return submitSearch();
   });
-  get('refresh').onclick = guard(() => start(null, true));
+  get('refresh').onclick = guard(() => start(jobs[0]?.chosenId, true));
   get('retry').onclick = guard(async () => {
     for (const j of jobs.filter(retryable)) await control(j, 'retry');
   });
@@ -1203,10 +1345,28 @@ export function filmImport(root, host) {
     }
   });
   let opened = false;
+  function showPending(tasks) {
+    const rows = get('resumable');
+    const pending = tasks.filter(t => t.kind === 'import' && (previewable(t) || t.status === 'NEEDS_SELECTION')).slice(0, 3);
+    const stamp = pending.map(t => t.id + ':' + t.rev).join(',');
+    if (stamp === rows.dataset.stamp) return;
+    rows.dataset.stamp = stamp;
+    rows.replaceChildren(...pending.map(t => {
+      const b = button('', guard(() => recover([t])), 'fi-choice');
+      const title = el('strong', t.title, 'fi-name');
+      if (t.year) title.append(el('time', t.year));
+      b.append(artwork(t.thumb), title, el('small', labels[t.status]));
+      if (window.adminIcon) b.append(window.adminIcon('chevron-right'));
+      return b;
+    }));
+    get('resume').hidden = batch || !!query.value.trim() || !pending.length;
+  }
   function configure(r) {
+    showPending(r.tasks);
     fixture = r.fixture;
     localPreview = r.local;
     get('attribution').hidden = fixture;
+    root.querySelector('.fi-advanced').hidden = fixture && !r.credentials;
     root.toggleAttribute('data-model', r.model);
     canPublish = r.publish;
     get('publish').disabled = !canPublish;
@@ -1238,10 +1398,10 @@ export function filmImport(root, host) {
       get('provider-status').textContent = 'TMDB · 通过博客服务检索';
       get('provider-status').dataset.state = 'configured';
       get('provider-test').hidden = false;
-      get('generate').closest('.fi-line').hidden = true;
       for (const option of [...get('concurrency').options]) if (+option.value > 2) option.remove();
-      root.querySelector('.fi-advanced > summary').textContent = '数据源与连接测试';
+      root.querySelector('.fi-advanced > summary span').textContent = 'TMDB 连接';
     } else if (host.offline) {
+      guide.hidden = false;
       guide.textContent = '私有服务尚未启用，可使用手动录入。';
       query.disabled = lines.disabled = get('search-film').disabled = true;
     }
@@ -1255,6 +1415,7 @@ export function filmImport(root, host) {
     if (n !== seq) return;
     mode(group.length > 1);
     (batch ? lines : query).value = r.jobs.map((j) => j.input).join('\n');
+    countLines();
     draw(r.jobs);
     if (group.length === 1 && group[0].posterConflict) {
       const primary = results.querySelector('.fi-repair-actions [data-default]');
@@ -1264,10 +1425,18 @@ export function filmImport(root, host) {
   }
   return {
     open,
+    searchTitle(title) {
+      if (locked) return;
+      mode(false);
+      query.value = title;
+      guard(submitSearch)();
+    },
     hide,
     configure,
     recover,
-    refreshDestination: () => { if (remote && jobs.length && !locked) draw(jobs); },
+    refreshDestination: () => {
+      if (remote && jobs.length && !locked) draw(jobs);
+    },
     refresh: () => (jobs.length && !locked ? update() : null),
     tracking: () => jobs.some(active),
   };

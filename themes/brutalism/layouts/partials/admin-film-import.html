@@ -1,57 +1,62 @@
 <div class="film-import" data-import hidden>
-  <div class="fi-modes">
-    <div role="group" aria-label="检索方式">
-      <button type="button" aria-pressed="true" data-single>单部</button>
-      <button type="button" aria-pressed="false" data-batch-mode>批量</button>
-    </div>
-    <div class="fi-manual">
-      <button type="button" data-manual><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z"/></svg>手动录入</button>
-      <button type="button" data-film-new-kind="series"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="m8 2 4 4 4-4"/></svg>添加剧集</button>
-    </div>
-  </div>
   <div class="fi-query">
     <label class="fi-find">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-      <input data-query type="search" maxlength="500" role="combobox" aria-label="片名、ID 或链接" placeholder="输入片名、ID 或链接" autocomplete="off" aria-autocomplete="list" aria-controls="fi-options" aria-describedby="fi-guide" aria-expanded="false">
+      <i data-icon="search"></i>
+      <input data-query type="search" maxlength="500" role="combobox" aria-label="片名、ID 或链接" placeholder="搜索片名、ID 或链接" aria-keyshortcuts="/" enterkeyhint="search" autocomplete="off" aria-autocomplete="list" aria-controls="fi-options" aria-describedby="fi-guide" aria-expanded="false">
     </label>
-    <label hidden><textarea data-lines rows="5" maxlength="12500" aria-label="批量片单" aria-describedby="fi-guide" placeholder="每行一部，最多 25 部&#10;降临&#10;沙丘 2021&#10;星际穿越"></textarea></label>
+    <label class="fi-batch" hidden>
+      <span>每行一部电影 <span role="status" data-line-count id="fi-count"></span></span>
+      <textarea data-lines rows="6" maxlength="12500" aria-label="批量片单" aria-describedby="fi-guide fi-count" placeholder="降临&#10;沙丘 2021&#10;星际穿越"></textarea>
+    </label>
     <div data-batch-options hidden>
-      <label>同时处理 <select data-concurrency>{{ range seq 6 }}<option{{ if eq . 2 }} selected{{ end }}>{{ . }}</option>{{ end }}</select> 部</label>
+      <label>同时处理 <select class="form-select" data-concurrency>{{ range seq 6 }}<option{{ if eq . 2 }} selected{{ end }}>{{ . }}</option>{{ end }}</select> 部</label>
     </div>
+    <button type="button" class="btn" data-reselect hidden aria-controls="fi-options">重选版本</button>
+    <button class="btn" type="button" data-refresh hidden>刷新资料</button>
     <button type="button" class="btn btn-primary" data-search-film>搜索</button>
   </div>
-  <p class="hint" id="fi-guide" data-guide>可用片名和年份区分同名电影，也支持 TMDB、IMDb 及已核验的豆瓣和 Letterboxd 链接。</p>
+  <div class="fi-tools">
+    <div class="fi-alternatives">
+      <button type="button" data-manual><i data-icon="pen-line"></i>手动录入</button>
+      <button type="button" data-film-new-kind="series"><i data-icon="tv"></i>添加剧集</button>
+    </div>
+    <details class="fi-advanced">
+      <summary><span>TMDB 设置</span></summary>
+      <div class="fi-provider" data-provider>
+        <p data-provider-status data-state="checking" role="status" aria-live="polite">读取影视数据源状态…</p>
+        <button type="button" class="btn" data-tmdb-open aria-haspopup="dialog" hidden>配置 API Key</button>
+        <button type="button" class="btn" data-provider-test hidden>测试 TMDB 连接</button>
+      </div>
+      <p class="fi-credits" data-attribution>
+        <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="{{ (resources.Get "perception/tmdb.svg" | fingerprint).RelPermalink }}" loading="lazy" width="80" height="11" alt="TMDB"></a>
+        This product uses the TMDB API but is not endorsed or certified by TMDB.
+      </p>
+    </details>
+  </div>
+  <p class="hint" hidden id="fi-guide" data-guide>可用片名和年份区分同名电影，也支持 TMDB、IMDb 及已核验的豆瓣和 Letterboxd 链接。</p>
   <p role="status" data-feedback></p>
   <div id="fi-options" role="listbox" aria-label="匹配影片" hidden></div>
+  <button class="btn" type="button" data-more hidden aria-controls="fi-options">显示更多电影</button>
+  <div class="fi-resume" data-resume hidden role="region" aria-labelledby="fi-resume-title">
+    <h5 id="fi-resume-title">继续添加</h5>
+    <div data-resumable></div>
+  </div>
   <div class="fi-line" data-history-bar hidden>
-    <button class="btn" type="button" data-refresh>刷新资料</button>
     <button class="btn" type="button" data-retry>重试失败项</button>
   </div>
   <div data-results></div>
   <div class="fi-line fi-actions" hidden data-actions>
-    <button type="button" class="btn btn-primary" data-confirm>确认新增</button>
-    <button type="button" class="btn" data-publish>新增并发布</button>
-    <span class="hint" data-destination>默认暂存到后台</span>
-  </div>
-  <p data-error role="alert" class="auth-error" hidden></p>
-  <details class="fi-advanced">
-    <summary>数据源与专题设置</summary>
-    <div class="fi-line">
-      <label class="film-admin-check"><input type="checkbox" data-generate> 同时生成电影专题</label>
+    <div class="fi-line" data-topic hidden>
+      <label class="film-admin-check form-switch"><input class="form-check-input" type="checkbox" role="switch" data-generate> 同时生成电影专题</label>
     </div>
     <div class="fi-line" data-budget hidden>
       <label>单片预算<input type="number" step=".01" min="0" data-limit></label>
       <label>总预算<input type="number" step=".01" min="0" data-total></label>
       <label class="film-admin-check"><input type="checkbox" data-cost> 同意在预算内付费生成草稿</label>
     </div>
-    <div class="fi-provider" data-provider>
-      <p data-provider-status data-state="checking" role="status" aria-live="polite">读取影视数据源状态…</p>
-      <button type="button" class="btn" data-tmdb-open aria-haspopup="dialog" hidden>配置 API Key</button>
-      <button type="button" class="btn" data-provider-test hidden>测试 TMDB 连接</button>
-    </div>
-    <p class="fi-credits" data-attribution>
-      <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="{{ (resources.Get "perception/tmdb.svg" | fingerprint).RelPermalink }}" loading="lazy" width="80" height="11" alt="TMDB"></a>
-      This product uses the TMDB API but is not endorsed or certified by TMDB.
-    </p>
-  </details>
+    <span class="hint" data-destination>暂存后可在片库中发布</span>
+    <button type="button" class="btn btn-primary" data-confirm>暂存到片库</button>
+    <button type="button" class="btn" data-publish>新增并发布</button>
+  </div>
+  <p data-error role="alert" class="auth-error" hidden></p>
 </div>

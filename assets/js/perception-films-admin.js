@@ -33,6 +33,10 @@ function imageBlob(file, backdrop, preview = false) {
 
 export function mount(panel, api) {
   const dataTools = window.PerceptionFilmsData;
+  if (window.adminIcon) {
+    for (const header of panel.querySelectorAll('summary'))
+      if (!header.querySelector('svg')) header.append(window.adminIcon('chevron-down'));
+  }
   const $ = (selector) => panel.querySelector(selector);
   const ui = (name) => $('#filmAdmin' + name);
   const workspace = ui('Workspace');
@@ -63,7 +67,7 @@ export function mount(panel, api) {
     drafts = new Map(),
     rows = new WeakMap();
   const model = $('[data-model-view]');
-  const narrow = matchMedia('(max-width: 800px)');
+  const compactPane = () => panel.clientWidth <= 800;
   const taskNames = {
     import: '单片导入',
     batch: '批量导入',
@@ -103,6 +107,7 @@ export function mount(panel, api) {
   const importer = filmImport($('[data-import]'), {
     offline: offline && !direct,
     catalog: () => ({ films: published }),
+    inCollection: (id) => films.some(f => f.kind !== 'series' && f.tmdbId && String(f.tmdbId) === String(id)),
     canPublish: () => !dirty && !!api.getGhToken(),
     accept: acceptImports,
     manual: addManual,
@@ -155,8 +160,13 @@ export function mount(panel, api) {
   }
   function setAdding(adding, title) {
     if (adding && back.hidden) {
+      // Stay in the admin route. The browser's Back and Forward traverse the same two views.
+      if (!history.state?.filmAdding) history.pushState({ ...history.state, filmAdding: true }, '');
+
       collectionScroll = { top: main?.scrollTop, page: window.scrollY };
     }
+    if (!adding && !back.hidden && history.state?.filmAdding) history.back();
+    $('.fi-modes').hidden = !adding || view !== 'add';
     if (adding) panel.dataset.adding = view === 'edit' ? 'manual' : 'import';
     else delete panel.dataset.adding;
     back.hidden = !adding;
@@ -171,6 +181,11 @@ export function mount(panel, api) {
       if (!adding) collectionScroll = null;
     }
   }
+  window.addEventListener('popstate', () => {
+    if (panel.hidden || (location.hash && location.hash.split('/')[0] !== '#perception-films')) return;
+    if (history.state?.filmAdding && back.hidden) add();
+    else if (!history.state?.filmAdding && !back.hidden) closePanel();
+  });
   function display(key, title, adding = false) {
     if (!view || (back.hidden && !pane.contains(document.activeElement))) lastFocus = document.activeElement;
     stopModel();
@@ -181,8 +196,9 @@ export function mount(panel, api) {
     if (key !== 'add') importer.hide();
     ui('Editor').hidden = key !== 'edit';
     $('[data-center]').hidden = key !== 'tasks';
+    $('[data-neighbors]').hidden = true;
     pane.scrollTop = 0;
-    collection.inert = narrow.matches;
+    collection.inert = compactPane();
     if (!adding) $('[data-panel-title]').focus({ preventScroll: true });
   }
   function closePanel() {
@@ -216,6 +232,7 @@ export function mount(panel, api) {
     pane.scrollTop = 0;
   }
   function editFilm(f, page = 'overview') {
+    if (current !== f) for (const el of panel.querySelectorAll('[data-film-extra]')) el.open = false;
     current = f;
     display('edit', f.title || '手动新增');
     tab(page);
@@ -296,7 +313,7 @@ export function mount(panel, api) {
   function taskPanel() {
     const root = $('[data-task-list]'),
       pending = desk.tasks.filter((t) => t.status === 'IMPORTED');
-    $('[data-group]').textContent = desk.preferences.paused ? '恢复自动补全' : '暂停自动补全';
+    $('[data-group]').checked = !!desk.preferences.paused;
     $('[data-workers]').value = desk.preferences.parallel || 2;
     const release = $('[data-release]');
     release.hidden = !pending.length || !desk.publish;
@@ -454,10 +471,10 @@ export function mount(panel, api) {
     $('[data-auto]').checked = r.preferences.auto;
     const count = r.tasks.filter(active).length,
       errors = r.tasks.filter(attention).length;
-    $('[data-tasks]').textContent =
+    $('[data-tasks] span').textContent =
       '任务中心' +
       (count ? ' · ' + count + ' 进行中' : '') +
-      (errors ? ' · ' + errors + ' 待处理' : !count ? ' · ' + r.tasks.length : '');
+      (errors ? ' · ' + errors + ' 待处理' : '');
     for (const [id, old] of drafts)
       if (!r.tasks.some((t) => t.id === id && t.status === 'IMPORTED')) {
         drafts.delete(id);
@@ -470,6 +487,7 @@ export function mount(panel, api) {
         const base = published.find((v) => v.id === f.id);
         if (base) replaceFilm(f, base);
         else {
+          marked.delete(f);
           films.splice(films.indexOf(f), 1);
           if (f === current) {
             current = null;
@@ -498,13 +516,14 @@ export function mount(panel, api) {
     )
       fillFields();
     if (!dirty) {
-      if (r.fixture) message('本地测试片库');
-      else if (!r.configured) message('TMDB 未配置，请先配置 API Key 或读访问令牌。');
+      if (r.fixture) message('');
+      else if (!r.configured) message('TMDB 未配置，请先配置 API Key 或读访问令牌。', true);
       else
         message(
           r.local
             ? 'TMDB 联网预览 · 海报仅供本机临时预览，公开使用权限待核验。'
-            : '修改默认暂存，发布前请核对图片许可。',
+            : '',
+          true,
         );
     }
   }
@@ -593,7 +612,14 @@ export function mount(panel, api) {
     await manage({ op: 'scan' });
     toast('已扫描，完整条目和冷却中的任务已跳过。');
   });
-  $('[data-group]').onclick = handle(() => manage({ paused: !desk.preferences.paused }));
+  $('[data-group]').onchange = handle(async ({ target }) => {
+    try {
+      await manage({ paused: target.checked });
+    } catch (error) {
+      target.checked = !!desk.preferences.paused;
+      throw error;
+    }
+  });
   $('[data-workers]').onchange = handle((e) => manage({ parallel: +e.target.value }));
   $('[data-tasks]').onclick = () => {
     display('tasks', '任务中心');
@@ -628,9 +654,11 @@ export function mount(panel, api) {
     const sent = JSON.stringify(f);
     await filmApi('Edit', { film: f, base: desk.states[f.id]?.hash || null });
     if (JSON.stringify(f) === sent) {
+      if (f === untouched) untouched = null;
       conflicts.delete(f);
       changedFilms.delete(f);
       dirty = changedFilms.size > 0;
+      ui('Save').hidden = !dirty;
     }
     await sync();
     lock(false);
@@ -649,6 +677,7 @@ export function mount(panel, api) {
         return;
       }
       const ids = (b.dataset.one ? [current] : [...marked]).map((f) => f.id);
+      if (ids.some(id => !id || !desk.states[id])) throw Error('请先暂存新增影片，再补全或检查资料。');
       if (op === 'retry') {
         const jobs = desk.tasks.filter(
           (t) => ids.includes(t.filmId) && t.status === 'FAILED' && t.retryable !== false,
@@ -663,28 +692,29 @@ export function mount(panel, api) {
       display('tasks', '任务中心');
       taskPanel();
     });
-  for (const b of panel.querySelectorAll('[data-view]'))
-    b.onclick = () => {
-      ui('List').dataset.view = b.dataset.view;
-      for (const other of panel.querySelectorAll('[data-view]'))
-        other.setAttribute('aria-pressed', b === other);
-    };
   for (const b of panel.querySelectorAll('[data-tab]')) b.onclick = () => tab(b.dataset.tab);
-  $('[data-filter]').onchange = $('[data-sort]').onchange = list;
   back.onclick = $('[data-close]').onclick = closePanel;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopModel();
     else if (!panel.hidden) sync();
   });
-  narrow.addEventListener('change', () => (collection.inert = narrow.matches && !!view));
+  new ResizeObserver(() => { collection.inert = compactPane() && !!view; }).observe(panel);
   new MutationObserver(() => {
     if (panel.hidden) stopModel();
     else sync();
   }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   document.addEventListener('keydown', (e) => {
     if (panel.hidden || e.isComposing || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    // Let an open native picker or the workspace menu handle its own shortcuts.
+    if (e.target.closest(':is(option,select:open,.desk-menu)')) return;
     if (e.key === 'Escape' && view) {
       e.preventDefault();
+      const section = e.target.closest('.film-admin details[open]');
+      if (section) {
+        section.open = false;
+        section.querySelector('summary').focus();
+        return;
+      }
       closePanel();
     }
     if (e.metaKey || e.altKey || e.ctrlKey || e.target.closest('input,textarea,select,[contenteditable]'))
@@ -696,7 +726,7 @@ export function mount(panel, api) {
         tab('overview');
         return $('[data-film-field="title"]').focus();
       }
-      if (view && narrow.matches) closePanel();
+      if (view && compactPane()) closePanel();
       ui('Query').focus();
     }
     if (e.key === 'n') {
@@ -721,6 +751,7 @@ export function mount(panel, api) {
   function lock(value) {
     busy = value;
     workspace.disabled = value || !sha;
+    $('.fi-modes').inert = value || !sha;
     back.disabled = $('[data-film-new]').disabled = value || !sha;
     ui('Save').disabled = ui('SaveBottom').disabled = value || !dirty || !sha;
     ui('Reload').disabled = ui('Auth').disabled = value;
@@ -731,6 +762,8 @@ export function mount(panel, api) {
     dirty = true;
     ui('Save').hidden = false;
     if (current && view === 'edit') sleeve();
+    if (back.hidden) list();
+    else updateEditorStatus();
     ui('Save').disabled = ui('SaveBottom').disabled = busy;
     message('有未保存的修改，切换影片会保留本页编辑。', true);
   }
@@ -742,36 +775,115 @@ export function mount(panel, api) {
   function previewUrl(film) {
     const pending = staged.get(film);
     if (pending?.cover) return pending.cover.url;
-    return posters.front(film) || '';
+    const src = posters.front(film) || '';
+    // A local Hugo build already has a copy of the site's uploaded artwork.
+    if (['localhost', '127.0.0.1'].includes(location.hostname) && src.startsWith('https:') &&
+        dataTools.mediaUrl(src, window.BLOG_PAGES_MEDIA_ORIGIN)) return new URL(src).pathname;
+    return src;
+  }
+
+  const query = ui('Query'), filter = $('[data-filter]'), genre = $('[data-genre]'), sort = $('[data-sort]');
+  const normalize = (s) => s.normalize('NFKC').toLowerCase().trim();
+  const names = new Intl.Collator('zh-CN', { numeric: true });
+  const orders = {
+    '-1': (a, b) => b.year - a.year,
+    '1': (a, b) => a.year - b.year,
+    added: (a, b) => (Date.parse(b.addedAt) || 0) - (Date.parse(a.addedAt) || 0),
+    watched: (a, b) => (b.watchedAt || '').localeCompare(a.watchedAt || ''),
+    name: (a, b) => names.compare(a.title, b.title),
+  };
+  query.addEventListener('input', list);
+  filter.onchange = genre.onchange = sort.onchange = list;
+  $('[data-reset]').onclick = () => {
+    query.value = filter.value = genre.value = '';
+    list();
+    query.focus();
+  };
+  $('[data-empty-add]').onclick = () => {
+    const title = query.value.trim();
+    add();
+    if (title && view === 'add') importer.searchTitle(title);
+  };
+  $('[data-export]').onclick = () => {
+    const lines = ordered().filter(f => marked.has(f)).map(f => [f.title, f.year].filter(Boolean).join(' '));
+    const file = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+    const link = node('a');
+    link.href = URL.createObjectURL(file);
+    link.download = '影视片单.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  const ordered = () => orders[sort.value] ? [...films].sort(orders[sort.value]) : films;
+  function updateGenres() {
+    const values = [...new Set(films.flatMap(f => f.genres))].sort(names.compare);
+    // Keep the active filter even if editing removes its last match.
+    if (genre.value && !values.includes(genre.value)) values.push(genre.value);
+    const prev = genre.value;
+    if (values.length === genre.length - 1 && values.every((v, i) => genre.options[i + 1].value === v)) return;
+    genre.replaceChildren(genre.options[0], ...values.map(v => new Option(v, v)));
+    genre.value = prev;
+  }
+  function gaps(f, pair) {
+    const missing = new Set(desk.states[f.id]?.gaps);
+    for (const side of ['front', 'back']) {
+      if (pair[side].url) missing.delete(side);
+      else missing.add(side);
+    }
+    if (f.overview) missing.delete('overview');
+    else missing.add('overview');
+    return [...missing].map(k => ({ front: '正面海报', back: '背面海报', medium: '介质' })[k] || fields[k] || k);
+  }
+  function updateEditorStatus() {
+    const i = visible.indexOf(current);
+    $('[data-neighbors]').hidden = view !== 'edit' || i < 0 || visible.length < 2;
+    $('[data-prev]').disabled = i <= 0;
+    $('[data-next]').disabled = i < 0 || i + 1 === visible.length;
+    if (view !== 'edit' || !current) return;
+    const edited = changedFilms.has(current);
+    $('[data-edit-state]').textContent = edited ? '未保存' :
+      desk.tasks.some(t => t.filmId === current.id && t.status === 'IMPORTED') ? '待发布' : '';
+    if (back.hidden) $('[data-panel-title]').textContent = current.title || '未命名影片';
+    const missing = gaps(current, dataTools.posters(current));
+    $('[data-gaps]').textContent = missing.length ? '缺少' + missing.join('、') : '';
+    $('.fm-enrich').hidden = !back.hidden || (!missing.length && offline);
+    $('[data-one=scan]').hidden = offline || !missing.length;
+  }
+  function stepFilm(direction) {
+    const next = visible[visible.indexOf(current) + direction];
+    if (!next) return;
+    editFilm(next);
+    const button = $(direction < 0 ? '[data-prev]' : '[data-next]');
+    if (!button.disabled) button.focus({ preventScroll: true });
+    if (!collection.inert) rows.get(next)?.scrollIntoView({ block: 'nearest' });
+  }
+  $('[data-prev]').onclick = () => stepFilm(-1);
+  $('[data-next]').onclick = () => stepFilm(1);
+  function marker(name, text) {
+    const el = node('span');
+    if (!window.adminIcon) return node('span', text);
+    el.title = text;
+    el.role = 'img';
+    el.setAttribute('aria-label', text);
+    el.append(window.adminIcon(name));
+    return el;
   }
 
   function list() {
-    const query = ui('Query').value.trim().normalize('NFKC').toLowerCase(),
-      filter = $('[data-filter]').value;
-    const root = ui('List'),
-      order = +$('[data-sort]').value;
+    const terms = normalize(query.value).split(/\s+/).filter(Boolean);
+    const filtered = terms.length || filter.value || genre.value;
+    const root = ui('List');
     const nodes = [];
     visible = [];
-    ui('Count').textContent = films.length + ' 部';
-    const sorted = order ? [...films].sort((a, b) => order * (a.year - b.year)) : films;
-    for (const film of sorted) {
-      if (
-        query &&
-        ![
-          film.title,
-          film.englishTitle,
-          film.originalTitle,
-          ...(film.alternativeTitles || []),
-          ...film.director,
-          ...film.genres,
-          film.year,
-        ]
-          .join(' ')
-          .normalize('NFKC')
-          .toLowerCase()
-          .includes(query)
-      )
-        continue;
+    updateGenres();
+    for (const film of ordered()) {
+      if (genre.value && !film.genres.includes(genre.value)) continue;
+      if (terms.length) {
+        const text = normalize([
+          film.title, film.englishTitle, film.originalTitle, ...(film.alternativeTitles || []),
+          film.id, film.tmdbId, film.imdbId, ...film.director, ...film.genres, kindLabels[film.kind], film.year,
+        ].join(' '));
+        if (!terms.every(term => text.includes(term))) continue;
+      }
       const pair = dataTools.posters(film),
         tasks = desk.tasks.filter((j) => j.filmId === film.id);
       const draft = tasks.some((j) => j.status === 'IMPORTED'),
@@ -780,32 +892,22 @@ export function mount(panel, api) {
       const locked =
         Object.values(film.fieldLocks || {}).some(Boolean) || pair.front.locked || pair.back.locked;
       const restricted = [pair.front, pair.back].some(temporary);
-      const incomplete =
-        desk.states[film.id]?.gaps.length > 0 || !film.overview || !pair.front.url || !pair.back.url;
-      if (
-        filter &&
-        !{ incomplete, complete: !incomplete, draft, attention: problem || restricted, locked }[filter]
-      )
-        continue;
+      const missing = gaps(film, pair), incomplete = !!missing.length, unsaved = changedFilms.has(film);
+      if (filter.value && !{
+        incomplete, complete: !incomplete, draft, attention: problem || restricted, locked,
+        missing: !pair.front.url || !pair.back.url, unsaved, public: !film.hidden, hidden: film.hidden,
+        favorite: film.favorite, watched: film.watchedAt,
+      }[filter.value]) continue;
       visible.push(film);
       const src = previewUrl(film);
-      const status = [
-        changedFilms.has(film) ? '未保存' : draft ? '待发布' : '',
-        running
-          ? labels[running.status]
-          : problem
-            ? labels[problem.status]
-            : incomplete
-              ? '待补全'
-              : '已完成',
-        locked ? '已锁定' : '',
-        restricted ? '授权待核验' : '',
-      ].filter(Boolean);
+      const status = unsaved ? '未保存' : restricted ? '授权待核验' : problem ? labels[problem.status] :
+        running ? labels[running.status] : draft ? '待发布' : missing.length > 1 ? '缺 ' + missing.length + ' 项' :
+        incomplete ? '缺' + missing[0] : '完整';
       let row = rows.get(film);
       if (!row) {
         row = node('div', null, 'fm-row');
         row.innerHTML =
-          '<label><input type="checkbox"></label><button type="button"><span class="fm-art"></span><span class="fm-name"><strong></strong><small></small></span><span class="fm-year"></span><span class="fm-credit"></span><span class="fm-state"></span></button>';
+          '<label><input type="checkbox" class="form-check-input"></label><button type="button"><span class="fm-art"></span><strong class="fm-name"></strong><small class="fm-original"></small><span class="fm-year"></span><span class="fm-credit"></span><span class="fm-duration"></span><span class="fm-state"></span></button>';
         row.querySelector('button').onclick = () => editFilm(film);
         row.querySelector('input').onchange = (e) => {
           e.target.checked ? marked.add(film) : marked.delete(film);
@@ -836,34 +938,62 @@ export function mount(panel, api) {
         box.style.color = film.visual.textColor || 'var(--admin-text)';
         box.textContent = film.title || 'VHS';
       }
+      const original = film.originalTitle || film.englishTitle;
       const values = [
         film.title || '未命名影片',
-        film.originalTitle || film.englishTitle || kindLabels[film.kind],
-        film.year,
-        (film.director || []).join(' / ') || '导演待补全',
+        original && original !== film.title ? original : kindLabels[film.kind],
+        film.year || '—',
+        film.director.join(' / ') || '—',
+        film.runtime ? film.runtime + ' 分钟' : '—',
       ];
       const state = row.querySelector('.fm-state');
-      if (film.hidden || film === first) status.unshift(film.hidden ? '隐藏' : '默认');
-      if (state.dataset.status !== status.join('/')) {
-        state.dataset.status = status.join('/');
-        state.replaceChildren(...status.map((s) => node('span', s)));
+      const flags = [
+        film.hidden ? ['hidden', '前台隐藏'] : film === first ? ['pin', '默认影片'] : null,
+        film.favorite && ['heart', '已收藏'],
+        locked && ['lock', '已锁定'],
+      ].filter(Boolean);
+      const stamp = [status, ...missing, ...flags].join('/');
+      if (state.dataset.status !== stamp) {
+        state.dataset.status = stamp;
+        state.title = missing.length ? '缺少' + missing.join('、') : status;
+        state.replaceChildren(...flags.map(pair => marker(...pair)), node('span', status, 'fm-progress'));
       }
-      row.querySelectorAll('strong,small,.fm-year,.fm-credit').forEach((el, i) => {
-        if (el.textContent !== String(values[i])) el.textContent = values[i];
+      row.toggleAttribute('data-incomplete', !!problem || restricted || !pair.front.url || !pair.back.url);
+      row.toggleAttribute('data-film-pending', unsaved || draft);
+      row.querySelectorAll('strong,small,.fm-year,.fm-credit,.fm-duration').forEach((el, i) => {
+        if (el.textContent !== String(values[i])) el.title = el.textContent = values[i];
       });
       nodes.push(row);
     }
-    if (!nodes.length && films.length)
-      nodes.push(node('p', '没有符合条件的影片。请调整搜索词或筛选条件。', 'hint'));
-    for (const el of [...root.children]) if (!nodes.includes(el)) el.remove();
+    const keep = new Set(nodes);
+    for (const el of [...root.children]) if (!keep.has(el)) el.remove();
     nodes.forEach((el, i) => {
       if (root.children[i] !== el) root.insertBefore(el, root.children[i] || null);
     });
-    $('[data-all]').checked = !!visible.length && visible.every((f) => marked.has(f));
-    $('[data-all]').indeterminate = !$('[data-all]').checked && visible.some((f) => marked.has(f));
+    const selected = visible.filter(f => marked.has(f)).length;
+    const outside = marked.size - selected;
+    $('[data-all]').disabled = !visible.length;
+    $('[data-all]').checked = !!visible.length && selected === visible.length;
+    $('[data-all]').indeterminate = selected > 0 && selected < visible.length;
     $('[data-bulk]').hidden = !marked.size;
-    $('[data-bulk] b').textContent = '已选 ' + marked.size + ' 部';
-    ui('Empty').hidden = !!films.length;
+    $('[data-library-tools]').hidden = !!marked.size;
+    const scope = '已选 ' + marked.size + ' 部' + (outside ? '（含筛选外 ' + outside + ' 部）' : '');
+    if ($('[data-bulk] b').textContent !== scope) $('[data-bulk] b').textContent = scope;
+    $('[data-op=retry]').hidden = offline || !desk.tasks.some(t => t.status === 'FAILED' &&
+      t.retryable !== false && [...marked].some(f => f.id && f.id === t.filmId));
+    $('[data-export]').disabled = [...marked].some(f => !f.title);
+    $('[data-reset]').hidden = !filtered;
+    const count = (filtered ? visible.length + ' / ' : '') + films.length + ' 部';
+    if (ui('Count').textContent !== count) ui('Count').textContent = count;
+    $('.fm-columns').hidden = !visible.length;
+    ui('Empty').hidden = !!visible.length;
+    if (!visible.length) {
+      $('#filmAdminEmpty span').textContent = films.length ? '没有符合条件的影片' : '片库为空';
+      const search = terms.length && !filter.value && !genre.value && (!offline || direct);
+      $('[data-empty-add]').hidden = !!films.length && !search;
+      $('[data-empty-add]').textContent = search ? '用此片名搜索新电影' : '添加电影';
+    }
+    updateEditorStatus();
   }
   function drawBackdrops() {
     const pending = staged.get(current);
@@ -918,7 +1048,9 @@ export function mount(panel, api) {
         : '在独立工作区编辑与审核专题。');
     const notes = $('[data-notes]');
     const summary = node('details');
-    summary.append(node('summary', '资料来源与演职员'));
+    const header = node('summary', '资料来源与演职员');
+    if (window.adminIcon) header.append(window.adminIcon('chevron-down'));
+    summary.append(header);
     summary.append(
       node(
         'p',
@@ -1009,7 +1141,9 @@ export function mount(panel, api) {
     })) {
       const line = document.createElement('label'),
         box = document.createElement('input');
-      line.className = 'film-admin-check';
+      line.className = 'film-admin-check form-switch';
+      box.className = 'form-check-input';
+      box.setAttribute('role', 'switch');
       box.type = 'checkbox';
       box.checked = !!film.fieldLocks?.[key];
       box.dataset.lockField = key;
@@ -1073,7 +1207,7 @@ export function mount(panel, api) {
       if (key === 'visible') {
         current.hidden = !input.checked;
         setFirstVisible();
-        render();
+        fillFields();
       } else if (input.type === 'checkbox') current[key] = input.checked;
       else if (key === 'editionRuntime') current[key] = input.value ? Number(input.value) : null;
       else if (key === 'year' || key === 'runtime') current[key] = Number(input.value) || 0;
@@ -1090,7 +1224,6 @@ export function mount(panel, api) {
         posters.edited(current);
       if (key === 'id') paper?.show(current, previewUrl(current)).catch((e) => problem(e.message));
       changed();
-      if (['title', 'originalTitle', 'year', 'kind', 'director', 'genres'].includes(key)) list();
     });
   });
 
@@ -1116,14 +1249,14 @@ export function mount(panel, api) {
       add();
     });
   });
-  function addManual(kind = 'movie') {
+  function addManual(kind = 'movie', title = '', year = new Date().getFullYear()) {
     current = {
       id: '',
       tmdbId: '',
-      title: '',
+      title,
       originalTitle: '',
       director: [],
-      year: new Date().getFullYear(),
+      year,
       kind,
       runtime: 0,
       genres: [],
@@ -1150,7 +1283,6 @@ export function mount(panel, api) {
   panel.querySelectorAll('[data-film-new-kind]').forEach((button) => {
     button.onclick = () => addManual(button.dataset.filmNewKind);
   });
-  ui('Query').addEventListener('input', list);
   ui('Journal')?.addEventListener('click', () => {
     if (offline) return problem('影视私有服务待配置。');
     if (!current?.id) return problem('请先保存影片。');
@@ -1199,7 +1331,7 @@ export function mount(panel, api) {
     setFirstVisible();
     changed();
     render();
-    if (!back.hidden) closePanel();
+    closePanel();
   });
 
   ui('CoverChoose').addEventListener('click', () => {
@@ -1381,6 +1513,7 @@ export function mount(panel, api) {
         posters.reset(f);
         cleanup(f);
       });
+      untouched = null;
       published = structuredClone(source.films);
       marked.clear();
       changedFilms.clear();
@@ -1397,11 +1530,12 @@ export function mount(panel, api) {
           : films.find((film) => !film.hidden) || null;
       current = first || films[0] || null;
       dirty = false;
+      ui('Save').hidden = true;
       importer.refreshDestination();
       render();
       workspace.hidden = false;
       message(
-        api.getGhToken() ? '已读取仓库版本。' : offline ? '保存前请先授权 GitHub。' : '正在同步影视任务…',
+        offline ? '' : '正在同步影视任务…',
         true,
       );
       await sync();

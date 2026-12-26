@@ -11,11 +11,11 @@
   <div id="{{ $key }}Tools" class="list-tools">
     <input id="{{ $key }}Query" type="search" aria-label="搜索{{ index . 1 }}" placeholder="{{ if eq $key "moments" }}搜索正文、作者或地点{{ else }}搜索内容、签名、页面或锚点{{ end }}">
     {{ if eq $key "moments" }}
-    <select id="momentsFilter" aria-label="可见范围"><option value="">全部范围</option><option value="public">公开</option><option value="whitelist">仅指定用户</option><option value="blacklist">排除指定用户</option></select>
-    <select id="momentsMedia" aria-label="动态附件"><option value="">全部附件</option><option value="yes">有附件</option><option value="no">无附件</option></select>
+    <select class="form-select" id="momentsFilter" aria-label="可见范围"><option value="">全部范围</option><option value="public">公开</option><option value="whitelist">仅指定用户</option><option value="blacklist">排除指定用户</option></select>
+    <select class="form-select" id="momentsMedia" aria-label="动态附件"><option value="">全部附件</option><option value="yes">有附件</option><option value="no">无附件</option></select>
     <input id="momentsDate" type="date" aria-label="发布日期">
     {{ else }}
-    <select id="notesFilter" aria-label="便签位置"><option value="">全部位置</option><option>动态</option><option>关于场景</option><option>文章</option><option>其他页面</option></select>
+    <select class="form-select" id="notesFilter" aria-label="便签位置"><option value="">全部位置</option><option>动态</option><option>关于场景</option><option>文章</option><option>其他页面</option></select>
     {{ end }}
   </div>
   <p class="hint" id="{{ $key }}Hint" role="status"></p>

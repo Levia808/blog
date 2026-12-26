@@ -69,9 +69,19 @@
     if (!wrap) return;
     var toast = document.createElement('div');
     toast.className = 'bencho-toast';
-    var tones = { success: ['成功', 'm4 8 3 3 5-6'], error: ['错误', 'm5 5 6 6m0-6-6 6'], warning: ['提醒', 'M8 3v6m0 3v.1'] };
-    var tone = Object.hasOwn(tones, type) ? tones[type] : ['通知', 'M8 7v5m0-8v.1'];
-    toast.innerHTML = '<svg class="bencho-toast-symbol" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="' + tone[0] + '"><path d="' + tone[1] + '"/></svg><span>' + escapeHtml(message) + '</span>';
+    var tones = { success: ['成功', 'check'], error: ['错误', 'x'], warning: ['提醒', 'warning'] };
+    var tone = Object.hasOwn(tones, type) ? tones[type] : ['通知', 'info'];
+    if (window.adminIcon) {
+      const symbol = window.adminIcon(tone[1]);
+      symbol.classList.add('bencho-toast-symbol');
+      symbol.removeAttribute('aria-hidden');
+      symbol.setAttribute('role', 'img');
+      symbol.setAttribute('aria-label', tone[0]);
+      toast.appendChild(symbol);
+    }
+    const label = document.createElement('span');
+    label.textContent = message;
+    toast.appendChild(label);
     wrap.appendChild(toast);
     window.requestAnimationFrame(function () { toast.classList.add('is-show'); });
     window.setTimeout(function () {
@@ -105,18 +115,36 @@
   }
 
   var perceptionFilmsEditor;
-  function openPerceptionFilmsEditor() {
+  function openPerceptionFilmsEditor(retry = false) {
     if (repositoryMode || !adminProfile || adminProfile.role !== 'superadmin' || adminProfile.account_status !== 'active') return;
     var panel = document.querySelector('[data-admin-panel="perception-films"]');
     if (!perceptionFilmsEditor) {
-      perceptionFilmsEditor = import(panel.dataset.editor).then(function (module) {
+      const recovery = panel.querySelector('[data-film-recovery]');
+      const status = document.getElementById('filmAdminStatus');
+      const toolbar = panel.querySelector('.fm-top');
+      const editor = new URL(panel.dataset.editor, location.href);
+      if (retry) editor.searchParams.set('retry', Date.now());
+      recovery.hidden = true;
+      clearError('filmAdminError');
+      status.textContent = '正在加载影视编辑器…';
+      toolbar.inert = true;
+      perceptionFilmsEditor = import(editor.pathname + editor.search).then(function (module) {
+        toolbar.inert = false;
         return module.mount(panel, {
           path: '/repos/' + GH_REPO + '/contents/data/perception-films.json',
           ghFetch, getGhToken, base64Decode, base64Encode, updateGhAuthStatus, showToast
         });
       }).catch(function (error) {
+        console.error('影视编辑器加载失败', error);
         perceptionFilmsEditor = null;
-        showError('影视编辑器加载失败，请重试。' + errorText(error), 'filmAdminError');
+        status.textContent = '影视编辑器未载入';
+        showError('请检查连接后重试。如果页面版本已更新，请打开最新版本。', 'filmAdminError');
+        const latest = new URL(location.pathname, location.origin);
+        latest.searchParams.set('refresh', Date.now());
+        latest.hash = 'perception-films';
+        recovery.querySelector('[data-film-latest]').href = latest.href;
+        recovery.querySelector('[data-film-retry]').onclick = () => openPerceptionFilmsEditor(true);
+        recovery.hidden = false;
       });
     }
   }
@@ -1354,11 +1382,6 @@
   }
 
   let visibleMedia=[]
-  el('mediaView').onclick=function(){
-    const list=el('adminMediaGrid').classList.toggle('list-view')
-    this.setAttribute('aria-pressed',String(list))
-    this.textContent=list?'网格视图':'列表视图'
-  }
   el('mediaQuery').oninput=el('mediaFilter').onchange=()=>renderMedia(visibleMedia)
   function renderMedia(items) {
     visibleMedia=items
@@ -1717,14 +1740,14 @@
   var musicRows = [];
   var stagedMusicPaths = new Set();
   var musicLoaded = false;
-  var musicIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+  var musicIcon = window.adminIcon?.('music').outerHTML || '';
   var unnamedTrack = '未命名曲目';
   var musicPublications = null, liveMusic = null, musicLoadGeneration = 0;
   var publicationRoot = '/repos/' + GH_REPO + '/contents/data/published_music';
   var publicationId = /^[A-Za-z0-9_-]{1,64}$/;
   var publicationURL = new URL('../published-music.json', metadataModuleUrl).href;
-  var musicPlayIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 12 7-12 7z"/></svg>';
-  var musicPauseIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 5v14m6-14v14"/></svg>';
+  var musicPlayIcon = window.adminIcon?.('play').outerHTML || '';
+  var musicPauseIcon = window.adminIcon?.('pause').outerHTML || '';
   var coverBatchBusy = false;
 
   function missingMusicCovers() {
@@ -1751,7 +1774,7 @@
     return file;
   }
 
-  var musicEditIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6 4 4M4 20l4-.8L20 7a1.7 1.7 0 0 0 0-2.4l-.6-.6a1.7 1.7 0 0 0-2.4 0L4.8 16z"/></svg>';
+  var musicEditIcon = window.adminIcon?.('pen-line').outerHTML || '';
 
   function trackTitle(track) {
     var title = (track.title || '').trim();
@@ -1939,7 +1962,7 @@
       '<span class="music-upload-status" role="status"></span><div class="music-upload-meter" hidden>' +
       '<progress max="100" value="0" aria-label="音频上传进度"></progress><span class="music-upload-percent" aria-hidden="true">0%</span></div></div>' +
       '<div class="music-upload-actions" hidden><button type="button" class="btn music-icon-button" title="关闭上传提示" aria-label="关闭上传提示">' +
-      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>';
+      (window.adminIcon?.('x').outerHTML || '') + '</button></div>';
     var title = row.querySelector('.music-track-title');
     var status = row.querySelector('.music-upload-status');
     var meter = row.querySelector('.music-upload-meter');
@@ -2150,7 +2173,7 @@
     function updatePublishControl() {
       var button = byId('Publish');
       button.disabled = byId('Delete').disabled = !publicationKnown || byId('Cancel').disabled;
-      button.setAttribute('aria-checked', String(Boolean(publication)));
+      button.defaultChecked = button.checked = Boolean(publication);
       button.title = publication ? '从播放器下线' : '上线到播放器';
       var live = liveMusic && liveMusic.has('library:' + editingTrack.id);
       byId('PublishStatus').textContent = !publicationKnown ? '发布状态不可用，可关闭后重试。'
@@ -2341,7 +2364,7 @@
         editMessage(metadata.coverDataUrl ? message : message + ' ' + musicCoverNote(metadata.coverStatus));
       });
     };
-    byId('Publish').onclick = function () {
+    byId('Publish').onchange = function () {
       editOperation(async function () {
         var track = editingTrack, next = !publication;
         if (!getGhToken()) throw new Error('请先关闭编辑面板，点击音乐库右上角的 GitHub 图标授权。');

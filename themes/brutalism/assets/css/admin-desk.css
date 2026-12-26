@@ -6,12 +6,15 @@ body.admin-workspace {
   --admin-line:#323234; --admin-line-strong:#525254;
   --admin-accent:#ff9372; --admin-accent-strong:#ffad93; --admin-accent-ink:#231612;
   --admin-success:#91d4a3; --admin-danger:#ffa599; --admin-warning:#e6d181;
+  --desk-switch-on:#c95330; --desk-switch-off:#707074;
   --desk-coral:#ff9475; --desk-neutral:#222223; --desk-field:#19191a;
   --desk-gap:clamp(20px,2vw,32px);
   --desk-row:clamp(14px,calc(5dvh - 20px),24px);
   --desk-gutter:clamp(12px,1.1vw,16px);
   --desk-inset:clamp(16px,1.4vw,22px);
   --admin-ease:cubic-bezier(.2,.8,.2,1);
+  --desk-menu-radius:16px; --desk-menu-inset:6px; --desk-menu-shadow:0 12px 36px #0003;
+  --desk-item-radius:10px; --desk-item-padding:8px 11px;
   --desk-font:"Space Grotesk",var(--font-body,system-ui),sans-serif;
   --desk-title:600 1.0625rem/1.35 var(--desk-font);
   --desk-heat-0:#35302f; --desk-heat-1:#583b33; --desk-heat-2:#7f4a3b;
@@ -27,6 +30,7 @@ html[data-theme=light] body.admin-workspace {
   --admin-line:#e0ded9; --admin-line-strong:#b9b4ad;
   --admin-accent:#b73c19; --admin-accent-strong:#963219; --admin-accent-ink:#fff;
   --admin-success:#22683c; --admin-danger:#ac3523; --admin-warning:#795608;
+  --desk-switch-on:var(--admin-accent); --desk-switch-off:var(--admin-text-muted);
   --desk-coral:#b73c19; --desk-neutral:#f2f1ee; --desk-field:#fff;
   --desk-heat-0:#f3e9e4; --desk-heat-1:#f2d4c7; --desk-heat-2:#f3bda7;
   --desk-heat-3:#ec997b; --desk-heat-4:#dd6b49; --desk-heat-5:#af3515;
@@ -63,11 +67,11 @@ html[data-theme=light] body.admin-workspace {
 .admin-workspace .desk-account {background:var(--desk-neutral);min-height:40px;border-radius:32px;padding:2px 12px 2px 2px;text-align:start;gap:10px}
 .desk-account img {width:36px;height:36px;border-radius:50%;object-fit:cover}
 .desk-account b {display:block;font-size:var(--desk-body-size);font-weight:550;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
-.desk-pop {position:absolute;z-index:4;top:calc(100% + 11px);right:0;min-width:188px;max-height:calc(100dvh - 100px);overflow:auto;transform-origin:90% 0;background:var(--admin-surface);border:1px solid var(--admin-line);padding:6px;border-radius:16px;box-shadow:0 12px 36px #0003;transition:opacity .16s,visibility .16s,transform .22s var(--admin-ease)}
+.desk-pop {position:absolute;z-index:4;top:calc(100% + 11px);right:0;min-width:188px;max-height:calc(100dvh - 100px);overflow:auto;transform-origin:90% 0;background:var(--admin-surface);border:1px solid var(--admin-line);padding:var(--desk-menu-inset);border-radius:var(--desk-menu-radius);box-shadow:var(--desk-menu-shadow);transition:opacity .16s,visibility .16s,transform .22s var(--admin-ease)}
 .desk-pop:not([inert]){transition-property:opacity,transform}
 .desk-pop[inert] {visibility:hidden;pointer-events:none;opacity:0;transform:translateY(-6px) scale(.97)}
 .account-menu .desk-pop {max-width:300px}
-.admin-workspace .desk-pop :is(button,a),#deskResults a {width:100%;gap:10px;min-height:44px;border-radius:10px;padding:8px 11px;color:var(--admin-text);font-size:var(--desk-body-size)}
+.admin-workspace .desk-pop :is(button,a),#deskResults a {width:100%;gap:10px;min-height:44px;border-radius:var(--desk-item-radius);padding:var(--desk-item-padding);color:var(--admin-text);font-size:var(--desk-body-size)}
 .desk-pop svg,#deskResults svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.65;fill:none;flex:none}
 #deskResults small {margin-inline-start:auto;flex:none;color:var(--admin-text-muted);font-size:var(--desk-label-size)}
 #adminUserEmail {display:block;padding:9px 12px;overflow-wrap:anywhere}
@@ -295,7 +299,7 @@ body.admin-workspace .admin-table{border-collapse:separate;border-spacing:0;font
 .admin-workspace .record-admin .record-editor{max-width:none}
 .admin-workspace .fm-pane [data-close]{min-width:44px;min-height:44px;display:grid;place-items:center}
 @container pages (min-width:801px){
-  .admin-workspace .film-admin:not([data-adding]) .fm-pane{top:calc(var(--desk-bar) + 12px);max-height:calc(100dvh - var(--desk-bar) - 24px)}
+  .admin-workspace .film-admin:not([data-adding]) .fm-pane{top:calc(var(--desk-bar) + 12px);max-height:max(19rem,calc(100dvh - var(--desk-bar) - 96px))}
   .admin-workspace .record-collection{top:calc(var(--desk-bar) + 12px)}
   .admin-workspace #recordList{max-height:max(125px,100dvh - var(--desk-bar) - 144px)}
 }
@@ -311,8 +315,8 @@ body.admin-workspace .admin-table{border-collapse:separate;border-spacing:0;font
   .admin-workspace .admin-panel .list-tools :is(select,input){min-height:44px}
   .admin-workspace .admin-panel .list-tools input[type=search]{flex-basis:145px}
   .admin-workspace .admin-panel #momentsTools.list-tools input[type=search],
-  .admin-workspace .admin-panel .list-tools:has(#mediaView) input[type=search]{flex-basis:100%}
-  .admin-workspace .list-tools:has(#mediaView) select{flex:1}
+  .admin-workspace .admin-panel .list-tools:has(.desk-views) input[type=search]{flex-basis:100%}
+  .admin-workspace .list-tools:has(.desk-views) select{flex:1}
   .admin-workspace .admin-panel .music-toolbar-actions{flex-wrap:nowrap;flex-basis:100%}
   .admin-workspace .admin-panel .music-search{flex:1;gap:5px;padding-inline:10px}
   .admin-workspace .admin-panel .music-search input{font-size:1rem}
@@ -346,7 +350,6 @@ body.admin-workspace .admin-table tr:hover td{background:color-mix(in srgb,var(-
 .admin-workspace .post-choice input {margin:0;width:18px;height:18px}
 .admin-workspace .row-more [data-op=delete]{color:var(--admin-danger)}
 .admin-workspace .film-admin .fm-bar :is(input[type=search],select),.admin-workspace .music-search input{border-radius:20px}
-.admin-workspace .film-admin .fm-views{border-radius:24px}
 .admin-workspace .film-admin .fm-top .btn-primary:hover:not(:disabled){color:var(--admin-accent-ink);background:var(--admin-accent-strong)}
 .admin-workspace .review-list,.admin-workspace .settings-form{background:var(--admin-surface);border-radius:20px}
 .admin-workspace .review-list:not(:empty){padding:0 var(--desk-inset)}
@@ -463,7 +466,7 @@ body.admin-workspace #adminUnauthorized p{font:400 var(--desk-body-size)/1.7 var
   .desk-history.desk-wait{min-height:280px}
   .admin-workspace .film-admin:not([data-adding]) .fm-top h1{flex-basis:100%}
   .admin-workspace .film-admin[data-adding] .fm-top h1{flex:1 0 calc(100% - 52px)}
-  .admin-workspace .film-admin .fm-top .btn{flex:1;padding-inline:7px;white-space:nowrap}
+  .admin-workspace .film-admin .fm-top .btn:not([data-film-back]){flex:1;padding-inline:7px;white-space:nowrap}
   .admin-workspace .film-admin .fm-top{gap:10px 6px}
 }
 @container pages (max-width:365px){

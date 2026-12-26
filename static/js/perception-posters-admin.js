@@ -275,7 +275,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
   const controls={};
   for(const side of sides){
     const box=document.createElement('div');box.className='poster-face';
-    box.innerHTML='<h5>'+name[side]+'</h5><div class="poster-case"><img hidden alt="'+name[side]+'海报"></div><label>显示<select><option value="contain">完整</option><option value="cover">裁切</option></select></label><label>横向焦点<input type="range" min="0" max="1" step=".01"></label><label>纵向焦点<input type="range" min="0" max="1" step=".01"></label><label><input type="checkbox"> 锁定'+name[side]+'</label><input type="file" hidden accept="image/jpeg,image/png,image/webp">';
+    box.innerHTML='<h5>'+name[side]+'</h5><div class="poster-case"><img hidden alt="'+name[side]+'海报"></div><label>显示<select class="form-select"><option value="contain">完整</option><option value="cover">裁切</option></select></label><label>横向焦点<input type="range" min="0" max="1" step=".01"></label><label>纵向焦点<input type="range" min="0" max="1" step=".01"></label><label class="form-switch"><input class="form-check-input" type="checkbox" role="switch"> 锁定'+name[side]+'</label><input type="file" hidden accept="image/jpeg,image/png,image/webp">';
     $('[data-faces]').append(box);
     const attribution=document.createElement('small');
     attribution.className='poster-attribution';
@@ -298,6 +298,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
     manualBox.append(buttons[1],buttons[2]);
     const crop=document.createElement('details');
     crop.innerHTML='<summary>裁切与焦点</summary>';
+    if(window.adminIcon)crop.firstChild.append(window.adminIcon('chevron-down'));
     crop.append(fit.parentElement,x.parentElement,y.parentElement,buttons[3]);box.append(crop);
     upload.onchange=run(async f=>{const file=upload.files[0];upload.value='';if(file)await manual(f,side,file)});
     controls[side]=(f,m)=>{
@@ -338,6 +339,7 @@ export function posterEditor(root,{imageBlob,all,active,staged,changed,render,bu
       const meta=document.createElement('details');
       const summary=document.createElement('summary');
       summary.textContent=item.provider.toUpperCase()+' · '+item.language+(item.previewOnly?' · 仅预览':'');
+      if(window.adminIcon)summary.append(window.adminIcon('chevron-down'));
       const other=target==='front'?'back':'front';
       const used=pair[other].sourceId===item.sourceId;
       meta.append(summary,[item.width+' × '+item.height,'比例 '+(item.width/item.height).toFixed(2),item.credit,item.license,item.sourceId].join(' · '));

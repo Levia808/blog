@@ -1,27 +1,5 @@
 import React, { useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  createElement,
-  Bell,
-  Sun,
-  Moon,
-  Search,
-  ChevronDown,
-  ArrowUpRight,
-  User,
-  LogOut,
-  X,
-  Users,
-  Files,
-  MessagesSquare,
-  RefreshCw,
-  ExternalLink,
-  PenLine,
-  Plus,
-  Ellipsis,
-  PanelLeft,
-  ChevronRight,
-} from 'lucide'
 import { NumberTicker } from './magicui/number-ticker'
 import { MagicCard } from './magicui/magic-card'
 import { mountChrome } from './admin-navigation'
@@ -80,30 +58,6 @@ window.addEventListener('storage', (event) => {
   if (event.key === themeKey || event.key === null) switchTheme(event.newValue)
 })
 
-const icons = {
-  'panel-left': PanelLeft,
-  'chevron-right': ChevronRight,
-  ellipsis: Ellipsis,
-  bell: Bell,
-  sun: Sun,
-  moon: Moon,
-  search: Search,
-  'chevron-down': ChevronDown,
-  'arrow-up-right': ArrowUpRight,
-  user: User,
-  'log-out': LogOut,
-  x: X,
-  files: Files,
-  users: Users,
-  'messages-square': MessagesSquare,
-  'refresh-cw': RefreshCw,
-  'external-link': ExternalLink,
-  'pen-line': PenLine,
-  plus: Plus,
-}
-for (const el of document.querySelectorAll('.admin-wrap i[data-icon]')) {
-  el.replaceChildren(createElement(icons[el.dataset.icon], { 'aria-hidden': true, 'stroke-width': 1.65 }))
-}
 const subscribe = (callback) => {
   motionPref.addEventListener('change', callback)
   return () => motionPref.removeEventListener('change', callback)

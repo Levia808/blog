@@ -9,6 +9,8 @@ const { promisify } = require('node:util');
 const { create } = require('./service.cjs');
 const root = path.resolve(__dirname, '../..');
 const live = process.argv.includes('--live');
+// Use the site's artwork with the offline importer without changing the test fixture.
+const collection = !live && process.argv.includes('--collection');
 const { fixture } = live ? {} : require('./test/film-fixture.cjs');
 const { request } = require('./network.cjs');
 const proxyUrl = process.env.HTTPS_PROXY || process.env.https_proxy;
@@ -49,13 +51,18 @@ const copy = (part) =>
       !p.includes('/film-journal/proof'),
   });
 const marker = path.join(dir, 'mode');
-const mode = live ? 'live' : 'fixture';
-if (resume && fs.readFileSync(marker, 'utf8') !== mode) throw Error('禁止混用 Live 和 Fixture 目录');
+const mode = live ? 'live' : collection ? 'collection' : 'fixture';
+if (resume && fs.readFileSync(marker, 'utf8') !== mode) throw Error('预览目录与当前模式不一致');
 if (!resume) fs.writeFileSync(marker, mode);
 for (const part of ['hugo.yaml', 'themes', 'assets', 'content', 'static']) copy(part);
 if (!resume) {
   copy('data');
-  if (!live) fs.copyFileSync(require.resolve('./test/film-catalog.json'), catalog);
+  if (collection || live) {
+    // Both site snapshots are served with img-src 'self'. Use the existing local posters.
+    const media = '/media/media/perception-films/';
+    const snapshot = fs.readFileSync(catalog, 'utf8').replaceAll('https://blog-go3.pages.dev' + media, media);
+    fs.writeFileSync(catalog, snapshot);
+  } else fs.copyFileSync(require.resolve('./test/film-catalog.json'), catalog);
 }
 fs.writeFileSync(
   path.join(site, 'hugo.yaml'),
@@ -138,35 +145,63 @@ function admin() {
     /<section[^>]+data-admin-panel="perception-films"[\s\S]*?<\/template>\s*<\/section>/,
   )[0];
   const css = html.match(/href="([^"]*admin-modern[^"]*\.css[^"]*)"/)[1];
+  const controls = html.match(/src="([^"]*\/js\/admin-controls\.js\?v=[a-f0-9]+)"/)[1];
+  const filmData = html.match(/src="([^"]*\/js\/perception-films-data\.js\?v=[a-f0-9]+)"/)[1];
   return `<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,"><title>感知 · 电影导入预览</title><link rel="stylesheet" href="${css}">
-<style>body.admin-modern-dark{overflow:auto;height:auto;min-height:100dvh;margin:0;font:14px/1.55 "Noto Sans CJK SC",sans-serif;background:var(--admin-bg);color:var(--admin-text)}*{box-sizing:border-box}
-main{width:min(1420px,94vw);margin:clamp(16px,3vh,40px) auto 80px} .film-admin .an-head h3,.film-admin .an-head p{margin:0;line-height:1.5;letter-spacing:0} .film-admin .an-head .an-actions{width:auto;flex:none} .film-admin .an-head{display:flex;justify-content:space-between;align-items:center}
-.film-admin .an-head h3{font-size:28px} .film-admin .an-actions{display:flex;gap:8px;flex-wrap:wrap} .film-admin .an-head-sub{font-size:13px;color:var(--admin-text-soft)}
+<link rel="icon" href="data:,"><title>影视管理 · 本地预览</title><link rel="stylesheet" href="${css}">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html:has(body.admin-only){overflow:auto}
+body.admin-only.admin-workspace{height:auto;overflow:visible;margin:0;--desk-bar:64px}
+main{width:min(1280px,92vw);margin-inline:auto;padding-bottom:48px;container:pages / inline-size}
+[data-demo-header]{display:flex;align-items:center;gap:10px;min-height:64px;border-bottom:1px solid var(--admin-line)}
+[data-demo-header] svg{width:22px;color:var(--admin-accent);fill:none;stroke:currentColor;stroke-width:1.75}
+[data-demo-header] span,[data-theme-toggle]{color:var(--admin-text-muted);font-size:var(--desk-label-size)}
+[data-demo-header] button{margin-left:auto;background:none;border:0;padding:0;min-width:44px;min-height:44px}
+[data-demo-header] button:is(:hover,:focus-visible){color:var(--admin-accent)}
 #filmAdminAuth,#filmAdminSave,#filmAdminSaveBottom,#filmAdminJournal,.film-admin [data-film-action]{display:none!important}
-@media(max-width:760px){.film-admin .an-head{flex-direction:row;align-items:center}.film-admin .an-head h3{font-size:22px}.film-admin #filmAdminReload{display:none}}</style></head>
-<body class="admin-modern-dark"><main>${panel}</main><script src="/js/perception-films-data.js"></script>
+</style></head>
+<body class="admin-only admin-workspace admin-modern-dark"><main>
+<header data-demo-header>
+<i data-icon="film"></i>
+<strong>影视管理</strong><span>${live ? '本地预览 · TMDB' : '本地测试片库'}</span>
+</header>${panel}</main><script src="${controls}"></script><script src="${filmData}"></script>
 <script type="module">
 const panel=document.querySelector('.film-admin');
 panel.hidden=false;
 const toggle=panel.querySelector('[data-theme-toggle]');
-const paint=value=>{document.documentElement.dataset.theme=value;toggle.textContent=value==='dark'?'浅色':'深色'};
+document.querySelector('[data-demo-header]').append(toggle);
+const paint=value=>{document.documentElement.dataset.theme=value;toggle.textContent=value==='dark'?'浅色':'深色';toggle.setAttribute('aria-label','切换至'+toggle.textContent+'模式')};
 paint(localStorage.getItem('theme')||'dark');
 toggle.hidden=false;
 toggle.onclick=()=>{paint(document.documentElement.dataset.theme==='dark'?'light':'dark');localStorage.setItem('theme',document.documentElement.dataset.theme)};
 const session=async()=>({access_token:'${preview}'});
 window.Auth={session};
 window.GitHubMedia={from:()=>({getPublicUrl:p=>({data:{publicUrl:'/media/media/'+p}})})};
-const {mount}=await import(panel.dataset.editor);
-const load=async()=>({content:await (await fetch('/demo-catalog')).text(),sha:'local'});
-await mount(panel,{getGhToken:()=>false,base64Decode:s=>s,ghFetch:load});
-const params=new URLSearchParams(location.search);
-if(params.get('settings')==='tmdb')panel.querySelector('[data-tmdb-open]:not([hidden])')?.click();
-const film=params.get('film');
-if(film&&!document.querySelector('#filmAdminWorkspace').disabled){
-  panel.querySelector('[data-film-new]').click();
-  const input=panel.querySelector('[data-query]');
-  input.value=film;input.dispatchEvent(new Event('input',{bubbles:true}));
+const toolbar=panel.querySelector('.fm-top');
+toolbar.inert=true;
+try {
+  const {mount}=await import(panel.dataset.editor);
+  toolbar.inert=false;
+  const load=async()=>({content:await (await fetch('/demo-catalog')).text(),sha:'local'});
+  await mount(panel,{getGhToken:()=>false,base64Decode:s=>s,ghFetch:load});
+  const params=new URLSearchParams(location.search);
+  if(params.get('settings')==='tmdb')panel.querySelector('[data-tmdb-open]:not([hidden])')?.click();
+  const film=params.get('film');
+  if((film||params.get('add')==='1')&&!document.querySelector('#filmAdminWorkspace').disabled){
+    panel.querySelector('[data-film-new]').click();
+    if(film){
+      const input=panel.querySelector('[data-query]');
+      input.value=film;input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+  }
+} catch(error) {
+  console.error(error);
+  panel.querySelector('#filmAdminStatus').textContent='本地编辑器未载入，请检查预览服务。';
+  panel.querySelector('[data-film-recovery]').hidden=false;
+  panel.querySelector('[data-film-retry]').onclick=()=>location.reload();
+  panel.querySelector('[data-film-latest]').hidden=true;
 }
 </script></body></html>`;
 }

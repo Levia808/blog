@@ -27,7 +27,7 @@
     "test": "node tests/post.test.mjs && node tests/verify.mjs",
     "visual": "node tests/screens.mjs",
     "perf": "node tests/perf.mjs",
-    "build:desk": "esbuild src/admin-desk.jsx --bundle --minify --platform=browser --target=es2022 --format=iife --outfile=../static/js/admin-desk.js"
+    "build:desk": "esbuild src/admin-controls.js src/admin-desk.jsx --bundle --minify --platform=browser --target=es2022 --format=iife --outdir=../static/js"
   },
   "devDependencies": {
     "prettier": "3.10.2"

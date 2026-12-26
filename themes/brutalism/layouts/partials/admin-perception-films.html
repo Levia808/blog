@@ -16,61 +16,109 @@
 {{- $direct := and (not $connected) site.Params.filmSearchEnabled -}}
 <section class="admin-panel film-admin"{{ if $direct }} data-film-remote{{ else if not $connected }} data-journal-offline{{ end }} data-admin-panel="perception-films" data-editor="{{ $editor.RelPermalink }}" hidden>
   <div class="fm-top">
-    <button class="btn" type="button" data-film-back hidden aria-label="返回影视收藏" title="返回影视收藏"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
-    <h1><span data-film-heading>影视收藏</span> <span id="filmAdminCount"></span></h1>
+    <button type="button" data-film-back hidden aria-label="返回影视收藏"><i data-icon="chevron-left"></i><span>影视收藏</span></button>
+    <h1><span data-film-heading>影视收藏</span> <span id="filmAdminCount" aria-live="polite"></span></h1>
+    <div class="fi-modes btn-group" hidden role="group" aria-label="添加方式">
+      <button class="btn" type="button" aria-pressed="true" data-single>单部<span>搜索</span></button>
+      <button class="btn" type="button" aria-pressed="false" data-batch-mode>批量<span>导入</span></button>
+    </div>
     <button class="btn" id="filmAdminAuth" type="button">GitHub 授权</button>
     <button class="btn" id="filmAdminSave" type="button" hidden disabled>保存并发布</button>
-    <button class="btn" data-tasks type="button">任务中心</button>
-    <button class="btn btn-primary" type="button" data-film-new>添加电影</button>
+    <button class="btn" data-tasks type="button"><i data-icon="tasks"></i><span>任务中心</span></button>
+    <button class="btn btn-primary" type="button" data-film-new><i data-icon="plus"></i>添加电影</button>
   </div>
   <p id="filmAdminStatus" role="status">正在读取影视资料…</p>
   <p class="auth-error" id="filmAdminError" role="alert" hidden></p>
+  <div class="fm-recovery" data-film-recovery hidden>
+    <button class="btn btn-primary" type="button" data-film-retry>重新加载编辑器</button>
+    <a data-film-latest>打开最新版本</a>
+  </div>
   <fieldset id="filmAdminWorkspace" class="film-admin-workspace" disabled hidden>
     <div class="film-admin-collection">
       <div class="fm-bar">
-        <label class="fm-find"><svg aria-hidden="true" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="filmAdminQuery" placeholder="搜索片名、别名或导演" aria-label="搜索影视收藏"><kbd>/</kbd></label>
-        <select data-filter aria-label="筛选收藏"><option value="">全部状态</option><option value="incomplete">待补全</option><option value="complete">资料完整</option><option value="draft">待发布</option><option value="attention">待处理</option><option value="locked">已锁定</option></select>
-        <select data-sort aria-label="排序"><option value="">收藏顺序</option><option value="-1">年份降序</option><option value="1">年份升序</option></select>
-        <div class="fm-views" role="group" aria-label="视图">
-          <button data-view="list" type="button" aria-pressed="true" aria-label="列表视图"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg></button>
-          <button data-view="grid" type="button" aria-pressed="false" aria-label="海报网格"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
+        <label class="fm-find"><i data-icon="search"></i><input type="search" id="filmAdminQuery" placeholder="片名、导演、年份或 ID" maxlength="500" aria-label="搜索影视收藏" aria-keyshortcuts="/" autocomplete="off"><kbd>/</kbd></label>
+        <select class="form-select" data-genre aria-label="筛选类型"><option value="">全部类型</option></select>
+        <select class="form-select" data-filter aria-label="筛选收藏">
+          <option value="">全部状态</option>
+          <optgroup label="片架">
+            <option value="public">前台显示</option><option value="hidden">前台隐藏</option>
+            <option value="favorite">已收藏</option><option value="watched">已观影</option>
+          </optgroup>
+          <optgroup label="资料">
+            <option value="incomplete">待补全</option><option value="missing">缺海报</option>
+            <option value="complete">资料完整</option><option value="locked">已锁定</option>
+          </optgroup>
+          <optgroup label="进度">
+            <option value="unsaved">未保存</option><option value="draft">待发布</option><option value="attention">待处理</option>
+          </optgroup>
+        </select>
+        <select class="form-select" data-sort aria-label="排序">
+          <option value="">收藏顺序</option><option value="added">最近加入</option><option value="watched">最近观影</option>
+          <option value="-1">年份降序</option><option value="1">年份升序</option><option value="name">片名顺序</option>
+        </select>
+        {{ partial "admin-views.html" "filmAdminList" }}
+      </div>
+      <div class="fm-tools fm-toolbar">
+        <label><input class="form-check-input" type="checkbox" data-all aria-label="全选当前结果"> 全选</label>
+        <button type="button" data-reset hidden>清除筛选</button>
+        <div data-bulk hidden>
+          <b role="status"></b>
+          <button type="button" data-op="scan">补全所选</button><button type="button" data-op="check">检查更新</button>
+          <button type="button" data-op="retry">重试失败项</button>
+          <button type="button" data-export><i data-icon="download"></i>导出片单</button>
+          <button type="button" data-op="clear">取消选择</button>
+        </div>
+        <div data-library-tools>
+          <label class="form-switch"><input class="form-check-input" type="checkbox" role="switch" data-auto> 自动补全</label>
+          <button type="button" data-tmdb-open aria-haspopup="dialog" hidden>配置 API Key</button>
+          <button type="button" data-scan title="重新扫描" aria-label="重新扫描"><i data-icon="scan"></i><span>重新扫描</span></button>
+          <button type="button" id="filmAdminReload" title="重新加载片库" aria-label="重新加载片库"><i data-icon="refresh-cw"></i></button>
+          <a href="{{ "perception/#film-collection" | relLangURL }}" target="_blank" rel="noopener" aria-label="查看片架" title="查看片架"><span>查看片架</span><i data-icon="external-link"></i></a>
+          <button type="button" data-theme-toggle hidden>切换主题</button>
         </div>
       </div>
-      <div class="fm-tools">
-        <label><input type="checkbox" data-all> 全选</label>
-        <label><input type="checkbox" role="switch" data-auto> 自动补全</label>
-        <button type="button" data-tmdb-open aria-haspopup="dialog" hidden>配置 API Key</button>
-        <button type="button" data-scan>重新扫描</button>
-        <button type="button" id="filmAdminReload">重新加载</button>
-        <a href="{{ "perception/#film-collection" | relLangURL }}" target="_blank" rel="noopener">查看片架</a>
-        <button type="button" data-theme-toggle hidden>切换主题</button>
+      <div class="fm-columns" aria-hidden="true" hidden>
+        <span>影片</span><span class="fm-original">原名</span><span class="fm-year">年份</span>
+        <span class="fm-credit">导演 / 主创</span><span class="fm-duration">时长</span><span class="fm-state">状态</span>
       </div>
-      <div class="fm-tools fm-bulk" hidden data-bulk><b></b><button type="button" data-op="scan">补全所选</button><button type="button" data-op="check">检查更新</button><button type="button" data-op="retry">重试失败项</button><button type="button" data-op="clear">取消选择</button></div>
-      <div id="filmAdminList" aria-label="影视作品列表"></div>
-      <p class="hint" id="filmAdminEmpty" hidden>目录目前为空，可以添加第一部影片。</p>
+      <div id="filmAdminList" data-view="list" aria-label="影视作品列表"></div>
+      <div id="filmAdminEmpty" hidden>
+        <span role="status"></span>
+        <button type="button" class="btn" data-empty-add>添加电影</button>
+      </div>
     </div>
     <div class="fm-pane" role="region" aria-label="影视工作区" hidden>
-      <div class="fm-pane-head"><h4 tabindex="-1" data-panel-title>添加电影</h4><button type="button" aria-label="关闭面板" data-close><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+      <div class="fm-pane-head">
+        <h4 tabindex="-1" data-panel-title>添加电影</h4>
+        <div class="btn-group" role="group" aria-label="按当前排序切换影片" data-neighbors hidden>
+          <button class="btn" type="button" data-prev title="上一部" aria-label="上一部"><i data-icon="chevron-left"></i></button>
+          <button class="btn" type="button" data-next title="下一部" aria-label="下一部"><i data-icon="chevron-right"></i></button>
+        </div>
+        <button type="button" aria-label="关闭面板" data-close><i data-icon="x"></i></button>
+      </div>
       <div data-center hidden>
-        <div class="fm-tools"><button type="button" data-group>暂停自动补全</button><label>并发 <select data-workers>{{ range seq 6 }}<option>{{ . }}</option>{{ end }}</select></label><button type="button" data-sync>刷新</button></div>
+        <div class="fm-tools"><label class="form-switch"><input class="form-check-input" type="checkbox" role="switch" data-group> 暂停自动补全</label><label>并发 <select class="form-select" data-workers>{{ range seq 6 }}<option>{{ . }}</option>{{ end }}</select></label><button type="button" data-sync>刷新</button></div>
         <button class="btn btn-primary" type="button" data-release hidden>构建本地片架</button>
         <div data-task-list></div>
       </div>
       {{ partial "admin-film-import.html" . }}
       <div class="film-admin-editor" id="filmAdminEditor" hidden>
-        <div class="fm-tabs" role="group" aria-label="影片详情">
-          <button type="button" data-tab="overview" aria-pressed="true">资料</button><button type="button" data-tab="art">海报与媒体</button><button type="button" data-tab="look">封套</button><button type="button" data-tab="journal">专题</button>
+        <div class="btn-group fm-tabs" role="group" aria-label="影片详情">
+          <button class="btn" type="button" data-tab="overview" aria-pressed="true">资料</button>
+          <button class="btn" type="button" data-tab="art" aria-pressed="false" aria-label="海报与媒体">海报</button>
+          <button class="btn" type="button" data-tab="look" aria-pressed="false">封套</button>
+          <button class="btn" type="button" data-tab="journal" aria-pressed="false">专题</button>
         </div>
         <div data-page="overview">
       <div class="film-admin-actions film-admin-edit-actions">
-        <label><input type="checkbox" data-film-field="visible"> 前台显示</label>
-
-        <button class="btn" type="button" id="filmAdminStart" data-film-action="start">设为默认影片</button>
-        <button class="btn" type="button" data-film-action="move-up">前移</button>
-        <button class="btn" type="button" data-film-action="move-down">后移</button>
-        <button class="btn" type="button" data-film-action="delete">删除</button>
+        <label class="form-switch"><input class="form-check-input" type="checkbox" role="switch" data-film-field="visible"> 前台显示</label>
+        <label class="form-switch"><input class="form-check-input" type="checkbox" role="switch" data-film-field="favorite"> 标记为收藏</label>
       </div>
-
+      <div class="fm-tools fm-enrich">
+        <span data-gaps></span>
+        <button type="button" data-one="scan">补全缺失资料</button>
+        <button type="button" data-one="check">检查更新</button>
+      </div>
       <div class="film-admin-media">
         <div class="film-admin-cover-preview" hidden>
           <img id="filmAdminCoverPreview" alt="影片封面预览" width="180" height="270" hidden>
@@ -78,34 +126,50 @@
           <input type="file" id="filmAdminCoverInput" accept="image/jpeg,image/png,image/webp" hidden>
           <button class="btn" type="button" id="filmAdminCoverChoose">{{ if $connected }}上传 / 替换封面{{ else }}编辑双面图片{{ end }}</button>
         </div>
-        <div class="film-admin-fields">
-          <label>影片名称<input data-film-field="title" maxlength="160" required></label>
-          <label>原始名称<input data-film-field="originalTitle" maxlength="200"></label>
-          <label>稳定 ID<input data-film-field="id" maxlength="80" required></label>
-          <label>TMDB ID<input data-film-field="tmdbId" inputmode="numeric" maxlength="16"></label>
-          <label>年份<input data-film-field="year" type="number" min="1800" max="2200" required></label>
-          <label>类型<select data-film-field="kind"><option value="movie">电影</option><option value="series">剧集</option><option value="animation">动画</option><option value="documentary">纪录片</option><option value="short">短片</option></select></label>
-          <label>片长（分钟）<input data-film-field="runtime" type="number" min="0" max="1200"></label>
-          <label>导演 / 主创<textarea data-film-field="director" rows="2" placeholder="每行一位主创"></textarea></label>
-          <label class="film-admin-wide">类型标签<input data-film-field="genres" placeholder="科幻、剧情"></label>
+        <div class="film-admin-fields fm-basics">
+          <label class="fm-title">影片名称<input data-film-field="title" maxlength="160" required></label>
+          <label class="fm-title">原始名称<input data-film-field="originalTitle" maxlength="200"></label>
+          <div class="film-admin-wide fm-facts">
+            <label>年份<input data-film-field="year" type="number" min="1800" max="2200" required></label>
+            <label>类型<select class="form-select" data-film-field="kind"><option value="movie">电影</option><option value="series">剧集</option><option value="animation">动画</option><option value="documentary">纪录片</option><option value="short">短片</option></select></label>
+            <label>片长（分钟）<input data-film-field="runtime" type="number" min="0" max="1200"></label>
+          </div>
+          <label>导演 / 主创<textarea data-film-field="director" rows="1" placeholder="每行一位主创"></textarea></label>
+          <label>类型标签<input data-film-field="genres" placeholder="科幻、剧情"></label>
+          <label class="film-admin-wide">影片简介<textarea data-film-field="overview" rows="3" maxlength="4000"></textarea></label>
           <label class="film-admin-wide">列表短文案<textarea data-film-field="note" rows="2" maxlength="1000"></textarea></label>
-          <label class="film-admin-wide">公开观影手记<textarea data-film-field="detail" rows="6" maxlength="20000"></textarea></label>
           <label>观影日期<input data-film-field="watchedAt" type="date"></label>
-          <label class="film-admin-check"><input type="checkbox" data-film-field="favorite"> 标记为收藏</label>
-          <details class="film-admin-wide" data-film-extra><summary>简介、发行版本与字段保护</summary>
-            <label>影片简介<textarea data-film-field="overview" rows="3" maxlength="4000"></textarea></label>
-            <label>特别发行版本<input data-film-field="edition" maxlength="160"></label>
-            <label>版本时长（分钟）<input data-film-field="editionRuntime" type="number" min="1" max="1200"></label>
-            <label>版本发行日期<input data-film-field="editionDate" type="date"></label>
-            <div class="film-admin-actions" data-field-locks></div>
+          <label class="film-admin-wide">公开观影手记<textarea data-film-field="detail" rows="4" maxlength="20000"></textarea></label>
+          <details class="film-admin-wide" data-film-extra>
+            <summary>影片标识与发行版本</summary>
+            <div class="film-admin-fields">
+              <label>稳定 ID<input data-film-field="id" maxlength="80" placeholder="留空自动生成"></label>
+              <label>TMDB ID<input data-film-field="tmdbId" inputmode="numeric" maxlength="16"></label>
+              <label class="film-admin-wide">特别发行版本<input data-film-field="edition" maxlength="160"></label>
+              <label>版本时长（分钟）<input data-film-field="editionRuntime" type="number" min="1" max="1200"></label>
+              <label>版本发行日期<input data-film-field="editionDate" type="date"></label>
+            </div>
           </details>
-          <label class="film-admin-wide">相关博客文章<textarea data-film-field="relatedArticles" rows="2" placeholder="每行一条站内路径，例如 /posts/example/"></textarea></label>
-          <label class="film-admin-wide">外部资料链接<textarea data-film-field="links" rows="3" placeholder="豆瓣 | https://…&#10;IMDb | https://…"></textarea></label>
+          <details class="film-admin-wide" data-film-extra>
+            <summary>相关文章与外部链接</summary>
+            <div class="film-admin-fields">
+              <label class="film-admin-wide">相关博客文章<textarea data-film-field="relatedArticles" rows="2" placeholder="每行一条站内路径，例如 /posts/example/"></textarea></label>
+              <label class="film-admin-wide">外部资料链接<textarea data-film-field="links" rows="3" placeholder="豆瓣 | https://…&#10;IMDb | https://…"></textarea></label>
+            </div>
+          </details>
+          <div class="film-admin-wide" data-notes></div>
+          <fieldset class="film-admin-wide fm-locks">
+            <legend>字段保护</legend>
+            <div data-field-locks></div>
+          </fieldset>
         </div>
       </div>
-
-      <div data-notes></div>
-      <div class="fm-tools"><button type="button" data-one="scan">补全缺失资料</button><button type="button" data-one="check">检查更新</button></div>
+      <div class="fm-tools fm-order">
+        <button type="button" id="filmAdminStart" data-film-action="start">设为默认影片</button>
+        <button type="button" data-film-action="move-up"><i data-icon="up"></i>前移</button>
+        <button type="button" data-film-action="move-down"><i data-icon="down"></i>后移</button>
+        <button type="button" data-film-action="delete"><i data-icon="trash"></i>删除</button>
+      </div>
       </div>
       <div data-page="art" hidden>
       {{ if $direct }}
@@ -116,8 +180,10 @@
       <div data-posters>
         <div data-faces></div>
         <div class="fm-tools">
-          <button type="button" data-face="front" aria-pressed="true">正面</button>
-          <button type="button" data-face="back" aria-pressed="false">背面</button>
+          <div class="btn-group" role="group" aria-label="海报面">
+            <button type="button" class="btn" data-face="front" aria-pressed="true">正面</button>
+            <button type="button" class="btn" data-face="back" aria-pressed="false">背面</button>
+          </div>
           <button type="button" data-research>重新搜索</button>
           <button type="button" data-swap>交换正反面</button>
         </div>
@@ -164,6 +230,7 @@
       </div>
       <div data-page="journal" hidden><p data-journal-state></p><button class="btn" type="button" id="filmAdminJournal"{{ if not $connected }} disabled{{ end }}>编辑电影专题</button></div>
       <footer class="film-admin-footer">
+        <span data-edit-state role="status"></span>
         <button class="btn btn-primary" type="button" data-stage>暂存修改</button>
         <button class="btn" type="button" id="filmAdminSaveBottom" disabled>保存并发布</button>
       </footer>
@@ -177,7 +244,7 @@
       <p id="tmdbSettingsHelp">留空沿用当前值。新凭证验证通过后保存在服务端私有目录，页面不会显示原值。</p>
       <label>API Key<input data-tmdb-key type="password" spellcheck="false" autocomplete="new-password" autocapitalize="none" placeholder="32 位 API 密钥" autofocus></label>
       <label>读访问令牌（可选）<input data-tmdb-token type="password" spellcheck="false" autocomplete="new-password" autocapitalize="none" placeholder="API Read Access Token"></label>
-      <label class="film-admin-check"><input type="checkbox" data-tmdb-only>仅使用 API Key</label>
+      <label class="film-admin-check form-switch"><input class="form-check-input" type="checkbox" role="switch" data-tmdb-only>仅使用 API Key</label>
       <p data-tmdb-result role="status" aria-live="polite" hidden></p>
       <div class="fm-credential-actions">
         <button type="button" data-tmdb-reset hidden>恢复默认配置</button>

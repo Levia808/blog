@@ -37,7 +37,7 @@ window.mountAdminSettings = function ({ getGhToken, readFile, writeFile, preview
       const line = document.createElement('div')
       line.dataset.key = key
       line.className = 'studio-order'
-      line.innerHTML = '<label><input type="checkbox"> ' + catalog[key] + '</label>'
+      line.innerHTML = '<label class="form-switch"><input class="form-check-input" type="checkbox" role="switch"> ' + catalog[key] + '</label>'
       const check = line.querySelector('input')
       check.checked = i >= 0
       check.disabled = field.disabled || (keys.length === 1 && i === 0)
@@ -195,9 +195,12 @@ window.mountAdminSettings = function ({ getGhToken, readFile, writeFile, preview
       busy = false,
       dirty = false
     const read = (input) => {
-      if (input.matches('[role=switch]')) return input.getAttribute('aria-checked') === 'true'
+      if (input.type === 'checkbox') {
+        if (input.dataset.on) return input.checked ? input.dataset.on : input.dataset.off
+        return input.checked
+      }
+      if (input instanceof HTMLFieldSetElement) return input.querySelector('input:checked')?.value || ''
       if (input.type === 'number') return input.valueAsNumber
-      if (['playerEnabled', 'playerAutoLoad'].includes(input.id)) return input.value === 'true'
       return input.value
     }
     function changes() {
@@ -266,6 +269,8 @@ window.mountAdminSettings = function ({ getGhToken, readFile, writeFile, preview
           if (
             value == null ||
             typeof value !== typeof read(input) ||
+            (input.dataset.on && ![input.dataset.on, input.dataset.off].includes(value)) ||
+            (input instanceof HTMLFieldSetElement && ![...input.elements].some(option => option.value === value)) ||
             (input.options && ![...input.options].some((option) => option.value === String(value)))
           )
             throw Error('配置缺失或格式异常：' + key)
@@ -274,8 +279,11 @@ window.mountAdminSettings = function ({ getGhToken, readFile, writeFile, preview
         file = next
         doc = parsed
         inputs.forEach(([, input], i) => {
-          if (input.matches('[role=switch]')) input.setAttribute('aria-checked', String(values[i]))
-          else input.value = values[i]
+          if (input.type === 'checkbox')
+            input.checked = input.dataset.on ? input.dataset.on === values[i] : values[i]
+          else if (input instanceof HTMLFieldSetElement) {
+            for (const option of input.elements) option.checked = option.value === values[i]
+          } else input.value = values[i]
         })
       } catch (e) {
         result = '读取失败，请重新加载。' + errorMessage(e)
@@ -293,7 +301,7 @@ window.mountAdminSettings = function ({ getGhToken, readFile, writeFile, preview
         for (const [key, input] of inputs) {
           const remote = latest.get(key)
           if (remote === doc.get(key)) continue
-          const label = input.closest('label')?.querySelector('span')?.textContent || '显示外部歌单'
+          const label = input.getAttribute('aria-label') || input.closest('label')?.querySelector('span')?.textContent || input.querySelector('legend')?.textContent || key
           lines.push(label + ' · 原值 ' + doc.get(key) + ' → 仓库 ' + remote)
         }
         conflict.textContent = lines.join('\n') || '文件版本已变化，请先保留本地修改，重新加载后再提交。'
@@ -334,12 +342,7 @@ window.mountAdminSettings = function ({ getGhToken, readFile, writeFile, preview
     }
     for (const [, input] of inputs) {
       if (input.type === 'number') input.required = true
-      if (input.matches('[role=switch]'))
-        input.addEventListener('click', () => {
-          input.setAttribute('aria-checked', String(!read(input)))
-          update()
-        })
-      else input.addEventListener('input', () => update())
+      input.addEventListener('input', () => update())
     }
     buttons.forEach((b) => b.addEventListener('click', save))
     reload.addEventListener('click', () => load(true))

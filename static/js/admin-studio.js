@@ -640,7 +640,7 @@ window.mountAdminStudio = function ({
     area.innerHTML =
       issues.map((t) => '<p class="hint">' + esc(t) + '</p>').join('') +
       (target && !isReports ? '<a href="#comments/replies">查看全部动态回复</a>' : '') +
-      '<div class="list-tools"><input type="search" placeholder="搜索原文、回复或举报原因" aria-label="搜索互动"><select aria-label="处理状态">' +
+      '<div class="list-tools"><input type="search" placeholder="搜索原文、回复或举报原因" aria-label="搜索互动"><select class="form-select" aria-label="处理状态">' +
       (isReports
         ? '<option value="open">待处理</option><option value="closed">已结案</option>'
         : '<option value="">全部回复</option><option value="hidden">已隐藏</option>') +

@@ -1,7 +1,7 @@
 <div class="film-paper" data-paper>
   <div class="film-admin-section">
     <div><h4>封套纸张</h4><p class="hint">仅作用于录像带正面。杂志和剧照保留原图。</p></div>
-    <label class="film-admin-check"><input type="checkbox" data-paper-field="enabled"> 启用磨损</label>
+    <label class="film-admin-check form-switch"><input class="form-check-input" type="checkbox" role="switch" data-paper-field="enabled"> 启用磨损</label>
   </div>
   <div class="paper-layout">
     <div class="paper-compare" hidden>
@@ -11,7 +11,7 @@
     <div class="paper-setup">
       <fieldset data-paper-options>
         <label>纸张状态
-          <select data-paper-field="preset">
+          <select{{ if not .proof }} class="form-select"{{ end }} data-paper-field="preset">
             <option value="pristine">全新</option><option value="light">轻微磨损</option>
             <option value="natural">自然使用</option><option value="archive">老旧收藏</option>
             <option value="heavy">明显做旧</option>
@@ -20,6 +20,7 @@
         <label class="paper-slider">整体强度 <output for="paper-intensity"></output>
           <input type="range" id="paper-intensity" min="0" max="1" step="0.01" data-paper-field="intensity">
         </label>
+        <label class="film-admin-check form-switch"><input class="form-check-input" type="checkbox" role="switch" data-paper-field="protectCenter"> 保护中心构图和文字</label>
         <details>
           <summary>高级参数</summary>
           {{- range slice (slice "grain" "纸纤维") (slice "edgeWear" "边缘缺墨") (slice "cornerWear" "边角磨白") (slice "inkFade" "局部褪色") (slice "creases" "折痕") (slice "scratches" "擦痕") }}
@@ -27,7 +28,6 @@
             <input type="range" id="paper-{{ index . 0 }}" min="0" max="1" step="0.01" data-paper-field="{{ index . 0 }}">
           </label>
           {{- end }}
-          <label class="film-admin-check"><input type="checkbox" data-paper-field="protectCenter"> 保护中心构图和文字</label>
           <label>随机种子<input readonly data-paper-field="seed"></label>
         </details>
         <div class="film-admin-actions">

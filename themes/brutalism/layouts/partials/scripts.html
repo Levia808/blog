@@ -46,7 +46,7 @@
 {{- end }}
 {{- if and $P.auth (eq .Layout "admin") }}
 <script defer src="{{ "js/perception-films-data.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/perception-films-data.js" "static/js/perception-films-data.js" }}"></script>
-{{- range slice "admin-documents" "admin-posts" "admin-settings" "admin-community" "admin-desk" "admin-studio" }}
+{{- range slice "admin-documents" "admin-posts" "admin-settings" "admin-community" "admin-controls" "admin-desk" "admin-studio" }}
 {{- $path := printf "js/%s.js" . }}
 <script defer src="{{ $path | relURL }}?v={{ partial "asset-version.html" (printf "static/%s" $path) }}"></script>
 {{- end }}
