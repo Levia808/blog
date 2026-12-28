@@ -257,6 +257,7 @@
     el('adminUserCount').textContent=stats.totalUsers
     el('adminCommentCount').textContent=stats.totalComments
     el('adminPendingCommentCount').textContent=stats.pendingComments
+    el('adminPendingCommentCount').dataset.open=stats.pendingComments>0
     studio.reportCount(stats.openReports)
     document.querySelectorAll('[data-pending]').forEach(b=>{
       b.hidden=!stats.pendingComments
@@ -377,11 +378,11 @@
     if(section==='perception') openPerceptionEditor()
     if(section==='perception-films') openPerceptionFilmsEditor()
     if(['player','settings','scenes'].includes(section)) settings(section)
-    if(section==='dashboard') refreshDashboard()
+    if(section==='dashboard') {desk.news.check();refreshDashboard()}
   }
   function startWorkspace() {
     studio=mountAdminStudio({profile:adminProfile,repo:GH_REPO,ghFetch,readFile,writeFile,getGhToken,confirmChange,guardEditor,stats:loadStats,escapeHtml,formatDate,notify:showToast,articles:()=>ghPostsCache})
-    desk=createAdminDesk({ghFetch,getGhToken,repo:GH_REPO,getPosts:()=>ghPostsCache,getContent:studio.search})
+    desk=createAdminDesk({profileId:adminProfile.id,notify:showToast,ghFetch,getGhToken,repo:GH_REPO,getPosts:()=>ghPostsCache,getContent:studio.search})
     try {
       const saved=localStorage.getItem(commitKey())
       if(/^[0-9a-f]{40}$/i.test(saved)) rememberCommit(saved)
@@ -1606,7 +1607,7 @@
       clearError()
       try {
         switch(refresh.dataset.adminRefresh) {
-          case 'stats': await refreshDashboard();break
+          case 'stats': desk.news.refresh();await refreshDashboard();break
           case 'users': await loadUsers();break
           case 'comments': if(el('articleInbox').hidden) route(); else await community.comments();break
           case 'posts': await posts.refresh();break

@@ -1,6 +1,7 @@
 import {
   createElement,
   Bell,
+  Bookmark,
   Sun,
   Moon,
   Search,
@@ -68,6 +69,7 @@ const icons = {
   info: Info,
   warning: TriangleAlert,
   bell: Bell,
+  bookmark: Bookmark,
   sun: Sun,
   moon: Moon,
   search: Search,

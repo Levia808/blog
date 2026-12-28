@@ -20,9 +20,12 @@ export function mountScrollbar() {
       hide()
       return
     }
+    // A closing dialog can still scroll while its exit transition keeps it rendered.
+    // Never reparent its last pending frame into the underlying page.
+    const modal = target.closest('dialog')
+    if (modal && !modal.open) return hide()
     const viewport = target === document.scrollingElement
     const rect = viewport ? { top: 0, right: root.clientWidth } : target.getBoundingClientRect()
-    const modal = target.closest('dialog[open]')
     if (bar.parentNode !== (modal || document.body)) (modal || document.body).append(bar)
     const height = target.clientHeight
     const track = height - 12

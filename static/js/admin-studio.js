@@ -559,17 +559,25 @@ window.mountAdminStudio = function ({
   let counter = 0
   async function reportCount(n) {
     const seq = ++counter
-    $('reportCount').textContent = '—'
+    const reports = $('reportCount')
+    reports.textContent = '—'
+    reports.removeAttribute('data-partial')
+    reports.removeAttribute('data-open')
     try {
       const { count, error } = await db
         .from('moment_reports')
         .select('id', { head: true, count: 'exact' })
         .is('outcome', null)
       if (error || !Number.isInteger(count) || n === null) throw Error()
-      if (seq === counter) $('reportCount').textContent = n + count
+      if (seq === counter) {
+        reports.textContent = n + count
+        reports.dataset.open = n + count > 0
+      }
     } catch {
-      if (seq === counter)
-        $('reportCount').textContent = n === null ? '待核对' : '文章 ' + n + ' · 动态待核对'
+      if (seq === counter) {
+        reports.dataset.partial = ''
+        reports.textContent = n === null ? '待核对' : '文章 ' + n + ' · 动态待核对'
+      }
     }
   }
   async function inbox(value, target, seq) {

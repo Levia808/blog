@@ -809,7 +809,7 @@ async function layouts(browser, width, mode) {
         document.querySelector('.work-meta'),
         panel,
         ...panel.querySelectorAll(
-          ':scope > .an-head, :scope > .fm-top, .desk-overview, .desk-actions-bar, .desk-grid, .desk-recent, .admin-table-wrap',
+          ':scope > .an-head, :scope > .fm-top, .desk-actions-bar, .desk-grid, .admin-table-wrap',
         ),
       ]
       for (const node of aligned) {
@@ -818,18 +818,27 @@ async function layouts(browser, width, mode) {
         if (Math.abs(rect.left - bounds.left) > 1 || Math.abs(rect.right - bounds.right) > 1)
           wide.push('misaligned ' + node.className)
       }
-      if (panel.dataset.adminPanel === 'dashboard' && bounds.width > 900) {
-        const cards = [...panel.querySelectorAll('.desk-activity, .desk-history, .desk-delivery')]
-        const captionY = cards.map((node) => node.querySelector('h2').getBoundingClientRect().top)
-        if (Math.max(...captionY) - Math.min(...captionY) > 1) wide.push('card headings')
-        for (const [index, target] of ['.desk-history', '.desk-delivery'].entries()) {
-          const metric = panel.querySelectorAll('.desk-total')[index + 1]
-          if (
-            Math.abs(
-              metric.getBoundingClientRect().left - panel.querySelector(target).getBoundingClientRect().left,
-            ) > 1
-          )
-            wide.push('metric ' + target)
+      if (panel.dataset.adminPanel === 'dashboard') {
+        const tiles = [...panel.querySelectorAll('.desk-tile,.magic-card')]
+        const columns = bounds.width > 950 ? 3 : bounds.width > 630 ? 2 : 1
+        if (tiles.length !== 6) wide.push('missing tile')
+        for (let i = 0; i < tiles.length; i += columns) {
+          const row = tiles.slice(i, i + columns)
+          const rects = row.map((node) => node.getBoundingClientRect())
+          const headings = row.map((node) => node.querySelector('h2').getBoundingClientRect().top)
+          if (Math.max(...headings) - Math.min(...headings) > 1) wide.push('tile headings')
+          if (Math.abs(rects[0].left - bounds.left) > 1 || Math.abs(rects.at(-1).right - bounds.right) > 1)
+            wide.push('tile edges')
+          for (const [j, rect] of rects.entries()) {
+            if (Math.abs(rect.width - rects[0].width) > 1 || Math.abs(rect.height - rects[0].height) > 1)
+              wide.push('tile sizing')
+            if (i && Math.abs(rect.left - tiles[j].getBoundingClientRect().left) > 1) wide.push('tile columns')
+          }
+        }
+        if (columns === 3) {
+          const metrics = [...panel.querySelectorAll('.desk-total b, .desk-summary span')]
+          const baseline = metrics.map((node) => node.getBoundingClientRect().bottom)
+          if (Math.max(...baseline) - Math.min(...baseline) > 1) wide.push('metric alignment')
         }
       }
       return [document.documentElement.scrollWidth, panel.scrollWidth - panel.clientWidth, small, wide]

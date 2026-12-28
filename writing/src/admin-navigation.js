@@ -234,6 +234,13 @@ export function mountChrome({ getPosts, getContent, motionPref }) {
   // One animation per surface. Read its interpolated values before cancelling
   // so a second click can redirect the in-flight transition immediately.
   const effects = new Map()
+  function track(node, animation) {
+    effects.get(node)?.cancel()
+    effects.set(node, animation)
+    animation.onfinish = () => {
+      if (effects.get(node) === animation) effects.delete(node)
+    }
+  }
   function reveal(node, offset) {
     if (motionPref.matches || !node.animate) return
     const prev = effects.get(node)
@@ -241,15 +248,43 @@ export function mountChrome({ getPosts, getContent, motionPref }) {
     const from = prev
       ? { opacity: style.opacity, transform: style.transform }
       : { opacity: 0.68, transform: 'translateY(' + offset + 'px)' }
-    prev?.cancel()
-    const animation = node.animate([from, { opacity: 1, transform: 'none' }], {
-      duration: offset > 3 ? 210 : 140,
-      easing: 'cubic-bezier(.2,.8,.2,1)',
+    track(
+      node,
+      node.animate([from, { opacity: 1, transform: 'none' }], {
+        duration: offset > 3 ? 210 : 140,
+        easing: 'cubic-bezier(.2,.8,.2,1)',
+      }),
+    )
+  }
+  // Follow the native selected state. Only the background travels, never the hit target.
+  if (window.KeyframeEffect && 'pseudoElement' in KeyframeEffect.prototype) {
+    new MutationObserver((changes) => {
+      if (motionPref.matches || effects.has(id('deskPages'))) return
+      for (const { target: before, oldValue } of changes) {
+        if (oldValue !== 'true' && oldValue !== 'page') continue
+        const group = before.parentElement
+        if (!group?.matches('.btn-group,.desk-filters,.status-tabs')) continue
+        const next = group.querySelector(':scope > [aria-pressed=true],:scope > [aria-current=page]')
+        if (!next || before === next || !before.offsetWidth || !next.offsetWidth) continue
+        const from = before.getBoundingClientRect()
+        const to = next.getBoundingClientRect()
+        if (Math.abs(from.top - to.top) > 2 || getComputedStyle(next, '::before').content === 'none') continue
+        const live = new DOMMatrixReadOnly(getComputedStyle(before, '::before').transform)
+        const dx = from.left + live.e - to.left
+        const scale = (from.width * live.a) / to.width
+        track(
+          group,
+          next.animate(
+            [{ transform: 'translateX(' + dx + 'px) scaleX(' + scale + ')' }, { transform: 'none' }],
+            { duration: 210, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::before' },
+          ),
+        )
+      }
+    }).observe(id('deskPages'), {
+      subtree: true,
+      attributeFilter: ['aria-pressed', 'aria-current'],
+      attributeOldValue: true,
     })
-    effects.set(node, animation)
-    animation.onfinish = () => {
-      if (effects.get(node) === animation) effects.delete(node)
-    }
   }
   motionPref.addEventListener('change', () => {
     effects.forEach((item) => item.cancel())
@@ -267,13 +302,14 @@ export function mountChrome({ getPosts, getContent, motionPref }) {
     'releaseLog',
     'sceneOrder',
     'studioInbox',
+    'recordList',
     'filmAdminList',
   ]) {
     const node = id(target)
     if (!node) continue
     new MutationObserver(() => {
       if (!effects.has(id('deskPages')) && node.getClientRects().length) reveal(node, 3)
-    }).observe(node, { childList: true })
+    }).observe(node, { childList: true, attributeFilter: ['data-view'] })
   }
   return {
     activate(section, changed) {

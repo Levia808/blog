@@ -105,7 +105,37 @@ window.mountAdminPosts = function ({
   function state(post) {
     return post.error ? 'error' : post.draft ? 'draft' : post.archived ? 'archive' : 'published'
   }
+  // A single result leaves room to show its date in context.
+  function calendar(rows) {
+    const area = id('postCalendar')
+    area.replaceChildren()
+    if (rows.length !== 1 || !/^\d{4}-\d{2}-\d{2}/.test(rows[0]?.date)) return
+    const [post] = rows
+    const month = post.date.slice(0, 7)
+    const first = new Date(month + '-01T00:00:00')
+    if (!Number.isFinite(+first)) return
+    const label = document.createElement('small')
+    label.textContent = first.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' }) + ' · 文章日期'
+    area.append(label)
+    for (const weekday of '一二三四五六日') {
+      const heading = document.createElement('span')
+      heading.textContent = weekday
+      area.append(heading)
+    }
+    const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+    for (let day = 1; day <= length; day++) {
+      const key = month + '-' + String(day).padStart(2, '0')
+      const marked = post.date.startsWith(key)
+      const cell = document.createElement(marked ? 'b' : 'span')
+      cell.textContent = day
+      if (marked) cell.title = post.title
+      if (day === 1) cell.style.gridColumnStart = ((first.getDay() + 6) % 7) + 1
+      area.append(cell)
+    }
+  }
   function renderRecent() {
+    id('recentStatus').hidden = loaded && posts.length > 0
+    id('recentStatus').textContent = loaded ? '还没有文章' : '连接 GitHub 后可查看近期文章'
     id('recentPosts').hidden = !loaded || !posts.length
     if (!loaded || !posts.length) {
       id('adminPostTable').replaceChildren()
@@ -113,12 +143,13 @@ window.mountAdminPosts = function ({
     }
     const states = new Set(posts.map(state))
     if (states.size < 2 || !states.has(recent)) recent = 'all'
-    const rows = posts.filter((post) => recent === 'all' || state(post) === recent).slice(0, 5)
+    const rows = posts.filter((post) => recent === 'all' || state(post) === recent).slice(0, 4)
     document.querySelectorAll('[data-recent]').forEach((button) => {
       button.hidden =
         states.size < 2 || (button.dataset.recent !== 'all' && !states.has(button.dataset.recent))
       button.setAttribute('aria-pressed', String(button.dataset.recent === recent))
     })
+    calendar(rows)
     id('adminPostTable').innerHTML = rows.map((post) => row(post, true)).join('')
   }
   function terms() {
@@ -258,6 +289,7 @@ window.mountAdminPosts = function ({
     inflight = collect()
       .catch((err) => {
         note.textContent = err.message
+        if (!loaded) id('recentStatus').textContent = '文章未更新，请重试。'
         throw err
       })
       .finally(() => {

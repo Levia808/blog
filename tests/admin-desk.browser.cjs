@@ -96,7 +96,25 @@ async function resizing(browser) {
       if (main.right > innerWidth || document.documentElement.scrollWidth > innerWidth)
         issues.push('overflow')
       if (Math.abs(main.left - left) > 1) issues.push('left alignment')
-      if (box('#continuePost').right > box('.quick-menu').left) issues.push('title overlap')
+      const draft = box('#continuePost')
+      const menu = box('.quick-menu')
+      if (draft.right > menu.left && draft.top < menu.bottom && draft.bottom > menu.top)
+        issues.push('title overlap')
+      if (draft.left < main.left - 1 || draft.right > main.right + 1) issues.push('draft overflow')
+      if (Math.abs(box('#adminPage').width - innerWidth) > 1 || Math.abs(box('#adminPage').x) > 1)
+        issues.push('workspace width')
+      for (const tile of document.querySelectorAll('.desk-tile,.magic-card')) {
+        if (tile.scrollWidth > tile.clientWidth + 1) issues.push('overflow ' + tile.className)
+      }
+      if (
+        innerWidth >= 1920 &&
+        Math.abs(
+          main.bottom +
+            parseFloat(getComputedStyle(document.querySelector('#adminMain')).paddingBottom) -
+            innerHeight,
+        ) > 1
+      )
+        issues.push('unused viewport height')
       if (
         box('.desk-activity h2').bottom > box('.desk-activity .desk-filters').bottom ||
         box('.desk-activity h2').bottom < box('.desk-activity .desk-filters').top
@@ -123,6 +141,7 @@ async function resizing(browser) {
   await p.locator('#adminPostCount').filter({ hasText: /^1$/ }).waitFor()
   assert(await p.isHidden('.desk-draft'))
   assert(await p.isHidden('.desk-recent .desk-filters'))
+  assert.equal(await p.textContent('#postCalendar b'), '14')
   assert(await p.isVisible('#cmsNewPost'))
   files.delete('content/posts/blog-4.md')
   await p.click('#adminRefreshBtn')
@@ -135,6 +154,81 @@ async function resizing(browser) {
   assert.deepEqual(writes, [])
   await p.close()
   console.log('OK continuous resizing, long title, narrow filters and sparse articles')
+}
+async function headlines(browser) {
+  const { page: p, writes, errors } = await fixture(browser, 390, 'dark')
+  const first = 'https://www.landian.news/feed'
+  const second = 'https://sspai.com/feed'
+  const source = 'https://sspai.com/post/78'
+  const item = (link, title, minute) =>
+    '<item><title><![CDATA[' +
+    title +
+    ']]></title><link>' +
+    link +
+    '</link><pubDate>Mon, 28 Dec 2026 01:0' +
+    minute +
+    ':00 GMT</pubDate></item>'
+  const feed = (body) => ({
+    contentType: 'application/xml',
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    body: '<rss><channel>' + body + '</channel></rss>',
+  })
+  let working = false,
+    calls = 0
+  await p.route(first, (route) => {
+    calls++
+    const headers = route.request().headers()
+    assert(!headers.authorization && !headers.cookie && !headers.referer)
+    return route.fulfill(
+      feed(
+        [1, 3, 2, 4, 4]
+          .map((n) => item('https://www.landian.news/archives/' + n + '.html', '技术 ' + n, n))
+          .join('') +
+          item('https://example.org/article', '错误来源', 8) +
+          item('javascript:void(0)', '无法打开', 9),
+      ),
+    )
+  })
+  await p.route(second, (route) =>
+    working
+      ? route.fulfill(feed(item(source, '标题 <b>原样显示</b>', 6)))
+      : route.fulfill({ status: 503, body: 'offline' }),
+  )
+  await p.reload()
+  await p.waitForSelector('#adminRefreshBtn:enabled')
+  const news = p.locator('#deskNews')
+  const links = news.locator('li a')
+  await news.getByText('少数派未更新').waitFor()
+  assert.equal(await links.count(), 4)
+  assert.equal(await links.first().locator('strong').textContent(), '技术 4')
+  assert(await p.isHidden('#adminError'))
+  working = true
+  await news.getByText('重试').tap()
+  await news.locator('[href="' + source + '"]').waitFor()
+  assert.equal(calls, 1)
+  assert.equal(await links.first().getAttribute('href'), source)
+  assert.equal(await links.first().locator('strong').textContent(), '标题 <b>原样显示</b>')
+  assert.equal(await news.locator('strong b').count(), 0)
+  await news.getByLabel('下一页快讯').tap()
+  assert.equal(await links.count(), 1)
+  await news.getByLabel('上一页快讯').tap()
+  const pin = news.locator('li button').first()
+  await pin.focus()
+  await p.keyboard.press('Space')
+  await news.locator('li [aria-pressed=true]').waitFor()
+  await p.reload()
+  await news.getByText('选题夹').tap()
+  assert.equal(await links.count(), 1)
+  assert.equal(await links.first().getAttribute('href'), source)
+  await pin.tap()
+  await news.getByText(/在「最新」中收藏/).waitFor()
+  await p.tap('#adminCommentCount')
+  await p.waitForSelector('#adminCommentTable article')
+  assert.equal(await p.inputValue('#adminCommentFilter'), 'all')
+  assert.deepEqual(writes, [])
+  assert.deepEqual(errors, [])
+  await p.close()
+  console.log('OK RSS isolation, validation, deduplication, retry, paging, saved topics and removal')
 }
 async function desktop(browser) {
   const { page: p, errors, writes } = await fixture(browser, 1440, 'default')
@@ -254,6 +348,74 @@ async function desktop(browser) {
     'OK independent theme, keyboard navigation, interrupted route, sidebar and ticker, reduced motion',
   )
 }
+async function interactions(browser) {
+  const { page: p, go, writes, errors } = await fixture(browser, 1440, 'dark')
+  await p.waitForSelector('.heat-cells')
+  await settle(p, '#deskPages')
+  await p.hover('#cmsNewPost')
+  await settle(p, '#cmsNewPost i')
+  const plus = p.locator('#cmsNewPost i')
+  assert.equal(await plus.evaluate((el) => getComputedStyle(el).rotate), '90deg')
+  await p.mouse.down()
+  await settle(p, '#cmsNewPost')
+  assert(Number(await p.locator('#cmsNewPost').evaluate((el) => getComputedStyle(el).scale)) < 1)
+  await p.mouse.move(0, 0)
+  await p.mouse.up()
+
+  const filters = p.locator('.desk-activity .desk-filters')
+  const changes = await filters.evaluate(async (group) => {
+    const selected = () => group.querySelector('[aria-pressed=true]')
+    const slider = () =>
+      group.getAnimations({ subtree: true }).filter((a) => a.effect.pseudoElement === '::before')
+    const [first, second] = group.querySelectorAll('button')
+    const { x, y } = first.getBoundingClientRect()
+    first.click()
+    await new Promise(requestAnimationFrame)
+    const [initial] = slider()
+    const dots = document.querySelector('.heat-cells').getAnimations({ subtree: true })
+    second.click()
+    await new Promise(requestAnimationFrame)
+    const rect = first.getBoundingClientRect()
+    return {
+      cancelled: initial?.playState === 'idle',
+      last: slider().length === 1 && slider()[0].effect.target === selected() && selected() === second,
+      stationary: rect.x === x && rect.y === y,
+      recolored: dots.some((a) => a.transitionProperty === 'background-color'),
+    }
+  })
+  assert.deepEqual(changes, { cancelled: true, last: true, stationary: true, recolored: true })
+  await go('media')
+  const list = p.locator('[data-views=adminMediaGrid] [data-view=list]')
+  await list.focus()
+  await list.press('Space')
+  assert(
+    await list.evaluate((el) => el === document.activeElement && el.getAttribute('aria-pressed') === 'true'),
+  )
+  assert(await p.isVisible('#adminMediaGrid[data-view=list]'))
+
+  await go('player')
+  const toggle = p.locator('#playerEnabled:enabled')
+  await toggle.waitFor()
+  const slides = () =>
+    toggle.evaluate((el) => {
+      el.click()
+      return el.getAnimations().some((a) => a.transitionProperty?.startsWith('background-position'))
+    })
+  assert.equal(await slides(), true)
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await slides(), false)
+  await go('dashboard')
+  await p.hover('#cmsNewPost')
+  assert.equal(await plus.evaluate((el) => getComputedStyle(el).rotate), 'none')
+  await filters.locator('button').first().click()
+  assert.equal(await filters.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  assert.deepEqual(writes, [])
+  assert.deepEqual(errors, [])
+  await p.close()
+  console.log(
+    'OK pointer press, interruptible selection, heatmap, keyboard views, Bootstrap switch and reduced motion',
+  )
+}
 async function mobile(browser) {
   const { page: p, writes, errors } = await fixture(browser, 390, 'default')
   await p.waitForSelector('.heat-cells')
@@ -284,6 +446,16 @@ async function mobile(browser) {
   await settle(p, '#adminDrawer')
   assert.equal(await p.getAttribute('#adminDrawerToggle', 'aria-expanded'), 'true')
   assert(await p.evaluate(() => document.activeElement.closest('#adminDrawer') !== null))
+  await p.evaluate(() => {
+    const drawer = document.getElementById('adminDrawer')
+    drawer.querySelector('nav').scrollTop = 80
+    drawer.close()
+  })
+  await settle(p, '#adminDrawer')
+  assert(await p.isHidden('#adminDrawer'))
+  assert.equal(await p.locator('body > .desk-scrollbar.shown').count(), 0)
+  await p.tap('#adminDrawerToggle')
+  await settle(p, '#adminDrawer')
   await p.keyboard.press('Escape')
   await settle(p, '#adminDrawer')
   assert(await p.isHidden('#adminDrawer'))
@@ -344,7 +516,9 @@ async function scrolling(browser) {
   try {
     await loading(browser)
     await resizing(browser)
+    await headlines(browser)
     await desktop(browser)
+    await interactions(browser)
     await mobile(browser)
     await scrolling(browser)
   } finally {

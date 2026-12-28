@@ -161,3 +161,59 @@ body.admin-workspace .admin-panel select.form-select {
   }
   body.admin-workspace .admin-panel .btn-group > .btn[aria-pressed=true] { border: 2px solid Highlight; }
 }
+
+/* Preserve Bootstrap's native thumb travel alongside the desk focus ring. */
+@media (prefers-reduced-motion: no-preference) {
+  .admin-workspace .form-switch input.form-check-input[role=switch] {
+    transition: background-position .18s var(--admin-ease), background-color .16s, box-shadow .16s, scale .14s var(--admin-ease);
+  }
+  .admin-workspace .form-switch input:enabled:active { scale: .94; }
+  .admin-workspace select.form-select option { transition: color .14s, background-color .14s; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .admin-workspace .form-switch:hover input.form-check-input:enabled:not(:focus-visible) {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--admin-accent) 14%, transparent);
+  }
+}
+
+/* Moving selection uses the control's own dimensions and ARIA state. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .admin-workspace :is(.btn-group, .desk-filters, .status-tabs) { isolation: isolate; }
+  body.admin-workspace :is(.btn-group, .desk-filters) > button[aria-pressed],
+  body.admin-workspace .status-tabs > a {
+    position: relative;
+    z-index: auto;
+    border-color: transparent;
+  }
+  body.admin-workspace .admin-panel .btn-group > button.btn[aria-pressed],
+  body.admin-workspace .desk-filters > button[aria-pressed] { background: transparent; }
+  body.admin-workspace :is(.btn-group, .desk-filters) > button[aria-pressed]::before,
+  body.admin-workspace .status-tabs > a::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    border-radius: inherit;
+    transform-origin: left center;
+    background: var(--admin-surface-3);
+    opacity: 0;
+  }
+  body.admin-workspace .desk-filters > button[aria-pressed]::before {
+    inset: -1px;
+    border: 1px solid var(--admin-line-strong);
+  }
+  body.admin-workspace .status-tabs > a::before {
+    inset: auto 0 -2px;
+    height: 2px;
+    background: var(--desk-coral);
+  }
+  body.admin-workspace :is(.btn-group, .desk-filters) > button[aria-pressed=true]::before,
+  body.admin-workspace .status-tabs > a[aria-current]::before { opacity: 1; }
+  body.admin-workspace .status-tabs > a[aria-current] { border-color: transparent; }
+  @media (hover: hover) and (pointer: fine) {
+    body.admin-workspace .admin-panel :is(.btn-group, .desk-filters) > button[aria-pressed=false]:enabled:hover {
+      background-color: color-mix(in srgb, var(--admin-text) 5%, transparent);
+    }
+  }
+}

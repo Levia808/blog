@@ -1,14 +1,6 @@
 <section class="admin-panel" data-admin-panel="dashboard">
-  <div class="desk-overview">
-    <h1>内容工作台</h1>
-    {{ range slice (slice "posts" "files" "全部文章" "adminPostCount") (slice "comments/all" "messages-square" "文章评论" "adminCommentCount") (slice "users" "users" "注册用户" "adminUserCount") }}
-    <a class="desk-total" href="#{{ index . 0 }}">
-      <i data-icon="{{ index . 1 }}" aria-hidden="true"></i>
-      <span>{{ index . 2 }}<b id="{{ index . 3 }}">—</b></span>
-    </a>
-    {{ end }}
-  </div>
   <div class="desk-actions-bar">
+    <h1>内容工作台</h1>
     <a class="desk-draft" id="continuePost" href="{{ "admin-cms/#new" | relURL }}" hidden>
       <span id="continueTitle"></span>
       <small id="continueInfo"></small>
@@ -25,36 +17,51 @@
   </div>
   <button class="btn" id="retrySources" hidden>重试未更新的数据</button>
   <div class="desk-grid">
+    <section class="desk-tile desk-overview">
+      <div class="desk-caption"><h2><span aria-hidden="true">01</span>站点概览</h2><time id="deskDate"></time></div>
+      <div id="deskClock"></div>
+      <div class="desk-totals">
+        <a class="desk-total" href="#posts">全部文章<b id="adminPostCount">—</b></a>
+        <a class="desk-total" href="#comments/all">文章评论<b id="adminCommentCount">—</b></a>
+        <a class="desk-total" href="#users">注册用户<b id="adminUserCount">—</b></a>
+      </div>
+    </section>
     <div id="activityRoot"></div>
-    <div class="desk-delivery">
-      <section class="desk-inbox">
-        <div class="desk-caption"><h2>待处理</h2></div>
-        <a href="#comments/pending">文章评论<b id="adminPendingCommentCount">—</b></a>
-        <a href="#comments/reports">举报<b id="reportCount">—</b></a>
-      </section>
-      <section class="desk-publish" data-phase="idle" id="delivery">
-        <div class="desk-caption"><h2><a href="#releases" title="发布记录与核验">发布进度 <i data-icon="arrow-up-right"></i></a></h2></div>
+    <section class="desk-tile desk-delivery">
+      <div class="desk-caption"><h2><span aria-hidden="true">03</span>待处理</h2></div>
+      <div class="desk-inbox">
+        <a href="#comments/pending">文章评论<i data-icon="arrow-up-right"></i><b id="adminPendingCommentCount">—</b></a>
+        <a href="#comments/reports">举报<i data-icon="arrow-up-right"></i><b id="reportCount">—</b></a>
+      </div>
+      <div class="desk-publish" data-phase="idle" id="delivery">
+        <h3><a href="#releases" title="发布记录与核验">发布进度 <i data-icon="arrow-up-right"></i></a></h3>
         <div class="publish-detail">
           <p id="publishState" role="status">暂无本机提交</p>
           <button class="desk-link" id="checkBuild" data-site="https://l3via.cc.cd/" hidden>核对上线版本</button>
         </div>
-      </section>
+      </div>
       <div class="desk-sync">
         <div><button type="button" id="dashboardGhStatus">连接 GitHub</button><small id="dashboardSyncHint" role="status"></small></div>
         <button class="round-action" id="adminRefreshBtn" aria-label="刷新工作台" title="刷新工作台" data-admin-refresh="stats"><i data-icon="refresh-cw"></i></button>
       </div>
-    </div>
-  </div>
-  <div id="recentPosts" hidden>
-    <div class="desk-recent">
-      <h2>近期文章</h2>
-      <div class="desk-filters" role="group" aria-label="近期文章状态">
-        {{ range slice (slice "all" "全部") (slice "published" "已发布") (slice "draft" "草稿") (slice "archive" "仅链接") }}
-        <button data-recent="{{ index . 0 }}" aria-pressed="{{ if eq (index . 0) "all" }}true{{ else }}false{{ end }}">{{ index . 1 }}</button>
-        {{ end }}
+    </section>
+    <section class="desk-tile desk-news" id="deskNews" aria-label="科技快讯"></section>
+    <section class="desk-tile desk-recent">
+      <div class="desk-caption">
+        <h2><span aria-hidden="true">05</span>近期文章</h2>
+        <a class="desk-all" href="#posts">全部文章<i data-icon="arrow-up-right"></i></a>
       </div>
-      <a class="desk-all" href="#posts">全部文章<i data-icon="arrow-up-right"></i></a>
-    </div>
-    <div class="admin-table-wrap"><table class="admin-table post-list"><thead><tr><th>文章标题</th><th>状态</th><th>文章日期</th><th>操作</th></tr></thead><tbody id="adminPostTable"></tbody></table></div>
+      <p id="recentStatus" role="status">正在读取文章…</p>
+      <div id="recentPosts" hidden>
+        <div class="desk-filters" role="group" aria-label="近期文章状态">
+          {{ range slice (slice "all" "全部") (slice "published" "已发布") (slice "draft" "草稿") (slice "archive" "仅链接") }}
+          <button data-recent="{{ index . 0 }}" aria-pressed="{{ if eq (index . 0) "all" }}true{{ else }}false{{ end }}">{{ index . 1 }}</button>
+          {{ end }}
+        </div>
+        <div id="postCalendar"></div>
+        <table class="post-list" aria-label="近期文章"><tbody id="adminPostTable"></tbody></table>
+      </div>
+    </section>
+    <div id="historyRoot"></div>
   </div>
 </section>
