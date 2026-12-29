@@ -31,6 +31,7 @@
   var mcLocAdd = document.getElementById('mcLocAdd');
   var mcLocChip = document.getElementById('mcLocChip');
   var mcLocName = document.getElementById('mcLocName');
+  var mcLocAddress = document.getElementById('mcLocAddress');
   var mcLocRemove = document.getElementById('mcLocRemove');
   var mcLocPanel = document.getElementById('mcLocPanel');
   var mcLocateBtn = document.getElementById('mcLocateBtn');
@@ -38,9 +39,6 @@
   var mcLocSearch = document.getElementById('mcLocSearch');
   var mcLocList = document.getElementById('mcLocList');
   var selectedLocation = null;
-  var locGps = null;
-  var locLocatedOnce = false;
-  var locSearchTimer = null;
   var selectedMedia = [];
   var currentUser = null;
   var currentProfile = null;
@@ -684,20 +682,9 @@
   /* ── 发布地点: Photon / OpenStreetMap (开源地理编码, 支持联想与中文地点) ── */
   var LOC_API = 'https://photon.komoot.io';
   var locSearchRequestId = 0;
-  var LOC_NEARBY_CATEGORIES = [
-    'osm.amenity.cafe', 'osm.amenity.restaurant', 'osm.amenity.place_of_worship',
-    'osm.amenity.library', 'osm.amenity.theatre', 'osm.amenity.cinema',
-    'osm.amenity.university', 'osm.amenity.hospital', 'osm.amenity.bank',
-    'osm.amenity.marketplace', 'osm.amenity.bus_station', 'osm.amenity.pharmacy',
-    'osm.amenity.parking', 'osm.amenity.fuel', 'osm.amenity.school', 'osm.amenity.hotel',
-    'osm.tourism.attraction', 'osm.tourism.hotel', 'osm.tourism.museum',
-    'osm.leisure.park', 'osm.leisure.garden', 'osm.shop.mall', 'osm.shop.supermarket',
-    'osm.railway.station'
-  ].join(',');
-
-  function locRequest(url) {
+  function locRequest(url, timeout) {
     var ctrl = window.AbortController ? new window.AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeout || 8000) : null;
     var options = ctrl ? { signal: ctrl.signal } : {};
     return fetch(url, options).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -727,17 +714,19 @@
   }
 
   function dedupeLocations(items) {
-    var seen = {};
+    var seen = new Map();
     return (items || []).filter(function (it) {
       if (!it || !it.name || !Number.isFinite(Number(it.lat)) || !Number.isFinite(Number(it.lng))) return false;
-      var key = Number(it.lat).toFixed(2) + '|' + Number(it.lng).toFixed(2) + '|' + String(it.name).toLowerCase().replace(/\s+/g, '');
-      if (seen[key]) return false;
-      seen[key] = true;
+      var key = [it.name,it.address].join('|').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+      var matches = seen.get(key) || [];
+      if (matches.some(function (place) { return distanceFrom(it,place) < (it.address ? 50 : 12); })) return false;
+      matches.push(it);
+      seen.set(key,matches);
       return true;
     });
   }
 
-  function photonSearch(q, restrictChina) {
+  function photonSearch(q, restrictChina, locGps) {
     var params = new URLSearchParams();
     params.set('q', q);
     params.set('limit', '10');
@@ -758,12 +747,12 @@
     });
   }
 
-  function locSearch(q) {
+  function locSearch(q, gps) {
     var chinaQuery = hasHan(q);
-    return photonSearch(q, chinaQuery).then(function (items) {
+    return photonSearch(q, chinaQuery, gps).then(function (items) {
       if (items.length || !chinaQuery) return items;
       /* 中国范围内 OSM POI 覆盖有限时，放宽国家过滤，保留可用的匹配项。 */
-      return photonSearch(q, false);
+      return photonSearch(q, false, gps);
     });
   }
 
@@ -771,18 +760,101 @@
     return { features: dedupeLocations(((data && data.features) || []).map(locFromFeature).filter(Boolean)) };
   }
 
+  function distanceFrom(point, origin) {
+    var rad = Math.PI / 180;
+    var x = (point.lng - origin.lng) * Math.cos(origin.lat * rad);
+    return Math.round(Math.hypot(x, point.lat - origin.lat) * 111195);
+  }
+
+  function siteContains(site, point) {
+    // OSM campuses may have a named outline and buildings labelled only “A楼”.
+    var ring = site.geometry;
+    var box = site.bounds;
+    if (!box || point.lat < box.minlat || point.lat > box.maxlat ||
+        point.lon < box.minlon || point.lon > box.maxlon) return false;
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var a = ring[i], b = ring[j];
+      if ((a.lat > point.lat) !== (b.lat > point.lat) &&
+          point.lon < (b.lon - a.lon) * (point.lat - a.lat) / (b.lat - a.lat) + a.lon) inside = !inside;
+    }
+    return inside;
+  }
+
+  function osmName(tags) {
+    return tags['official_name:zh'] || tags['name:zh-Hans'] || tags['name:zh'] || tags.official_name || tags.name;
+  }
+
+  function osmAddress(tags) {
+    var number = tags['addr:housenumber'] || '';
+    var street = tags['addr:street'] || '';
+    if (hasHan(street) && /^\d+$/.test(number)) number += '号';
+    var parts = [tags['addr:province'], tags['addr:city'], tags['addr:district'], tags['addr:suburb'], street, number].filter(Boolean);
+    return tags['addr:full'] || Array.from(new Set(parts)).join(parts.some(hasHan) ? '' : ' ');
+  }
+
+  function nearbyItems(elements, origin) {
+    var sites = elements.filter(function (el) {
+      return el.geometry && el.nodes && el.nodes[0] === el.nodes[el.nodes.length - 1];
+    });
+    var items = elements.map(function (entry) {
+      var box = entry.bounds;
+      var point = entry.center || (box ? {lat:(box.minlat + box.maxlat)/2, lon:(box.minlon + box.maxlon)/2} : entry);
+      var props = entry.tags || {};
+      var site = sites.find(function (s) { return s !== entry && siteContains(s,point); });
+      var parent = site ? osmName(site.tags) : props['addr:housename'];
+      var name = osmName(props);
+      if (parent && name && !name.includes(parent) && !parent.includes(name)) name = parent + ' · ' + name;
+      var item = {
+        name:name, lat:point.lat, lng:point.lon,
+        address:osmAddress(props) || (site && osmAddress(site.tags)),
+        aliases:[props.name, props['name:en'], props.alt_name].filter(Boolean).join(' ')
+      };
+      item.distance = distanceFrom(item,origin);
+      return item;
+    }).filter(function (item) { return item.distance <= 1200; });
+    items.sort(function (a,b) { return a.distance - b.distance; });
+    return dedupeLocations(items);
+  }
+
   function locNearby(lat, lng) {
-    return locRequest(LOC_API + '/api/?limit=8&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) +
-      '&lang=zh&include=' + encodeURIComponent(LOC_NEARBY_CATEGORIES)).then(locFeatureCollection);
+    var tags = 'building|amenity|shop|tourism|office|leisure|public_transport|railway|historic|place|healthcare|sport|craft|landuse|man_made';
+    var query = '[out:json][timeout:10];nwr(around:1200,' + lat.toFixed(4) + ',' + lng.toFixed(4) +
+      ')["name"][~"^(' + tags + ')$"~"."]->.poi;' +
+      'way.poi["amenity"~"^(school|college|university|hospital|kindergarten)$"]->.sites;' +
+      '(.poi; - .sites;);out tags center 1200;.sites out geom 60;';
+    return locRequest('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query), 14000).then(function (data) {
+      if (!Array.isArray(data.elements) || (data.remark && !data.elements.length)) throw new Error('Nearby unavailable');
+      return {features:nearbyItems(data.elements,{lat:lat,lng:lng})};
+    });
+  }
+
+  // Only explicit submissions contact Nominatim. Never send keystrokes or GPS here.
+  var placeQueries = new Map();
+  var lastPlaceRequest = 0;
+  function searchMap(query) {
+    if (placeQueries.has(query)) return placeQueries.get(query);
+    if (Date.now() - lastPlaceRequest < 1100) return Promise.reject(new Error('rate'));
+    lastPlaceRequest = Date.now();
+    var params = new URLSearchParams({format:'jsonv2',limit:'10','accept-language':'zh-CN',q:query});
+    var pending = locRequest('https://nominatim.openstreetmap.org/search?' + params).then(function (data) {
+      return dedupeLocations(data.map(function (item) {
+        var address = item.display_name || '';
+        if (item.name && address.startsWith(item.name + ', ')) address = address.slice(item.name.length + 2);
+        return {name:item.name || item.display_name, address:address, lat:Number(item.lat), lng:Number(item.lon)};
+      }));
+    }).catch(function (error) {
+      placeQueries.delete(query);
+      throw error;
+    });
+    if (placeQueries.size >= 24) placeQueries.delete(placeQueries.keys().next().value);
+    placeQueries.set(query, pending);
+    return pending;
   }
 
   function locReverse(lat, lng) {
     return locRequest(LOC_API + '/reverse?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&lang=zh')
       .then(locFeatureCollection);
-  }
-
-  function setLocStatus(text) {
-    mcLocStatus.textContent = text || '';
   }
 
   function locationListHtml(items, note, query) {
@@ -799,122 +871,213 @@
     return rows.join('');
   }
 
-  function renderLocList(items, note, query) {
-    mcLocList.innerHTML = locationListHtml(items, note, query);
+  var nearbyPlaces = [];
+  var nearbyStatus = '';
+  var nearbyRequest = 0;
+  var nearbyUpdated = 0;
+  var mapQuery = '';
+  var mcLocSubmit = document.getElementById('mcLocSubmit');
+  var placeContent = mcLocPanel.querySelector('.mc-place-content');
+
+  function measureLocations() {
+    if (!mcLocPanel.inert) mcLocPanel.style.setProperty('--places-height', placeContent.offsetHeight + 'px');
+  }
+  new ResizeObserver(measureLocations).observe(placeContent);
+  var selection = mcLocName.parentElement;
+  function measureSelection() {
+    mcLocChip.style.setProperty('--selection-height', Math.max(44,selection.offsetHeight) + 'px');
+  }
+  new ResizeObserver(measureSelection).observe(selection);
+
+  // When the keyboard leaves little room, keep the search and first matches in view.
+  function revealPlaces() {
+    if (mcLocPanel.inert) return;
+    var bottom = mcLocList.getBoundingClientRect().top + Math.min(mcLocList.clientHeight, 96);
+    var overflow = bottom - composer.getBoundingClientRect().bottom + 12;
+    if (overflow > 0) composer.scrollBy({top:overflow,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }
+  mcLocPanel.addEventListener('transitionend', function (event) {
+    if (event.target === mcLocPanel && event.propertyName === 'height') revealPlaces();
+  });
+  window.visualViewport?.addEventListener('resize', function () {
+    if (!mcLocPanel.inert) requestAnimationFrame(revealPlaces);
+  });
+
+  function renderPlaces(items, status, query) {
+    mcLocStatus.textContent = status;
+    mcLocSubmit.disabled = !query;
+    mcLocList.replaceChildren();
+    var results = items.slice(0, 40);
+    if (query) results.push({name:query,custom:true});
+    results.forEach(function (item) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'mlp-item' + (item.custom ? ' mlp-custom' : '');
+      var title = document.createElement('span');
+      title.className = 'mlp-item-main';
+      title.textContent = item.custom ? '使用自定义地点「' + item.name + '」' : item.name;
+      button.append(title);
+      if (item.address && item.address !== item.name) {
+        var address = document.createElement('small');
+        address.textContent = item.address;
+        title.append(address);
+      }
+      if (Number.isFinite(item.distance)) {
+        var distance = document.createElement('small');
+        distance.textContent = item.distance + ' m';
+        button.append(distance);
+      }
+      button.onclick = function () {
+        selectedLocation = {name:item.name, lat:item.lat ?? null, lng:item.lng ?? null};
+        mcLocName.textContent = item.name;
+        mcLocAddress.textContent = item.address || '';
+        measureSelection();
+        mcLocChip.inert = false;
+        closeLocPanel();
+      };
+      if (!item.custom && !Number.isFinite(item.distance)) {
+        var row = document.createElement('div');
+        row.className = 'mc-place-match';
+        var around = document.createElement('button');
+        around.type = 'button';
+        around.append(mcLocateBtn.querySelector('svg').cloneNode(true));
+        around.setAttribute('aria-label','查找' + item.name + '附近的地点');
+        around.onclick = function () {
+          startNearby();
+          fetchNearby(item.lat, item.lng);
+        };
+        row.append(button,around);
+        mcLocList.append(row);
+      } else mcLocList.append(button);
+    });
+    mcLocList.scrollTop = 0;
+    measureLocations();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(revealPlaces);
   }
 
-  function loadNearby() {
-    if (!locGps) return;
-    locNearby(locGps.lat, locGps.lng).then(function (d) {
-      if (!mcLocSearch.value.trim()) {
-        renderLocList(dedupeLocations((d.features || [])), '附近没有地点');
-      }
-    }).catch(function () {
-      renderLocList(null, '附近地点加载失败，可手动搜索');
-    });
+  function matchingPlaces(query) {
+    var key = query.normalize('NFKC').toLowerCase();
+    return query ? nearbyPlaces.filter(function (item) {
+      return [item.name,item.aliases,item.address].join(' ').normalize('NFKC').toLowerCase().includes(key);
+    }) : nearbyPlaces;
+  }
+
+  function filterNearby() {
+    var query = mcLocSearch.value.trim();
+    var results = matchingPlaces(query);
+    renderPlaces(results, query ? '' : nearbyStatus, query);
+  }
+
+  function showNearby(message) {
+    nearbyStatus = message;
+    if (!mapQuery) filterNearby();
+  }
+
+  function startNearby() {
+    ++locSearchRequestId;
+    ++nearbyRequest;
+    mapQuery = '';
+    nearbyPlaces = [];
+    nearbyUpdated = 0;
+    mcLocSearch.value = '';
+  }
+
+  async function fetchNearby(lat, lng) {
+    var id = nearbyRequest;
+    showNearby('正在查找地点…');
+    try {
+      var data = await locNearby(lat,lng);
+      if (id !== nearbyRequest) return;
+      nearbyPlaces = data.features;
+      nearbyUpdated = Date.now();
+      showNearby(nearbyPlaces.length ? '' : '未找到已标注的地点');
+    } catch (error) {
+      if (id === nearbyRequest) showNearby('地点加载失败，可手动搜索');
+    }
   }
 
   function gpsLocate() {
-    if (!window.navigator || !window.navigator.geolocation) {
-      setLocStatus('浏览器不支持定位，请手动搜索');
-      return;
-    }
-    setLocStatus('正在定位…');
-    window.navigator.geolocation.getCurrentPosition(function (pos) {
-      locGps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      locLocatedOnce = true;
-      locReverse(locGps.lat, locGps.lng).then(function (d) {
-        var loc = ((d && d.features && d.features[0])) || null;
-        setLocStatus(loc ? '当前位置：' + loc.name : '已定位（无地点名称）');
-      }).catch(function () {
-        setLocStatus('已定位 ' + locGps.lat.toFixed(4) + ', ' + locGps.lng.toFixed(4));
-      });
-      loadNearby();
-    }, function (err) {
-      locGps = null;
-      setLocStatus(err && err.code === 1 ? '定位被拒绝，可手动搜索' : '定位失败，可手动搜索');
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 });
+    startNearby();
+    var id = nearbyRequest;
+    if (!navigator.geolocation) return showNearby('浏览器不支持定位');
+    showNearby('正在定位…');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      if (id === nearbyRequest) fetchNearby(pos.coords.latitude, pos.coords.longitude);
+    }, function (error) {
+      if (id === nearbyRequest) showNearby(error.code === 1 ? '未授权，可手动搜索' : '定位失败，可手动搜索');
+    }, {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
   }
 
-  function selectLocation(loc) {
-    if (!loc || !loc.name) return;
-    selectedLocation = loc;
-    mcLocName.textContent = loc.name;
-    mcLocChip.hidden = false;
-    mcLocAdd.hidden = true;
-    closeLocPanel();
+  function openLocPanel() {
+    mcLocPanel.inert = false;
+    mcLocAdd.setAttribute('aria-expanded','true');
+    mcLocSearch.value = '';
+    mapQuery = '';
+    if (Date.now() - nearbyUpdated < 300000) filterNearby();
+    else gpsLocate();
+    measureLocations();
+    if (window.matchMedia('(pointer:fine)').matches) mcLocSearch.focus({preventScroll:true});
+    else mcLocAdd.focus({preventScroll:true});
+  }
+
+  function closeLocPanel() {
+    if (mcLocPanel.inert) return;
+    ++nearbyRequest;
+    ++locSearchRequestId;
+    if (mcLocPanel.contains(document.activeElement)) mcLocAdd.focus({preventScroll:true});
+    mcLocPanel.inert = true;
+    mcLocAdd.setAttribute('aria-expanded','false');
   }
 
   function clearLocation() {
     selectedLocation = null;
-    mcLocChip.hidden = true;
-    mcLocAdd.hidden = false;
-  }
-
-  function openLocPanel() {
-    mcLocPanel.hidden = false;
-    if (!locLocatedOnce) gpsLocate();
-    mcLocSearch.focus();
-  }
-
-  function closeLocPanel() {
-    mcLocPanel.hidden = true;
-    /* 清空搜索状态: 下次打开从附近地点重新开始 */
-    mcLocSearch.value = '';
-    mcLocList.innerHTML = '';
+    mcLocChip.inert = true;
   }
 
   function resetLocState() {
-    selectedLocation = null;
-    locGps = null;
-    mcLocChip.hidden = true;
-    mcLocAdd.hidden = false;
-    mcLocPanel.hidden = true;
+    closeLocPanel();
+    clearLocation();
+    mcLocName.textContent = '';
+    mcLocAddress.textContent = '';
+    nearbyStatus = '';
+    nearbyPlaces = [];
+    nearbyUpdated = 0;
+    placeQueries.clear();
     mcLocSearch.value = '';
-    mcLocList.innerHTML = '';
-    setLocStatus('');
+    mcLocList.replaceChildren();
+    mcLocStatus.textContent = '';
   }
 
-  mcLocAdd.addEventListener('click', function () { if (mcLocPanel.hidden) openLocPanel(); else closeLocPanel(); });
-  mcLocRemove.addEventListener('click', function () { clearLocation(); });
-  mcLocateBtn.addEventListener('click', function () { gpsLocate(); });
-  mcLocList.addEventListener('click', function (e) {
-    var item = e.target.closest('.mlp-item');
-    if (!item) return;
-    selectLocation({
-      name: item.dataset.locName,
-      lat: item.dataset.locCustom === '1' ? null : parseFloat(item.dataset.locLat),
-      lng: item.dataset.locCustom === '1' ? null : parseFloat(item.dataset.locLng)
-    });
-  });
+  mcLocAdd.addEventListener('click', function () { if (mcLocPanel.inert) openLocPanel(); else closeLocPanel(); });
+  mcLocRemove.addEventListener('click', clearLocation);
+  mcLocateBtn.addEventListener('click', gpsLocate);
   mcLocSearch.addEventListener('input', function () {
-    clearTimeout(locSearchTimer);
-    var q = this.value.trim();
-    var requestId = ++locSearchRequestId;
-    locSearchTimer = setTimeout(function () {
-      if (!q) {
-        if (locGps) loadNearby();
-        else renderLocList(null, '输入关键词搜索地点');
-        return;
-      }
-      if (q.length < 2) { renderLocList(null, '至少输入两个字再搜索', q); return; }
-      setLocStatus('正在搜索开源地图地点…');
-      locSearch(q).then(function (items) {
-        if (requestId !== locSearchRequestId || mcLocPanel.hidden || mcLocSearch.value.trim() !== q) return;
-        setLocStatus('');
-        renderLocList(items, '未找到相关地点', q);
-      }).catch(function () {
-        if (requestId !== locSearchRequestId || mcLocPanel.hidden || mcLocSearch.value.trim() !== q) return;
-        setLocStatus('搜索失败');
-        renderLocList(null, '地图搜索暂不可用', q);
-      });
-    }, 450);
+    ++locSearchRequestId;
+    mapQuery = '';
+    filterNearby();
   });
-  document.addEventListener('click', function (e) {
-    if (e.target.closest('.mc-loc-panel') || e.target.closest('#mcLocAdd') ||
-        e.target.closest('#mcLocChip') || e.target.closest('.mlp-item')) return;
-    closeLocPanel();
-  }, true);
+  mcLocSearch.form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    var query = mcLocSearch.value.trim();
+    if (!query) return;
+    var id = ++locSearchRequestId;
+    mapQuery = query;
+    mcLocStatus.textContent = '正在搜索…';
+    mcLocSubmit.disabled = true;
+    try {
+      var results = await searchMap(query);
+      if (id !== locSearchRequestId) return;
+      var places = dedupeLocations(matchingPlaces(query).slice(0, 10).concat(results));
+      renderPlaces(places, places.length ? '' : '未找到相关地点', query);
+    } catch (error) {
+      if (id !== locSearchRequestId) return;
+      mapQuery = '';
+      renderPlaces(matchingPlaces(query), error.message === 'rate' ? '请稍后再试' : '地图搜索暂不可用', query);
+    }
+  });
+  composer.addEventListener('click', function (event) {
+    if (!event.composedPath().includes(mcLocPanel) && !event.target.closest('#mcLocAdd, #mcLocChip')) closeLocPanel();
+  });
 
   /* ── 滚轮隔离 (document 捕获, 覆盖发布器+编辑面板所有地点面板):
      ① data-lenis-prevent-wheel 属性 → Lenis 官方放行该区域
@@ -2091,9 +2254,7 @@
       if (cc && (parseInt(cc.textContent, 10) || 0) !== commentCount) cc.textContent = commentCount;
     }
   }
-  var composerAnimation = null;
   var composerOpen = false;
-  var reduceComposerMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function resetComposer() {
     composer.dispatchEvent(new CustomEvent('server-media:editor-closed', {bubbles:true}));
@@ -2105,8 +2266,6 @@
     resetLocState();
   }
 
-  var desktopComposer = window.matchMedia('(min-width:769px)');
-  var inlineFrame = composer.parentElement;
   var mcDialog = document.getElementById('mcDialog');
   var mcClock = document.getElementById('mcClock');
   var clockFormat = new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -2123,96 +2282,35 @@
     clearTimeout(clockTimer);
     composer.hidden = true;
   });
+  mcDialog.addEventListener('cancel', function (event) {
+    if (event.target !== mcDialog || mcLocPanel.inert) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeLocPanel();
+  }, true);
   document.addEventListener('visibilitychange', updateComposerClock);
-  function layoutComposer() {
-    if (composerAnimation) composerAnimation.cancel();
-    composerAnimation = null;
-    inlineFrame.classList.remove('is-animating');
-    shell.dismiss();
-    (desktopComposer.matches ? shell.morph : inlineFrame).append(composer);
-    mcCancelBtn.setAttribute('aria-label',desktopComposer.matches ? '关闭并保留草稿' : '取消');
-    fabEl.setAttribute('aria-controls',desktopComposer.matches ? 'mcDialog' : 'momentsComposer');
-    fabEl.setAttribute('aria-haspopup',desktopComposer.matches ? 'dialog' : 'false');
-    if (composerOpen) {
-      composer.hidden = false;
-      if (desktopComposer.matches) { shell.expand(true); updateComposerClock(); }
-      else mcInput.focus();
-    }
-  }
 
   function showComposer(show, immediate) {
     if (show && !fabEl.classList.contains('is-visible')) return;
-    if (desktopComposer.matches) {
-      if (!show && immediate) {
-        shell.dismiss();
-        resetComposer();
-      } else {
-        if (show === composerOpen) return;
-        if (show) {
-          loginWall.hidden = true;
-          composer.hidden = false;
-        } else closeLocPanel();
-        shell.expand(show);
-        if (show) updateComposerClock();
-      }
-      composerOpen = show;
-      fabEl.setAttribute('aria-expanded', String(show));
-      return;
-    }
-    if (show === composerOpen && !(immediate && composerAnimation)) {
-      if (immediate && !show) resetComposer();
-      return;
-    }
-    var frame = composer.parentElement;
-    var from = frame.getBoundingClientRect().height;
-    if (composerAnimation) {
-      composerAnimation.cancel();
-      if (show && !composerOpen) resetComposer();
-      composerAnimation = null;
+    if (!show && immediate) {
+      shell.dismiss();
+      resetComposer();
+    } else {
+      if (show === composerOpen) return;
+      if (show) {
+        loginWall.hidden = true;
+        composer.hidden = false;
+      } else closeLocPanel();
+      shell.expand(show);
+      if (show) updateComposerClock();
     }
     composerOpen = show;
-    if (fabEl) fabEl.setAttribute('aria-expanded', String(show));
-    if (show) {
-      loginWall.hidden = true;
-      composer.hidden = false;
-    } else if (fabEl && composer.contains(document.activeElement)) {
-      fabEl.focus({preventScroll:true});
-    }
-    composer.inert = !show;
-    var to = show ? frame.getBoundingClientRect().height : 0;
-    function finish() {
-      frame.classList.remove('is-animating');
-      if (!show) {
-        composer.hidden = true;
-        resetComposer();
-      } else if (!immediate) {
-        mcInput.focus({preventScroll:true});
-      }
-    }
-    if (immediate || reduceComposerMotion.matches || !frame.animate || from === to) {
-      finish();
-      return;
-    }
-    frame.classList.add('is-animating');
-    var animation = frame.animate([{height:from + 'px'}, {height:to + 'px'}], {
-      duration: show ? 320 : 260,
-      easing: 'cubic-bezier(.22, 1, .36, 1)',
-      fill: 'forwards'
-    });
-    composerAnimation = animation;
-    animation.onfinish = function () {
-      if (composerAnimation !== animation) return;
-      composerAnimation = null;
-      finish();
-      animation.cancel();
-    };
+    fabEl.setAttribute('aria-expanded', String(show));
   }
 
   function published() {
-    if (desktopComposer.matches) {
-      if (mcDialog.open) shell.morph.style.height = shell.morph.offsetHeight + 'px';
-      resetComposer();
-    }
+    if (mcDialog.open) shell.morph.style.height = shell.morph.offsetHeight + 'px';
+    resetComposer();
     showComposer(false);
   }
 
@@ -3630,7 +3728,7 @@
       }
       if (q.length < 2) { editLocRenderList(panel, null, '至少输入两个字再搜索', q); return; }
       editLocSetStatus(panel, '正在搜索开源地图地点…');
-      locSearch(q).then(function (items) {
+      locSearch(q, st.gps).then(function (items) {
         if (panel.hidden || search.value.trim() !== q) return;
         editLocSetStatus(panel, '');
         editLocRenderList(panel, items, '未找到相关地点', q);
@@ -3859,50 +3957,8 @@
       .subscribe();
   }
 
-  /* ── 发动态悬浮按键: 滚动弹性回弹动效 (复用文章页目录悬浮面板 rAF lerp 模式)
-     作者登录后显示; 点击 → 平滑滚回顶部 + 发送框显现 + 聚焦 */
   var fabEl = document.getElementById('momentsFab');
-  if (fabEl) {
-    layoutComposer();
-    desktopComposer.addEventListener('change', layoutComposer);
-    var fabCur = 0, fabTarget = 0, fabLastY = window.scrollY, fabRaf = null;
-    function fabFrame() {
-      fabCur += (fabTarget - fabCur) * 0.16;
-      fabTarget *= 0.86;
-      fabEl.style.transform = 'translateY(' + fabCur + 'px)';
-      if (Math.abs(fabCur) < 0.1 && Math.abs(fabTarget) < 0.1 && Math.abs(window.scrollY - fabLastY) < 0.5) {
-        fabEl.style.transform = '';
-        fabRaf = null;
-        return;
-      }
-      fabRaf = requestAnimationFrame(fabFrame);
-    }
-    function fabKick() {
-      if (desktopComposer.matches || reduceComposerMotion.matches) return;
-      var dy = window.scrollY - fabLastY;
-      fabLastY = window.scrollY;
-      var speed = Math.max(-1, Math.min(1, dy / 10));
-      fabTarget = Math.max(-18, Math.min(18, speed * 18));
-      if (!fabRaf) fabRaf = requestAnimationFrame(fabFrame);
-    }
-    window.addEventListener('scroll', fabKick, { passive: true });
-    fabEl.addEventListener('click', function () {
-      if (!fabEl.classList.contains('is-visible')) return;
-      if (composerOpen) {
-        showComposer(false);
-        return;
-      }
-      if (desktopComposer.matches) return showComposer(true);
-      if (reduceComposerMotion.matches) {
-        window.scrollTo(0, 0);
-      } else if (window.__lenis && typeof window.__lenis.scrollTo === 'function') {
-        window.__lenis.scrollTo(0, { duration: .45 });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      showComposer(true);
-    });
-  }
+  if (fabEl) fabEl.addEventListener('click', function () { showComposer(true); });
 
   function whenAuthReady(cb) {
     if (window.Auth) { cb(); return; }

@@ -53,35 +53,11 @@
   </div>
 </div>
 
-<div class="mobile-menu-layer" id="mobileMenuLayer" data-fab-storage="blog-mobile-menu-dock">
-  {{- /* Restore the dock before parsing the button so it never flashes at the default position. */}}
-  <script>
-    (function () {
-      var layer = document.currentScript.parentElement;
-      var key = layer.dataset.fabStorage;
-      function readDock(storage) {
-        var dock = JSON.parse(storage.getItem(key));
-        return dock && (dock.edge === 'left' || dock.edge === 'right') && Number.isFinite(dock.y) ? dock : null;
-      }
-      var dock;
-      try { dock = readDock(localStorage); } catch (_) { /* Storage is optional. */ }
-      if (!dock) {
-        try { dock = readDock(sessionStorage); } catch (_) { /* Previous versions used session storage. */ }
-        if (dock) {
-          try { localStorage.setItem(key, JSON.stringify(dock)); } catch (_) { /* Keep using session storage. */ }
-        }
-      }
-      if (dock) {
-        layer.dataset.fabEdge = dock.edge;
-        layer.style.setProperty('--fab-y-ratio', Math.max(0, Math.min(1, dock.y)));
-      }
-    }());
-  </script>
-  <button type="button" class="mobile-menu-fab" id="mobileMenuToggle" aria-haspopup="dialog" aria-controls="mobileDrawer" aria-expanded="false">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false">
-      <path d="M4 8h16"/><path d="M4 16h16"/>
+<div class="mobile-menu-layer" id="mobileMenuLayer">
+  <button type="button" class="mobile-menu-fab" id="mobileMenuToggle" aria-haspopup="dialog" aria-controls="mobileDrawer" aria-expanded="false" aria-label="展开侧边索引">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false">
+      <path d="m5 5 14 14M5 19 19 5"/>
     </svg>
-    <span class="mobile-menu-label-open">菜单</span><span class="mobile-menu-label-close">收起</span>
   </button>
   <div class="drawer-mask" id="drawerMask" hidden aria-hidden="true"></div>
   <aside class="drawer" id="mobileDrawer" hidden role="dialog" aria-modal="true" aria-label="主导航" aria-hidden="true" inert data-component="side-nav">

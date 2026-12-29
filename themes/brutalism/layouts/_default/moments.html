@@ -8,46 +8,49 @@
 
   <div class="moments-wrap" data-reveal>
     <dialog id="mcDialog" class="post-dialog" aria-label="发布动态" data-lenis-prevent>
-      <div class="note-morph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>
-    </dialog>
-    <div class="moments-composer-motion">
-    <div class="moments-composer post-body" id="momentsComposer" hidden>
-      <div class="mc-head">
-        <span class="mono mc-label">[ NEW MOMENT ]</span>
-        <button type="button" class="btn" id="mcCancelBtn"><span>取消</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-        <time id="mcClock" aria-label="当前本地时间"></time>
-      </div>
-      <span class="mc-author" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><img id="mcAvatar" alt=""></span>
-      <textarea id="mcInput" rows="3" maxlength="2000" placeholder="分享此刻…（支持 Markdown）" aria-label="动态内容"></textarea>
-      <div class="mc-media-list" id="mcMediaList"></div>
-      <div data-server-media-slot></div>
-      <div class="mc-actions">
-        <div class="mc-loc" id="mcLocBar">
-          <button type="button" class="btn mc-loc-add" id="mcLocAdd" aria-label="添加地点" title="添加地点" style="font-size:12px;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>📍 添加地点</span></button>
-          <span class="mc-loc-chip" id="mcLocChip" hidden>
-            <span class="mc-loc-dot">📍</span>
-            <b id="mcLocName"></b>
-            <button type="button" class="mc-loc-remove" id="mcLocRemove" aria-label="移除地点">✕</button>
-          </span>
-          <div class="mc-loc-panel" id="mcLocPanel" data-lenis-prevent-wheel hidden>
-            <div class="mlp-row">
-              <button type="button" class="mlp-locate" id="mcLocateBtn">◎ 使用当前位置</button>
-              <span class="mlp-status mono" id="mcLocStatus"></span>
-            </div>
-            {{ partial "galaxy-search.html" (dict "id" "mcLocSearch" "label" "搜索地点" "placeholder" "搜索城市、街道或地点…") }}
-            <div class="mlp-list" id="mcLocList"></div>
-            <div class="mlp-attr mono">地点数据 © OpenStreetMap</div>
+      <div class="note-morph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <div class="moments-composer post-body" id="momentsComposer" hidden>
+          <div class="mc-head">
+            <button type="button" class="btn" id="mcCancelBtn" aria-label="关闭并保留草稿"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            <time id="mcClock" aria-label="当前本地时间"></time>
           </div>
+          <span class="mc-author" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><img id="mcAvatar" alt=""></span>
+          <textarea id="mcInput" rows="3" maxlength="2000" placeholder="分享此刻…（支持 Markdown）" aria-label="动态内容"></textarea>
+          <div class="mc-media-list" id="mcMediaList"></div>
+          <div data-server-media-slot></div>
+          <div class="mc-actions">
+            <div class="mc-loc" id="mcLocBar">
+              <button type="button" class="btn mc-loc-add" id="mcLocAdd" aria-label="添加地点" title="添加地点" aria-expanded="false" aria-controls="mcLocPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></button>
+            </div>
+            {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<button type="button" class="btn" id="mcChooseFiles" aria-describedby="mcPublicMediaHint" aria-label="添加图片或视频" title="添加图片或视频"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-4-4a2 2 0 0 0-3 0L5 20"/></svg></button><input type="file" id="mcFileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,.heic,.heif" multiple hidden>{{ else }}<label class="btn" style="cursor:pointer;">+ 添加图片 / 视频<input type="file" id="mcFileInput" accept="image/*,video/*" multiple hidden></label>{{ end }}
+            <span class="mc-audience"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>公开动态</span>
+            <button type="button" class="btn btn-primary" id="mcPublishBtn">发布</button>
+          </div>
+          <div id="mcLocChip" inert>
+            <div><b id="mcLocName"></b><span id="mcLocAddress"></span></div>
+            <button type="button" id="mcLocRemove" aria-label="移除地点"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          </div>
+          <section id="mcLocPanel" aria-label="选择地点" inert>
+            <div class="mc-place-content">
+              <form class="mc-place-query" role="search">
+                <button type="button" id="mcLocateBtn" aria-label="使用当前位置" title="重新定位">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+                </button>
+                <input id="mcLocSearch" type="search" aria-label="搜索地点" placeholder="搜索建筑、街道或地点" autocomplete="off" maxlength="120">
+                <button id="mcLocSubmit" type="submit">搜索</button>
+              </form>
+              <div id="mcLocStatus" role="status"></div>
+              <div class="mc-place-results">
+                <div id="mcLocList" data-scroll-region data-lenis-prevent-wheel></div>
+              </div>
+              <a class="mc-place-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+            </div>
+          </section>
+          <p class="hint" id="mcPublicMediaHint" hidden>发布后附件公开可见。原件直传可能保留拍摄信息 · 单文件 25 MiB。</p>
+          <p class="auth-error" id="mcError" role="alert" hidden></p>
         </div>
-        {{ if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}<button type="button" class="btn" id="mcChooseFiles" aria-describedby="mcPublicMediaHint" aria-label="添加图片或视频" title="添加图片或视频"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-4-4a2 2 0 0 0-3 0L5 20"/></svg><span>添加图片或视频</span></button><input type="file" id="mcFileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,.heic,.heif" multiple hidden>{{ else }}<label class="btn" style="cursor:pointer;">+ 添加图片 / 视频<input type="file" id="mcFileInput" accept="image/*,video/*" multiple hidden></label>{{ end }}
-        <span class="mc-audience"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>公开动态</span>
-        <button type="button" class="btn btn-primary" id="mcPublishBtn">发布</button>
       </div>
-      <p class="hint" id="mcPublicMediaHint" hidden>发布后附件公开可见。原件直传可能保留拍摄信息 · 单文件 25 MiB。</p>
-      <p class="auth-error" id="mcError" role="alert" hidden></p>
-    </div>
-
-    </div>
+    </dialog>
 
     <div class="moments-login-wall" id="momentsLoginWall" hidden>
       <button type="button" class="comments-button comments-button-primary" data-moment-login aria-label="登录后发布动态">登录</button>
@@ -73,8 +76,7 @@
   </div>
 </section>
 
-<!-- 发动态悬浮按键 (滚动弹性回弹动效复用文章目录悬浮面板) -->
-<button type="button" class="moments-fab" id="momentsFab" aria-label="发动态" aria-controls="momentsComposer" aria-expanded="false">
+<button type="button" class="moments-fab" id="momentsFab" aria-label="发动态" aria-haspopup="dialog" aria-controls="mcDialog" aria-expanded="false">
   <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 </button>
 {{- end }}

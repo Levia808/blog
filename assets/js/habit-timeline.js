@@ -4,7 +4,6 @@ function habitTimeline({dateKey, midnight, arrive, reset}) {
   const form = $('note-form'), input = $('note-input'), text = $('note-text'), error = $('note-error');
   const feed = $('day-feed'), preview = $('note-previews'), photo = $('note-photo');
   const dialog = $('note-dialog'), submit = $('note-submit');
-  const desktop = matchMedia('(min-width: 769px)');
   const drafts = new Map(), urls = new Set();
   const time = new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const bucket = () => window.blogSupabase.storage.from('habit-photos');
@@ -14,19 +13,11 @@ function habitTimeline({dateKey, midnight, arrive, reset}) {
   const {morph,dismiss,expand} = window.createComposerDialog(dialog,form,text,open=>{
     if (active && owner) expand(open);
   });
-  function layout() {
-    dismiss();
-    (desktop.matches ? morph : $('day-panel')).append(form);
-    text.placeholder = desktop.matches ? '写下此刻…' : '写下此刻… 仅自己可见';
-    text.enterKeyHint = desktop.matches ? 'enter' : 'send';
-  }
-  layout();
-  desktop.addEventListener('change',layout);
   $('note-open').onclick = () => expand(true);
   $('note-close').onclick = () => expand(false);
   text.onkeydown = event => {
     if (event.key!=='Enter' || event.isComposing || event.keyCode===229) return;
-    if (desktop.matches && !event.ctrlKey && !event.metaKey) return;
+    if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     if (!submit.disabled) form.requestSubmit();
   };
@@ -90,7 +81,6 @@ function habitTimeline({dateKey, midnight, arrive, reset}) {
     else drafts.delete(dateKey(date));
   }
   text.oninput = changed;
-  text.onfocus = () => !desktop.matches && form.scrollIntoView({block:'nearest',inline:'nearest'});
   input.oncancel = () => text.focus({preventScroll:true});
   $('note-pick').onclick = () => input.click();
   input.onchange = () => {

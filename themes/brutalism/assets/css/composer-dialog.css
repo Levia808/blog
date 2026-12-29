@@ -1,66 +1,78 @@
-@media (min-width:769px) {
-  html:has(.post-dialog) { --fab-offset: 32px; scrollbar-gutter: stable; }
-  html:has(.post-dialog[open]) { overflow: hidden; }
-  .post-dialog {
-    --top: min(17dvh, 184px);
-    --paper: var(--swiss-surface);
-    position: fixed;
-    inset: var(--top) 0 auto;
-    width: min(620px, 90vw);
-    margin: 0 auto;
-    padding: 0;
-    color: inherit;
-    background: transparent;
-    border: 0;
-    overflow: visible;
-    outline: none;
-  }
-  [data-theme="dark"] .post-dialog { --paper: #151515; }
-  .post-dialog::backdrop {
-    background: rgb(0 0 0 / .28);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    opacity: 0;
-  }
-  .post-dialog.expanded::backdrop { opacity: 1; }
-  .note-morph {
-    position: relative;
-    transform: translate(calc(50vw - var(--fab-offset) - 28px), calc(100dvh - var(--top) - var(--fab-offset) - 28px - 50%));
-    clip-path: inset(calc(50% - 28px) round 28px);
-    background: var(--swiss-ink);
-    border-radius: 24px;
-  }
-  .note-morph > svg {
-    position: absolute;
-    top: 50%; left: 50%;
-    transform: translate(-50%,-50%);
-    color: var(--swiss-bg);
-    pointer-events: none;
-  }
-  .post-dialog.expanded .note-morph {
-    transform: translate(0px,0px);
-    clip-path: inset(0px round 24px);
-    background: var(--paper);
-  }
-  .post-dialog.expanded .note-morph > svg { opacity: 0; }
-  .post-dialog :is(#note-form,#momentsComposer) {
-    background: transparent;
-    display: grid;
-    grid-template-columns: 42px minmax(0,1fr);
-    column-gap: 13px;
-    align-items: start;
-    margin: 0;
-    padding: 14px 24px 22px;
-    max-height: calc(100dvh - var(--top) - 24px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-radius: inherit;
-    border: 1px solid var(--swiss-line);
-    opacity: 0;
-  }
-  .post-dialog.expanded :is(#note-form,#momentsComposer) { opacity: 1; }
+/* Loaded only on the tracker and moments pages. */
+#main {
+  --fab-right: 32px;
+  --fab-bottom: 32px;
+  --fab-radius: 28px;
 }
-@media (min-width:769px) and (prefers-reduced-motion:no-preference) {
+#note-open, #momentsFab {
+  right: var(--fab-right);
+  bottom: var(--fab-bottom);
+  width: calc(2 * var(--fab-radius));
+  height: calc(2 * var(--fab-radius));
+}
+html, .post-dialog :is(.post-body, textarea, #mcLocList) { scrollbar-width: none; }
+html::-webkit-scrollbar, .post-dialog :is(.post-body, textarea, #mcLocList)::-webkit-scrollbar { display: none; }
+.note-morph > .site-scroll-indicator { position: absolute; top: 12px; bottom: 12px; }
+html:has(.post-dialog[open]) { overflow: hidden; }
+.post-dialog {
+  --top: min(17dvh, 184px);
+  --paper: var(--swiss-surface);
+  position: fixed;
+  inset: var(--top) 0 auto;
+  width: min(620px, 90vw);
+  margin: 0 auto;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+  outline: none;
+}
+[data-theme="dark"] .post-dialog { --paper: #151515; }
+.post-dialog::backdrop {
+  background: rgb(0 0 0 / .28);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  opacity: 0;
+}
+.post-dialog.expanded::backdrop { opacity: 1; }
+.note-morph {
+  position: relative;
+  transform: translate(calc(50vw - var(--fab-right) - var(--fab-radius)), calc(100dvh - var(--top) - var(--fab-bottom) - var(--fab-radius) - 50%));
+  clip-path: inset(calc(50% - var(--fab-radius)) round var(--fab-radius));
+  background: var(--swiss-ink);
+  border-radius: 24px;
+}
+.note-morph > svg {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  color: var(--swiss-bg);
+  pointer-events: none;
+}
+.post-dialog.expanded .note-morph {
+  transform: translate(0px,0px);
+  clip-path: inset(0px round 24px);
+  background: var(--paper);
+}
+.post-dialog.expanded .note-morph > svg { opacity: 0; }
+.post-dialog :is(#note-form,#momentsComposer) {
+  background: transparent;
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr);
+  column-gap: 13px;
+  align-items: start;
+  margin: 0;
+  padding: 14px 24px 22px;
+  max-height: calc(100dvh - var(--top) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+  border: 1px solid var(--swiss-line);
+  opacity: 0;
+}
+.post-dialog.expanded :is(#note-form,#momentsComposer) { opacity: 1; }
+@media (prefers-reduced-motion:no-preference) {
   .post-dialog::backdrop { transition: opacity 240ms ease-out; }
   .note-morph {
     transition: transform 320ms cubic-bezier(.4,0,.3,1), clip-path 320ms cubic-bezier(.4,0,.3,1),
@@ -76,60 +88,153 @@
   .post-dialog.expanded .post-body { transition: opacity 180ms ease-out 115ms; }
 }
 
-/* Moments keeps its inline controls on phones. */
-#mcClock, .mc-author, .mc-audience, #mcCancelBtn svg, #mcChooseFiles svg, #mcLocAdd svg { display: none; }
-@media (min-width:769px) {
-  #momentsFab {
-    right: var(--fab-offset); bottom: var(--fab-offset); width: 56px; height: 56px;
-    background: var(--swiss-ink); color: var(--swiss-bg); box-shadow: 0 5px 20px rgb(0 0 0 / .2);
+#momentsFab {
+  background: var(--swiss-ink); color: var(--swiss-bg); box-shadow: 0 5px 20px rgb(0 0 0 / .2);
+}
+#momentsFab:hover { background: color-mix(in srgb,var(--swiss-ink) 88%,var(--swiss-surface)); }
+#momentsFab svg, #mcDialog .note-morph > svg { width: 27px; height: 27px; }
+body:has(#mcDialog[open]) #momentsFab { visibility: hidden; }
+#mcDialog { color: var(--swiss-ink); font: 500 14px/1.45 var(--font-sans); }
+#mcDialog #momentsComposer { row-gap: 0; box-shadow: none; }
+#mcDialog .mc-head, #mcDialog .mc-actions, #mcDialog p, #mcDialog [data-server-media-slot] { grid-column: 1/-1; }
+#mcDialog .mc-head { margin: 0 2px 10px -9px; }
+#mcDialog :is(#mcCancelBtn,#mcChooseFiles,#mcLocAdd) {
+  min-width: 38px; min-height: 38px; padding: 0; border-radius: 50%;
+  background: transparent; color: inherit; border: 0; box-shadow: none;
+}
+#mcDialog :is(#mcCancelBtn,#mcChooseFiles,#mcLocAdd):hover { background: var(--swiss-moss-veil); }
+#mcDialog :is(#mcCancelBtn,#mcChooseFiles,#mcLocAdd,.mc-author,.mc-audience) svg {
+  display: block; width: 22px; height: 22px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+#mcDialog #mcClock { display: block; color: var(--swiss-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#mcDialog .mc-audience {
+  display: flex; align-items: center; gap: 6px; margin-left: 8px; padding-left: 16px;
+  border-left: 1px solid var(--swiss-line-strong); font-size: 13px; color: var(--swiss-muted);
+}
+#mcDialog .mc-audience svg { width: 16px; height: 16px; }
+#mcDialog .mc-author {
+  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; position: relative;
+  overflow: hidden; background: var(--swiss-soft); color: var(--swiss-muted);
+}
+#mcAvatar { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
+#mcAvatar:not([src]) { display: none; }
+#mcDialog #mcInput {
+  resize: none; min-width: 0; width: 100%; height: 68px; min-height: 68px; max-height: 30dvh;
+  font: 400 18px/1.5 var(--font-sans); padding: 7px 0; background: none; border: 0; box-shadow: none; outline: 0;
+}
+#mcDialog #mcInput::placeholder { color: var(--swiss-muted); }
+@supports (field-sizing: content) { #mcDialog #mcInput { field-sizing: content; height: auto; } }
+#mcDialog #mcMediaList { grid-column: 2; margin: 0; }
+#mcDialog .mc-media-item { width: 76px; height: 76px; border-radius: 6px; }
+#mcDialog .mm-remove { color: white; width: 28px; height: 28px; font-size: 19px; }
+#mcDialog .mc-actions { margin: 6px 0 0 -8px; flex-wrap: wrap; justify-content: start; gap: 5px; }
+#mcDialog #mcChooseFiles { order: -1; }
+#mcDialog #mcPublishBtn {
+  margin-left: auto; min-height: 38px; padding: 0 22px; border-radius: 999px; border: 0;
+  font: 620 15px var(--font-sans); background: var(--swiss-ink); color: var(--swiss-bg);
+}
+#mcDialog #mcLocBar { display: contents; }
+#mcDialog :is(#mcPublicMediaHint,#mcError) { margin: 10px 0 0; font-size: 13px; }
+#mcDialog button:focus-visible { outline: 2px solid var(--swiss-ink); outline-offset: 2px; }
+
+@media (max-width:768px) {
+  #main {
+    --fab-radius: 24px;
+    --fab-bottom: calc(15px + env(safe-area-inset-bottom));
+    --fab-right: calc(16px + env(safe-area-inset-right));
   }
-  #momentsFab:hover { background: color-mix(in srgb,var(--swiss-ink) 88%,var(--swiss-surface)); }
-  #momentsFab svg, #mcDialog .note-morph > svg { width: 27px; height: 27px; }
-  body:has(#mcDialog[open]) #momentsFab { visibility: hidden; }
-  #mcDialog { color: var(--swiss-ink); font: 500 14px/1.45 var(--font-sans); }
-  #mcDialog #momentsComposer { row-gap: 0; box-shadow: none; }
-  #mcDialog .mc-head, #mcDialog .mc-actions, #mcDialog p, #mcDialog [data-server-media-slot] { grid-column: 1/-1; }
-  #mcDialog .mc-head { margin: 0 2px 10px -9px; }
-  #mcDialog .mc-label, #mcDialog :is(#mcCancelBtn,#mcChooseFiles,#mcLocAdd) span { display: none; }
-  #mcDialog :is(#mcCancelBtn,#mcChooseFiles,#mcLocAdd) {
-    min-width: 38px; min-height: 38px; padding: 0; border-radius: 50%;
-    background: transparent; color: inherit; border: 0; box-shadow: none;
+  .post-dialog {
+    --top: max(12px, env(safe-area-inset-top), calc(var(--visible-height, 100dvh) * .12));
+    width: min(620px, 100vw - 24px);
+    max-width: none;
   }
-  #mcDialog :is(#mcCancelBtn,#mcChooseFiles,#mcLocAdd):hover { background: var(--swiss-moss-veil); }
-  #mcDialog :is(#mcCancelBtn,#mcChooseFiles,#mcLocAdd,.mc-author,.mc-audience) svg {
-    display: block; width: 22px; height: 22px; fill: none; stroke: currentColor;
-    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  .post-dialog :is(#note-form,#momentsComposer) {
+    padding: 8px 16px 14px;
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 10px;
+    max-height: calc(var(--visible-height, 100dvh) - var(--top) - 12px);
   }
-  #mcDialog #mcClock { display: block; color: var(--swiss-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-  #mcDialog .mc-audience {
-    display: flex; align-items: center; gap: 6px; margin-left: 8px; padding-left: 16px;
-    border-left: 1px solid var(--swiss-line-strong); font-size: 13px; color: var(--swiss-muted);
-  }
-  #mcDialog .mc-audience svg { width: 16px; height: 16px; }
-  #mcDialog .mc-author {
-    display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; position: relative;
-    overflow: hidden; background: var(--swiss-soft); color: var(--swiss-muted);
-  }
-  #mcAvatar { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
-  #mcAvatar:not([src]) { display: none; }
-  #mcDialog #mcInput {
-    resize: none; min-width: 0; width: 100%; height: 68px; min-height: 68px; max-height: 30dvh;
-    font: 400 18px/1.5 var(--font-sans); padding: 7px 0; background: none; border: 0; box-shadow: none; outline: 0;
-  }
-  #mcDialog #mcInput::placeholder { color: var(--swiss-muted); }
-  @supports (field-sizing: content) { #mcDialog #mcInput { field-sizing: content; height: auto; } }
-  #mcDialog #mcMediaList { grid-column: 2; margin: 0; }
-  #mcDialog .mc-media-item { width: 76px; height: 76px; border-radius: 6px; }
-  #mcDialog .mm-remove { color: white; width: 28px; height: 28px; font-size: 19px; }
-  #mcDialog .mc-actions { margin: 6px 0 0 -8px; flex-wrap: wrap; justify-content: start; gap: 5px; }
-  #mcDialog #mcChooseFiles { order: -1; }
-  #mcDialog #mcPublishBtn {
-    margin-left: auto; min-height: 38px; padding: 0 22px; border-radius: 19px; border: 0;
-    font: 620 15px var(--font-sans); background: var(--swiss-ink); color: var(--swiss-bg);
-  }
-  #mcDialog #mcLocBar { display: contents; }
-  #mcDialog #mcLocPanel { order: 2; position: static; flex-basis: 100%; box-shadow: none; margin-top: 8px; }
-  #mcDialog #mcLocChip, #mcDialog #mcLocName { max-width: 268px; overflow-wrap: anywhere; color: var(--swiss-ink); }
-  #mcDialog :is(#mcPublicMediaHint,#mcError) { margin: 10px 0 0; font-size: 13px; }
-  #mcDialog button:focus-visible { outline: 2px solid var(--swiss-ink); outline-offset: 2px; }
+  #note-dialog .note-identity, #mcDialog .mc-author { width: 36px; height: 36px; }
+  #note-dialog .note-top, #mcDialog .mc-head { margin-bottom: 6px; }
+  #note-dialog .post-body #note-text, #mcDialog #mcInput { font-size: 16px; padding-top: 6px; }
+  #note-dialog .post-body #note-submit, #mcDialog #mcPublishBtn { min-height: 44px; padding-inline: 18px; }
+  #note-dialog #note-previews .mc-media-item, #mcDialog .mc-media-item { width: 64px; height: 64px; }
+  #mcDialog :is(#mcCancelBtn,#mcChooseFiles,#mcLocAdd) { width: 44px; min-height: 44px; }
+  #mcDialog .mc-actions { gap: 0; }
+  #mcDialog .mc-audience { margin-left: 2px; padding-left: 10px; }
+}
+
+/* Location is part of the composer, with one continuous surface. */
+#mcDialog:has(#mcLocPanel:not([inert])) { width: min(700px, 100vw - 16px); }
+#mcDialog #mcLocAdd[aria-expanded="true"] { background: var(--swiss-moss-veil); }
+#mcLocChip, #mcLocPanel { grid-column: 1/-1; min-width: 0; }
+#mcLocChip {
+  display: flex; align-items: center; gap: 6px; color: var(--swiss-muted);
+  font-size: 13px; line-height: 1.4; overflow-wrap: anywhere;
+}
+#mcLocChip { height: var(--selection-height, 44px); overflow: clip; }
+#mcLocChip > div { flex: 1; min-width: 0; padding-block: 8px; }
+#mcLocAddress { display: block; font-size: 12px; }
+#mcLocChip[inert] { height: 0; opacity: 0; }
+#mcLocName { font-weight: 500; color: var(--swiss-ink); }
+#mcLocPanel {
+  overflow: clip;
+  height: var(--places-height, 0px);
+  opacity: 1;
+}
+#mcLocPanel[inert] { height: 0; opacity: 0; }
+.mc-place-content { padding-top: 10px; }
+.mc-place-query { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--swiss-line); }
+#mcLocSearch {
+  flex: 1; min-width: 0; padding: 0; min-height: 50px; color: inherit; background: none;
+  border: 0; border-radius: 0; box-shadow: none; font: 400 16px var(--font-sans);
+}
+#mcLocSearch::placeholder { color: var(--swiss-muted); }
+#mcLocSearch:focus-visible { outline: none; }
+.mc-place-query:focus-within { border-color: var(--swiss-muted); }
+#mcLocPanel button, #mcLocRemove {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; background: transparent; border: 0; border-radius: 0;
+  font: inherit; color: inherit; cursor: pointer; padding: 0;
+}
+#mcLocPanel button:focus-visible, #mcLocRemove:focus-visible { outline-offset: -2px; }
+#mcLocPanel button:disabled { color: var(--swiss-muted); cursor: default; }
+#mcLocSubmit, #mcLocRemove, #mcLocateBtn { min-width: 44px; }
+#mcLocChip svg, #mcLocPanel svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linejoin: round; stroke-linecap: round;
+}
+#mcLocateBtn { margin-left: -11px; }
+#mcLocStatus:not(:empty) { padding: 8px 0; color: var(--swiss-muted); font-size: 13px; }
+.mc-place-results { position: relative; }
+.mc-place-results > .site-scroll-indicator {
+  position: absolute; inset: 5px 0 5px auto; width: 3px; z-index: 1;
+}
+.mc-place-results > .site-scroll-indicator::after {
+  background: color-mix(in srgb, var(--swiss-ink) 40%, transparent);
+  transition: none;
+}
+#mcLocList {
+  max-height: clamp(100px, calc(var(--visible-height, 100dvh) * .32), 280px);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+#mcLocPanel .mlp-item {
+  width: 100%; justify-content: start; padding: 9px 10px 9px 2px;
+  border-top: 1px solid var(--swiss-line); line-height: 1.45;
+}
+#mcLocPanel .mlp-item-main { display: grid; white-space: normal; overflow-wrap: anywhere; }
+#mcLocPanel .mlp-item small, #mcLocPanel .mlp-custom, .mc-place-credit {
+  font-size: 12px; color: var(--swiss-muted);
+}
+#mcLocPanel .mlp-item small { font-variant-numeric: tabular-nums; }
+.mc-place-match { display: flex; align-items: center; border-top: 1px solid var(--swiss-line); }
+#mcLocPanel .mc-place-match .mlp-item { border: 0; min-width: 0; }
+#mcLocPanel .mc-place-match > button:last-child { min-width: 44px; color: var(--swiss-muted); }
+#mcLocPanel .mlp-item:hover { background: var(--swiss-moss-veil); }
+.mc-place-credit { display: block; text-align: right; margin-top: 8px; font-size: 11px; }
+@media (prefers-reduced-motion:no-preference) {
+  #mcDialog[open].expanded { transition: width 320ms cubic-bezier(.2,.75,.2,1); }
+  #mcLocChip, #mcLocPanel { transition: height 320ms cubic-bezier(.2,.75,.2,1), opacity 180ms ease-out 60ms; }
+  #mcLocChip[inert], #mcLocPanel[inert] { transition: height 240ms cubic-bezier(.4,0,.3,1), opacity 120ms ease-out; }
 }

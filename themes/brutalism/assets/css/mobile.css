@@ -111,9 +111,8 @@
   }
   #mobileDrawer::before { content: none; }
   #mobileDrawer .drawer-head { min-height: 44px; padding: 0; border: 0; }
-  #mobileDrawer .drawer-logo { margin: 0; color: var(--swiss-ink); font: 650 18px/1.2 var(--font-body); }
+  #mobileDrawer .drawer-logo { margin: 0; color: var(--swiss-ink); font: 650 18px/1.2 var(--font-sans); }
   #mobileDrawer .drawer-close { width: 44px; height: 44px; border: 0; }
-  #mobileDrawer .drawer-menu,
   #mobileDrawer .drawer-user {
     flex: none;
     gap: 0;
@@ -121,20 +120,12 @@
     background: transparent;
   }
   #mobileDrawer .drawer-user { margin-top: 8px; border-top: 1px solid var(--swiss-line); }
-  #mobileDrawer .drawer-menu { overflow: visible; }
-  #mobileDrawer .drawer-menu a,
   #mobileDrawer .drawer-user :is(a, button) {
     min-height: 44px;
     padding-inline: 4px;
     color: var(--swiss-text);
     background: transparent;
-    font: 500 15px/1.4 var(--font-body);
-  }
-  #mobileDrawer .drawer-menu [aria-current] {
-    color: var(--swiss-ink);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    font-weight: 650;
+    font: 500 15px/1.4 var(--font-sans);
   }
   #mobileDrawer :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
@@ -170,10 +161,6 @@
   .site-main .moments-list .moment-comment-input button { min-height: 44px; }
   .site-main .moments-page .list-header::after { content: none; }
   .site-main .moments-wrap .moments-login-wall { padding-block: 0 4px; }
-  /* Leave the full 44px menu hit area available when both buttons are on the right. */
-  .mobile-menu-layer[data-fab-edge="right"] ~ #main .moments-fab {
-    right: calc(50px + env(safe-area-inset-right));
-  }
   .site-main .moments-composer > #mcInput { font-size: 16px; }
 
   /* Retain authored covers and the archive jump index; remove card framing. */
@@ -258,38 +245,8 @@
   .site-main .search-results .sr-item:hover:not(.is-key-selected) { background: transparent; }
 }
 
-/* The mobile website and installed PWA use the same fan and docked handle. */
+/* The handle and the page index share a center, 60% along the available travel. */
 @media (max-width: 768px) {
-  .mobile-menu-layer {
-    --fan-bottom: max(14px, calc(env(safe-area-inset-bottom) + 8px));
-    --fan-pivot: calc(var(--fan-bottom) + 24px);
-    --fan-x-radius: min(40vw, 174px, calc(50vw - max(env(safe-area-inset-left), env(safe-area-inset-right)) - 28px));
-    --fan-y-radius: min(max(var(--fan-x-radius), 126px), 40dvh);
-    --fan-time: 340ms;
-    --fan-ease: cubic-bezier(.22, .8, .23, 1);
-    --fab-left: max(2px, env(safe-area-inset-left));
-    --fab-right: max(2px, env(safe-area-inset-right));
-    --fab-min-y: calc(82px + env(safe-area-inset-top)); /* Clear the 56px header. */
-    --fan-min-y: calc(32px + env(safe-area-inset-top));
-    --fab-max-y: calc(100dvh - 32px - env(safe-area-inset-bottom));
-    --fab-dock-y: clamp(var(--fab-min-y), calc(var(--fab-y-ratio, 0.5) * 100dvh), var(--fab-max-y));
-    --fan-side-span: min(146px, calc((var(--fab-max-y) - var(--fan-min-y)) / 2));
-    --fan-side-y: clamp(calc(var(--fan-min-y) + var(--fan-side-span)), var(--fab-dock-y), calc(var(--fab-max-y) - var(--fan-side-span)));
-  }
-  .mobile-menu-layer[data-fab-edge="left"] {
-    --fab-dock-x: calc(var(--fab-left) + 22px);
-    --fan-settings-left: calc(var(--fab-left) + 48px);
-    --fan-inward: 1;
-  }
-  .mobile-menu-layer[data-fab-edge="right"] {
-    --fab-dock-x: calc(100vw - var(--fab-right) - 22px);
-    --fan-settings-right: calc(var(--fab-right) + 48px);
-    --fan-inward: -1;
-  }
-  /* Keep the floating control above the original welcome caption/scroll cue. */
-  body.home-page:not(.home-nav-collapsed) .mobile-menu-layer {
-    --fan-bottom: max(68px, calc(env(safe-area-inset-bottom) + 56px));
-  }
   body:not(.login-only):not(.admin-only) .site-footer,
   html.pwa-standalone body:not(.login-only):not(.admin-only) .site-footer {
     padding-bottom: calc(74px + env(safe-area-inset-bottom));
@@ -297,196 +254,188 @@
   html.pwa-standalone body:not(.login-only):not(.admin-only) .site-main { padding-bottom: 0; }
   html.pwa-standalone .moments-page { padding-bottom: 24px; }
   html.pwa-standalone .mc-loc-panel { bottom: max(14px, env(safe-area-inset-bottom)); }
+  .mobile-menu-layer {
+    --rail-space: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    --rail-row: min(54.5px, var(--rail-space) / var(--rail-count, 8));
+    --rail-height: calc(var(--rail-row) * var(--rail-count, 8));
+    --rail-mid: calc(env(safe-area-inset-top) + 10px + var(--rail-space) * .6 - var(--rail-height) * .1);
+    --rail-ease: cubic-bezier(.2, .82, .23, 1);
+    --rail-motion: 360ms var(--rail-ease);
+    --rail-ink: #121212;
+    --rail-muted: #595959;
+    --rail-index: #666;
+    --rail-line: rgb(0 0 0 / 25%);
+    --rail-glass: rgb(0 0 0 / 40%);
+  }
+  [data-theme="dark"] .mobile-menu-layer {
+    --rail-ink: #fff;
+    --rail-muted: #a6a6a6;
+    --rail-index: #999;
+    --rail-line: rgb(255 255 255 / 25%);
+    --rail-glass: rgb(255 255 255 / 40%);
+  }
   :where(body:not(.login-only):not(.admin-only)) .mobile-menu-fab {
     position: fixed;
     z-index: 179;
-    left: 50%;
-    bottom: var(--fan-bottom);
-    transform: translateX(-50%);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-width: 86px;
-    height: 48px;
-    padding-inline: 14px;
-    border: 1px solid var(--swiss-line-strong);
-    border-radius: 15px;
-    background: var(--swiss-ink);
-    color: var(--swiss-surface);
-    box-shadow: 0 5px 18px rgb(0 0 0 / 18%);
-    transition: bottom 200ms var(--fan-ease);
-    font: 600 14px/1 var(--font-body);
+    inset: var(--rail-mid) auto auto env(safe-area-inset-left);
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 55px;
+    height: 83px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #000;
     cursor: pointer;
     touch-action: none;
+    -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none;
     user-select: none;
   }
-  .mobile-menu-layer:is([data-fab-edge], .is-fab-dragging) .mobile-menu-fab {
-    inset: 0 auto auto 0;
-    transform: translate3d(calc(var(--fab-drag-x, var(--fab-dock-x)) - 50%), calc(var(--fab-drag-y, var(--fab-dock-y)) - 50%), 0);
-    transition: transform 300ms var(--fan-ease);
-  }
-  .mobile-menu-layer.is-fab-dragging .mobile-menu-fab {
-    --fab-drag-x: clamp(calc(var(--fab-left) + 43px), var(--fab-pointer-x), calc(100vw - var(--fab-right) - 43px));
-    --fab-drag-y: clamp(var(--fab-min-y), var(--fab-pointer-y), var(--fab-max-y));
-    transition: none;
-    cursor: grabbing;
-  }
-  .mobile-menu-layer[data-fab-edge]:not(.is-fab-dragging) .mobile-menu-fab {
-    min-width: 44px;
-    padding: 0;
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-  }
-  [data-fab-edge]:not(.is-fab-dragging) .mobile-menu-fab::before {
-    position: absolute;
-    inset: 3px 0;
-    border: 1px solid var(--swiss-line-strong);
-    border-radius: 13px;
-    background: var(--swiss-ink);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
-    content: "";
-    transform: scaleX(.38);
-    transform-origin: left;
-    transition: transform var(--fab-grip-time, 180ms) var(--fan-ease);
-  }
-  [data-fab-edge="right"]:not(.is-fab-dragging) .mobile-menu-fab::before { transform-origin: right; }
-  [data-fab-edge]:not(.is-fab-dragging) .mobile-menu-fab[aria-expanded="true"]::before { transform: scaleX(1); }
-  [data-fab-edge]:not(.is-fab-dragging) .mobile-menu-fab::after {
-    position: absolute;
-    inset: 50% auto auto 7px;
-    width: 2px;
-    height: 14px;
-    border-radius: 2px;
-    background: var(--swiss-surface);
-    transform: translateY(-50%);
-    content: "";
-  }
-  [data-fab-edge="right"]:not(.is-fab-dragging) .mobile-menu-fab::after { inset-inline: auto 7px; }
-  [data-fab-edge]:not(.is-fab-dragging) .mobile-menu-fab[aria-expanded="true"]::after { content: none; }
-  [data-fab-edge]:not(.is-fab-dragging) .mobile-menu-fab svg { position: relative; }
-  [data-fab-edge]:not(.is-fab-dragging) .mobile-menu-fab[aria-expanded="false"] svg { visibility: hidden; }
-  [data-fab-edge]:not(.is-fab-dragging) .mobile-menu-fab span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+  [data-theme="dark"] .mobile-menu-fab { color: #fff; }
   #mobileMenuLayer.is-modal .mobile-menu-fab { z-index: 1402; }
-  .mobile-menu-fab:focus-visible { outline: 2px solid var(--swiss-moss); outline-offset: 3px; }
-  [data-fab-edge] .mobile-menu-fab:focus-visible { outline-offset: 0; }
-  .mobile-menu-label-close,
-  .mobile-menu-fab[aria-expanded="true"] .mobile-menu-label-open { display: none; }
-  .mobile-menu-fab[aria-expanded="true"] .mobile-menu-label-close { display: inline; }
-  .mobile-menu-fab svg path { transform-origin: 12px 12px; transition: transform 240ms var(--fan-ease); }
-  .mobile-menu-fab[aria-expanded="true"] path:first-child { transform: rotate(45deg) translateY(4px); }
-  .mobile-menu-fab[aria-expanded="true"] path:last-child { transform: rotate(-45deg) translateY(-4px); }
-
+  #mobileMenuToggle:focus { outline: none; box-shadow: none; }
+  .mobile-menu-fab::before {
+    content: "";
+    position: absolute;
+    inset: 0 37px 0 -2px;
+    background: var(--rail-glass);
+    border-radius: 0 22.5px 22.5px 0;
+    -webkit-backdrop-filter: blur(36px);
+    backdrop-filter: blur(36px);
+    transition: inset var(--rail-motion);
+  }
+  .mobile-menu-fab[aria-expanded="true"]::before { inset: 10px 0 10px -2px; }
+  .mobile-menu-fab::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    width: 2px;
+    height: 18px;
+    border-radius: 2px;
+    opacity: .9;
+    background: currentColor;
+    transition: opacity 160ms, transform var(--rail-motion);
+  }
+  .mobile-menu-fab[aria-expanded="true"]::after { opacity: 0; transform: scaleY(.5); }
+  .mobile-menu-fab svg {
+    position: relative;
+    opacity: 0;
+    transform: translateX(10px) rotate(-45deg) scale(.6);
+    transition: opacity 160ms, transform var(--rail-motion);
+  }
+  .mobile-menu-fab[aria-expanded="true"] svg { opacity: 1; transform: none; }
   #drawerMask {
     z-index: 1400;
-    opacity: 1;
     background: transparent;
-    -webkit-backdrop-filter: blur(0px);
-    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
     touch-action: none;
-    transition: backdrop-filter var(--fan-time) var(--fan-ease),
-      -webkit-backdrop-filter var(--fan-time) var(--fan-ease), background-color var(--fan-time) var(--fan-ease);
-  }
-  #drawerMask.is-show {
-    background: rgb(0 0 0 / 28%);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
+    transition: opacity 160ms ease-out;
   }
   #mobileDrawer {
     z-index: 1401;
-    transform: none;
-    transition: opacity var(--fan-time) var(--fan-ease);
+    transform: translateY(-50%);
     will-change: auto;
+    transition: none;
   }
   #mobileDrawer:not(.is-settings) {
-    inset: auto auto var(--fan-pivot) 50%;
-    width: 0;
-    height: 0;
+    inset: var(--rail-mid) auto auto calc(84px + env(safe-area-inset-left));
+    width: min(125.5px, 100vw - 94px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    height: var(--rail-height);
     max-height: none;
     padding: 0;
     overflow: visible;
     border: 0;
+    border-radius: 0;
     box-shadow: none;
     background: transparent;
-    pointer-events: none;
-  }
-  [data-fab-edge] #mobileDrawer:not(.is-settings) {
-    inset: var(--fab-dock-y) auto auto var(--fab-dock-x);
+    opacity: 1;
   }
   #mobileDrawer:not(.is-settings) :is(.drawer-head, .drawer-user),
-  #mobileDrawer.is-settings .drawer-menu { display: none; }
+  #mobileDrawer.is-settings #mobileDrawerMenu { display: none; }
   #mobileDrawer.is-settings {
-    inset: auto max(16px, calc((100% - 420px) / 2), var(--fan-settings-right, env(safe-area-inset-right))) calc(var(--fan-bottom) + 58px) max(16px, calc((100% - 420px) / 2), var(--fan-settings-left, env(safe-area-inset-left)));
+    inset: 50% max(12px, calc((100% - 420px) / 2), env(safe-area-inset-right)) auto max(64px + env(safe-area-inset-left), calc((100% - 420px) / 2));
     width: auto;
-    max-height: calc(100dvh - var(--fan-bottom) - 74px - env(safe-area-inset-top));
+    max-height: calc(100dvh - 24px - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
+    transition: opacity 160ms ease-out;
   }
+  #mobileDrawer.is-settings .drawer-user { max-height: none; }
   #mobileDrawer.is-open.is-settings :is(.drawer-head, .drawer-user) {
-    animation: drawer-settings-in 180ms var(--fan-ease) both;
+    animation: drawer-settings-in 180ms var(--rail-ease) both;
   }
   @keyframes drawer-settings-in { from { opacity: 0; transform: translateY(6px); } }
 
-  #mobileDrawerMenu {
-    position: absolute;
-    inset: 0 auto auto 0;
-    display: block;
-    width: 0;
-    height: 0;
+  #mobileDrawer #mobileDrawerMenu {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    height: 100%;
     min-height: 0;
+    max-height: none;
+    padding: 0;
     overflow: visible;
+    background: transparent;
   }
-  #mobileDrawer #mobileDrawerMenu > :is(a, .drawer-fan-settings) {
-    position: absolute;
-    inset: 0 auto auto 0;
-    display: grid;
-    place-items: center;
-    width: 50px;
-    min-height: 44px;
+  #mobileDrawer #mobileDrawerMenu > :is(a, button) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    width: 100%;
+    height: var(--rail-row);
+    min-height: 0;
     margin: 0;
     padding: 0;
-    border: 1px solid var(--swiss-line-strong);
-    border-radius: 14px;
-    background: var(--swiss-surface);
-    color: var(--swiss-ink);
-    font: 600 13px/1 var(--font-body);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--rail-muted);
+    font: 450 18px/1 var(--font-sans);
+    letter-spacing: normal;
     text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
-    pointer-events: none;
-    transform: translate(-50%, -50%) scale(.74);
-    transition: transform var(--fan-time) var(--fan-ease);
+    opacity: 0;
+    transform: translateX(-34px);
+    transition: transform var(--rail-motion), opacity 360ms ease-out, color 140ms;
   }
-  #mobileDrawer #mobileDrawerMenu > [aria-current] {
-    text-decoration: none;
-    background: var(--swiss-ink);
-    color: var(--swiss-surface);
+  #mobileDrawerMenu > *::before {
+    content: attr(data-number);
+    font: 400 11px/1 ui-monospace, monospace;
+    color: var(--rail-index);
   }
-  #mobileDrawer.is-open #mobileDrawerMenu > :is(a, .drawer-fan-settings) {
-    pointer-events: auto;
-    --fan-offset-x: calc(var(--fan-x) * var(--fan-x-radius));
-    --fan-offset-y: calc(-1 * var(--fan-y) * var(--fan-y-radius));
-    transform: translate(calc(-50% + var(--fan-offset-x)), calc(-50% + var(--fan-offset-y))) scale(1);
+  #mobileDrawerMenu > :not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: .5px;
+    background: var(--rail-line);
   }
-  /* Rotate the fan toward the page; move its center away from top/bottom edges as needed. */
-  [data-fab-edge] #mobileDrawer.is-open #mobileDrawerMenu > :is(a, .drawer-fan-settings) {
-    --fan-offset-x: calc(var(--fan-inward) * (58px + var(--fan-y) * 148px));
-    --fan-offset-y: calc(var(--fan-side-y) - var(--fab-dock-y) + var(--fan-x) * var(--fan-side-span));
+  #mobileDrawer.is-open #mobileDrawerMenu > :is(a, button) {
+    opacity: 1;
+    transform: none;
+    transition-delay: calc(var(--index) * 38ms), calc(var(--index) * 38ms), 0s;
+  }
+  #mobileDrawer #mobileDrawerMenu > :is(.is-preview, :focus-visible),
+  #mobileDrawer #mobileDrawerMenu:not(:has(.is-preview, :focus-visible)) > [aria-current] {
+    color: var(--rail-ink);
+    font-weight: 850;
+  }
+  @media (hover: hover) {
+    #mobileDrawer #mobileDrawerMenu:not(:has(.is-preview)) > :hover {
+      color: var(--rail-ink);
+      font-weight: 850;
+    }
   }
 }
 
 @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
-  .mobile-menu-fab { --fab-grip-time: 0ms; }
-  :where(body:not(.login-only):not(.admin-only)) .mobile-menu-fab,
-  .mobile-menu-layer:is([data-fab-edge], .is-fab-dragging) .mobile-menu-fab,
-  .mobile-menu-fab svg path,
-  #mobileDrawer #mobileDrawerMenu > :is(a, .drawer-fan-settings) { transition: none; }
+  .mobile-menu-fab::before, .mobile-menu-fab::after, .mobile-menu-fab svg,
+  #mobileDrawer.is-open #mobileDrawerMenu > :is(a, button),
+  #mobileDrawer #mobileDrawerMenu > :is(a, button) { transition: none; }
   #mobileDrawer.is-open.is-settings :is(.drawer-head, .drawer-user) { animation: none; }
 }

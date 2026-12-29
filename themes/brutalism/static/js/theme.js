@@ -154,31 +154,27 @@
     var mask = document.getElementById('drawerMask');
     var closeBtn = document.getElementById('drawerClose');
     var settingsBtn = document.getElementById('drawerFanSettings');
-    if (!toggles.length || !drawer || !mask) return;
+    if (!floatingToggle || !layer || !drawer || !mask || !settingsBtn) return;
 
     var title = drawer.querySelector('.drawer-logo');
     var viewport = window.matchMedia('(max-width: 768px)');
     var outside = [];
     var previousOverflow = '';
-    var radial = false;
+    var menu = document.getElementById('mobileDrawerMenu');
+    var entries = Array.from(menu.children);
+    layer.style.setProperty('--rail-count', entries.length);
+    entries.forEach(function (entry, index) {
+      entry.dataset.number = String(index + 1).padStart(2, '0');
+      entry.style.setProperty('--index', index);
+    });
+    settingsBtn.addEventListener('click', function () {
+      if (!isOpen) return;
+      drawer.classList.add('is-settings');
+      if (title) title.textContent = '账户和设置';
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
+    });
 
-    if (settingsBtn) {
-      var entries = Array.from(settingsBtn.parentElement.children);
-      // One upper arc, in the same order as the site's navigation and keyboard focus.
-      entries.forEach(function (entry, index) {
-        var angle = (180 - 180 * index / Math.max(entries.length - 1, 1)) * Math.PI / 180;
-        entry.style.setProperty('--fan-x', Math.cos(angle).toFixed(4));
-        entry.style.setProperty('--fan-y', Math.sin(angle).toFixed(4));
-      });
-      settingsBtn.addEventListener('click', function () {
-        if (!isOpen || !radial) return;
-        drawer.classList.add('is-settings');
-        if (title) title.textContent = '账户和设置';
-        if (closeBtn) closeBtn.focus({ preventScroll: true });
-      });
-    }
-
-    function lockRadial() {
+    function lockMenu() {
       if (layer.classList.contains('is-modal')) return;
       layer.classList.add('is-modal');
       layer.setAttribute('role', 'dialog');
@@ -195,7 +191,7 @@
       previousOverflow = document.body.style.overflow;
     }
 
-    function unlockRadial() {
+    function unlockMenu() {
       outside.forEach(function (el) { el.inert = false; });
       outside = [];
       layer.classList.remove('is-modal');
@@ -215,14 +211,11 @@
     var motionToken = 0;
     var openFrame = 0;
     var closeTimer = 0;
-    var onCloseTransitionEnd = null;
     function clearPendingMotion() {
       if (openFrame) window.cancelAnimationFrame(openFrame);
       if (closeTimer) window.clearTimeout(closeTimer);
-      if (onCloseTransitionEnd) drawer.removeEventListener('transitionend', onCloseTransitionEnd);
       openFrame = 0;
       closeTimer = 0;
-      onCloseTransitionEnd = null;
     }
 
     function openDrawer(toggle) {
@@ -230,8 +223,9 @@
       var token = ++motionToken;
       isOpen = true;
       activeToggle = toggle || activeToggle || toggles[0];
-      radial = activeToggle === floatingToggle && !!layer;
-      if (radial) lockRadial();
+      lockMenu();
+      drawer.classList.remove('is-settings');
+      floatingToggle.setAttribute('aria-label', '收起侧边索引');
       mask.hidden = false;
       drawer.hidden = false;
       drawer.inert = false;
@@ -246,20 +240,18 @@
         if (!isOpen || token !== motionToken) return;
         drawer.classList.add('is-open');
         mask.classList.add('is-show');
-        if (closeBtn && (!radial || drawer.classList.contains('is-settings'))) closeBtn.focus({ preventScroll: true });
       });
     }
 
     function finishClose(token) {
-      if (token !== motionToken || isOpen) return;
+      if (token !== motionToken || isOpen || drawer.hidden) return;
       clearPendingMotion();
       drawer.hidden = true;
       drawer.inert = true;
       mask.hidden = true;
       mask.setAttribute('aria-hidden', 'true');
       drawer.setAttribute('aria-hidden', 'true');
-      if (radial) unlockRadial();
-      radial = false;
+      unlockMenu();
       if (activeToggle && activeToggle.isConnected) activeToggle.focus({ preventScroll: true });
     }
 
@@ -269,92 +261,79 @@
       var token = ++motionToken;
       isOpen = false;
       drawer.classList.remove('is-open');
-      if (radial) floatingToggle.focus({ preventScroll: true });
+      gesture = null;
+      preview(null);
+      floatingToggle.setAttribute('aria-label', '展开侧边索引');
+      floatingToggle.focus({ preventScroll: true });
       drawer.inert = true;
       mask.classList.remove('is-show');
       toggles.forEach(function (item) { item.setAttribute('aria-expanded', 'false'); });
-      if (!radial) document.body.style.overflow = '';
 
-      if ((radial && !viewport.matches) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!viewport.matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         finishClose(token);
         return;
       }
-      onCloseTransitionEnd = function (event) {
-        if (event.target === drawer && (event.propertyName === 'transform' || event.propertyName === 'opacity')) finishClose(token);
-      };
-      drawer.addEventListener('transitionend', onCloseTransitionEnd);
-      closeTimer = window.setTimeout(function () { finishClose(token); }, 480);
-    }
-
-    var drag = null;
-    var suppressPointerClick = false;
-    if (floatingToggle && layer) {
-      var dockKey = layer.dataset.fabStorage;
-
-      floatingToggle.addEventListener('pointerdown', function (event) {
-        if (!event.isPrimary || event.button !== 0 || drag) return;
-        suppressPointerClick = false;
-        var dockTouch = event.pointerType === 'touch' && !!layer.dataset.fabEdge;
-        if (isOpen && !dockTouch) return;
-        var rect = floatingToggle.getBoundingClientRect();
-        drag = {
-          id: event.pointerId, startX: event.clientX, startY: event.clientY,
-          centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2,
-          dockTouch: dockTouch, startTime: event.timeStamp, canMove: !isOpen, moved: false
-        };
-        floatingToggle.setPointerCapture(event.pointerId);
-      });
-      floatingToggle.addEventListener('pointermove', function (event) {
-        if (!drag || drag.id !== event.pointerId) return;
-        var dx = event.clientX - drag.startX;
-        var dy = event.clientY - drag.startY;
-        if (!drag.moved && Math.hypot(dx, dy) < 7) return;
-        drag.moved = true;
-        if (!drag.canMove) return;
-        drag.x = drag.centerX + dx;
-        drag.y = drag.centerY + dy;
-        layer.style.setProperty('--fab-pointer-x', drag.x + 'px');
-        layer.style.setProperty('--fab-pointer-y', drag.y + 'px');
-        layer.classList.add('is-fab-dragging');
-      });
-      function endFabDrag(event) {
-        if (!drag || drag.id !== event.pointerId) return;
-        var finished = drag;
-        drag = null;
-        suppressPointerClick = finished.moved || finished.dockTouch;
-        if (!finished.moved) {
-          // A browser can drop the synthesized tap just after a drag. Activate the docked handle on release.
-          if (finished.dockTouch && event.type === 'pointerup' && event.timeStamp - finished.startTime < 600 &&
-              Math.hypot(event.clientX - finished.startX, event.clientY - finished.startY) < 7) floatingToggle.click();
-          return;
-        }
-        if (!finished.canMove) return;
-        var edge = finished.x < window.innerWidth / 2 ? 'left' : 'right';
-        var y = Math.max(0, Math.min(1, finished.y / window.innerHeight));
-        layer.dataset.fabEdge = edge;
-        layer.style.setProperty('--fab-y-ratio', y);
-        layer.classList.remove('is-fab-dragging');
-        layer.style.removeProperty('--fab-pointer-x');
-        layer.style.removeProperty('--fab-pointer-y');
-        var dock = JSON.stringify({ edge: edge, y: y });
-        try { localStorage.setItem(dockKey, dock); } catch (_) {
-          try { sessionStorage.setItem(dockKey, dock); } catch (_) { /* Optional. */ }
-        }
+      // Reversals can finish early. An older close must never hide a reopened menu.
+      if (drawer.getAnimations) {
+        var transitions = drawer.getAnimations({ subtree: true }).concat(mask.getAnimations());
+        Promise.allSettled(transitions.map(function (motion) { return motion.finished; }))
+          .then(function () { finishClose(token); });
       }
-      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
-        floatingToggle.addEventListener(type, endFabDrag);
-      });
+      closeTimer = window.setTimeout(function () { finishClose(token); }, 400);
     }
+
+    var gesture = null;
+    function preview(entry) {
+      entries.forEach(function (item) { item.classList.toggle('is-preview', item === entry); });
+    }
+    // Opening on press changes hit testing before the browser synthesizes a tap.
+    // Consume the compatibility click so it cannot land on the new backdrop.
+    floatingToggle.addEventListener('touchstart', function (event) {
+      if (event.cancelable) event.preventDefault();
+    }, { passive: false });
+    floatingToggle.addEventListener('contextmenu', function (event) { event.preventDefault(); });
+    floatingToggle.addEventListener('pointerdown', function (event) {
+      if (!event.isPrimary || event.button !== 0 || gesture) return;
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, wasOpen: isOpen };
+      floatingToggle.setPointerCapture(event.pointerId);
+      if (!isOpen) openDrawer(floatingToggle);
+    });
+    floatingToggle.addEventListener('pointermove', function (event) {
+      if (!gesture || gesture.id !== event.pointerId || drawer.classList.contains('is-settings')) return;
+      var dx = event.clientX - gesture.x;
+      var dy = event.clientY - gesture.y;
+      if (!gesture.moved && Math.hypot(dx, dy) < 12) return;
+      gesture.moved = true;
+      var box = menu.getBoundingClientRect();
+      var index = Math.floor((event.clientY - box.top) * entries.length / box.height);
+      gesture.entry = Math.abs(dy) < 12 && Math.abs(dx) < 24 ? null :
+        entries[Math.max(0, Math.min(index, entries.length - 1))];
+      preview(gesture.entry);
+    });
+    function endGesture(event) {
+      if (!gesture || gesture.id !== event.pointerId) return;
+      var finished = gesture;
+      gesture = null;
+      preview(null);
+      if (event.type !== 'pointerup') {
+        if (!finished.wasOpen) closeDrawer();
+      } else if (finished.entry) finished.entry.click();
+      else if (finished.moved || finished.wasOpen) closeDrawer();
+    }
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) {
+      floatingToggle.addEventListener(type, endGesture);
+    });
 
     toggles.forEach(function (toggle) {
       toggle.addEventListener('click', function (event) {
-        if (toggle === floatingToggle && event.detail !== 0 && (suppressPointerClick || (drag && drag.moved))) return;
+        // Pointer activation was handled on release. Keep keyboard and AT clicks.
+        if (toggle === floatingToggle && event.detail !== 0) return;
         if (isOpen) closeDrawer();
         else openDrawer(toggle);
       });
     });
     function onViewportChange() {
-      if (!viewport.matches && radial) closeDrawer();
+      if (!viewport.matches) closeDrawer();
     }
     if (viewport.addEventListener) viewport.addEventListener('change', onViewportChange);
     else if (viewport.addListener) viewport.addListener(onViewportChange);
@@ -367,11 +346,16 @@
       if (!isOpen) return;
       if (event.key === 'Escape') {
         closeDrawer();
+      } else if (!drawer.classList.contains('is-settings') && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+        event.preventDefault();
+        var index = entries.indexOf(document.activeElement);
+        if (index < 0 && event.key === 'ArrowUp') index = 0;
+        entries[(index + (event.key === 'ArrowUp' ? -1 : 1) + entries.length) % entries.length].focus();
       } else if (event.key === 'Tab') {
         var controls = Array.from(drawer.querySelectorAll('a[href], button:not(:disabled)')).filter(function (el) {
           return el.getClientRects().length > 0;
         });
-        if (radial) controls.unshift(floatingToggle);
+        controls.unshift(floatingToggle);
         var first = controls[0], last = controls[controls.length - 1];
         if (!first) return;
         if (!controls.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {

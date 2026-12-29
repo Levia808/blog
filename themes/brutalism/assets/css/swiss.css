@@ -2574,41 +2574,6 @@ html.js .moments-page .list-header.reveal-visible .list-count { transition-delay
     padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
 
-  .moments-composer {
-    min-width: 0;
-    border-radius: 10px;
-    padding: 14px;
-  }
-
-  .mc-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .mc-actions > .mc-loc {
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
-
-  .mc-actions > .mc-loc .btn {
-    min-height: 44px;
-  }
-
-  .mc-actions > label,
-  .mc-actions > button {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    margin: 0;
-    padding-inline: 10px;
-    text-align: center;
-  }
-
-  .mc-actions .btn { min-height: 44px; }
-
   /* The desktop anchored picker exceeded the viewport when opened inside the composer.
      Use a mobile bottom sheet so search and results always remain on-screen. */
   .mc-loc-panel {

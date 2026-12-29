@@ -72,35 +72,35 @@ html {
     width: 0;
     height: 0;
   }
+}
 
-  .site-scroll-indicator {
-    position: fixed;
-    top: 0;
-    right: 4px;
-    bottom: 0;
-    z-index: 179;
-    width: 4px;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 180ms ease;
-  }
+.site-scroll-indicator {
+  position: fixed;
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  z-index: 179;
+  width: 4px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
 
-  .site-scroll-indicator::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 100%;
-    height: var(--scrollbar-thumb-size, 0px);
-    border-radius: 999px;
-    background: rgba(128, 128, 128, 0.52);
-    transform: translate3d(0, var(--scrollbar-thumb-offset, 0px), 0);
-    transition: transform 80ms linear;
-  }
+.site-scroll-indicator::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 100%;
+  height: var(--scrollbar-thumb-size, 0px);
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.52);
+  transform: translate3d(0, var(--scrollbar-thumb-offset, 0px), 0);
+  transition: transform 80ms linear;
+}
 
-  .site-scroll-indicator.is-visible {
-    opacity: 1;
-  }
+.site-scroll-indicator.is-visible {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

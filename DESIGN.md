@@ -15,10 +15,9 @@ The public website and installed PWA follow the editorial rules below. The manag
 
 ## Mobile and PWA navigation
 
-- Use one rounded floating menu on the mobile website and in the installed PWA, without a duplicate bottom navigation bar.
-- Drag the handle to a side and release it to tuck it against the edge. Restore the last edge and vertical position before rendering the handle.
-- Open the page links into an inward-facing arc with background blur. Keep page transitions, touch targets, keyboard focus, safe areas, and reduced-motion preferences intact.
-- Keep the Moments page’s separate floating compose action, clear of the menu handle.
+- Use one translucent handle on the left edge for both mobile browsers and the installed PWA. Keep the page index vertical with small inline numbers and a blurred backdrop.
+- Tap to open, or slide from the handle and release over a row to navigate. Sliding back to the starting point cancels selection.
+- Preserve keyboard focus, safe areas and reduced motion. Keep the separate Moments and Tracker compose actions at the lower right.
 
 ## Animated icon rules
 
