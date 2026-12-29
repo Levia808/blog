@@ -1,11 +1,158 @@
-{{- define "title" }}404 · {{ site.Title }}{{ end }}
-{{- define "main" }}
-<section class="container notfound">
-  <div class="notfound-box" data-reveal>
-    <span class="mono notfound-code">[ 404 ]</span>
-    <h1>页面不存在</h1>
-    <p>请求的资源可能已被移动或删除。</p>
-    <a class="btn" href="{{ "" | relLangURL }}">&gt; 返回首页</a>
-  </div>
-</section>
-{{- end }}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>404 · {{ site.Title }}</title>
+  <link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ "fonts/JetBrains_Mono.css" | relURL }}">
+  <script>
+    try {
+      const theme = localStorage.getItem('theme');
+      if (theme === 'light' || theme === 'dark') document.documentElement.style.colorScheme = theme;
+    } catch {}
+  </script>
+  <style>
+    html {
+      color-scheme: light dark;
+      background: #f0eae4;
+      background: light-dark(#f0eae4, #0c0c0c);
+      color: #151414;
+      color: light-dark(#151414, #e8e8e8);
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      margin: 0;
+      font: 400 16px/1.2 "JetBrains Mono", monospace;
+      text-transform: uppercase;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    main {
+      --gap: 40px;
+      box-sizing: border-box;
+      min-height: 100vh;
+      min-height: 100svh;
+      padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+               max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--gap);
+      align-content: end;
+      touch-action: pinch-zoom;
+    }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    h1 {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: clamp(100px, 12.5vw + 4px, 220px);
+    }
+    svg { display: block; margin: auto; width: 2em; height: .7em; }
+    p {
+      grid-column: 5 / span 4;
+      max-width: 450px;
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: .034em;
+      text-wrap: balance;
+    }
+    a {
+      grid-column: 8 / -1;
+      justify-self: start;
+      color: inherit;
+      text-decoration: none;
+      letter-spacing: .044em;
+      padding-block: 14px;
+      margin-block: -14px;
+    }
+    p, a span { display: block; transform: scaleY(.88); }
+    a:focus-visible { outline: 2px solid; outline-offset: 3px; }
+    @media (hover: hover) {
+      a:hover { text-decoration: line-through; }
+    }
+    @media (max-width: 1200px) {
+      main { --gap: 30px; }
+      p { grid-column: 5 / span 6; font-size: 22px; }
+      a { font-size: 15px; }
+    }
+    @media (max-width: 1023px) {
+      p { grid-column: 4 / span 8; }
+      a { font-size: 14px; }
+    }
+    @media (max-width: 767px) {
+      main { --gap: 20px; grid-template-columns: minmax(0, 1fr); }
+      p, a { grid-column: 1; }
+      p { letter-spacing: .021em; }
+      a { justify-self: end; font-size: 16px; letter-spacing: .024em; }
+    }
+    @media (max-height: 280px) {
+      main { --gap: 16px; touch-action: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 aria-label="404">
+      <svg viewBox="0 0 350 122.5" fill="currentColor" aria-hidden="true">
+        <path id="four" d="M99 16 Q106 15 104 20 C96 37 91 52 88 63 L106 60 L108 46 Q109 43 114 45 L112 60 Q130 59 126 64 L111 65 Q109 77 110 94 Q110 98 105 97 Q102 84 105 65 Q97 66 86 68 Q79 69 81 63 C86 48 96 28 99 16Z"/>
+        <path fill-rule="evenodd" d="M179 21 Q182 19 193 25 C220 35 218 89 200 100 C176 115 153 98 154 68 C155 51 166 26 179 21Z M182 26 C171 29 162 51 161 67 C160 91 175 107 194 97 C209 89 211 40 192 30 Q185 26 182 26Z"/>
+        <use href="#four" x="159.5"/>
+      </svg>
+    </h1>
+    <p>This page doesn’t exist, or has been moved.</p>
+    <a href="{{ "" | relLangURL }}"><span>Back to homepage</span></a>
+  </main>
+  <canvas aria-hidden="true" width="0" height="0"></canvas>
+  <script>
+    (() => {
+      const canvas = document.querySelector('canvas');
+      const pen = canvas.getContext('2d');
+      if (!pen) return;
+
+      let last;
+      function resize() {
+        const scale = Math.min(devicePixelRatio, 2);
+        const width = Math.round(canvas.clientWidth * scale);
+        const height = Math.round(canvas.clientHeight * scale);
+        if (width === canvas.width && height === canvas.height) return;
+        // Preserve the drawing through rotation without retaining a history of pointer events.
+        const previous = canvas.cloneNode();
+        if (canvas.width && canvas.height) previous.getContext('2d').drawImage(canvas, 0, 0);
+        canvas.width = width;
+        canvas.height = height;
+        if (previous.width && previous.height) pen.drawImage(previous, 0, 0, width, height);
+        pen.scale(scale, scale);
+        pen.lineCap = 'round';
+        pen.strokeStyle = getComputedStyle(canvas).color;
+        last = null;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+      // Keep a fast stroke from swallowing the next tap as a scroll-stop gesture.
+      const main = document.querySelector('main');
+      main.addEventListener('touchmove', event => {
+        if (event.cancelable && event.touches.length === 1 && main.offsetHeight <= innerHeight) {
+          event.preventDefault();
+        }
+      }, { passive: false });
+      document.addEventListener('pointermove', event => {
+        if (!event.isPrimary) return;
+        if (last && last.pointerId === event.pointerId) {
+          pen.beginPath();
+          pen.moveTo(last.clientX, last.clientY);
+          pen.lineTo(event.clientX, event.clientY);
+          pen.stroke();
+        }
+        last = event;
+      });
+      document.documentElement.addEventListener('pointerleave', () => { last = null; });
+      document.addEventListener('pointercancel', () => { last = null; });
+      document.addEventListener('pointerup', event => {
+        if (event.pointerType !== 'mouse') last = null;
+      });
+    })();
+  </script>
+</body>
+</html>
