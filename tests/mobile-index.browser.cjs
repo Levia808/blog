@@ -43,14 +43,20 @@ const origin = process.env.ORIGIN || 'http://127.0.0.1:4320';
     assert.equal(box.x,84);
     assert(Math.abs(box.y-102.4)<.1);
     const glass = () => toggle.evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
-    assert.equal(await glass(),'rgba(128, 128, 128, 0.4)');
+    assert.equal(await glass(),'rgba(128, 128, 128, 0.12)');
+    const mask = await page.locator('#drawerMask').evaluate(el=>[
+      getComputedStyle(el).backgroundColor,getComputedStyle(el,'::after').backgroundImage
+    ]);
+    assert.equal(mask[0],'rgba(0, 0, 0, 0.41)');
+    assert.match(mask[1],/feTurbulence/);
     await shot('index-dark');
     await page.tap('#drawerFanSettings');
     assert(await page.isVisible('#mobileThemeToggle'));
     assert(!await menu.isVisible());
     await page.keyboard.press('Escape');
     await closed();
-    assert.equal(await glass(),'rgba(128, 128, 128, 0.4)');
+    await page.waitForFunction(()=>!document.querySelector('#mobileMenuToggle').getAnimations({subtree:true}).length);
+    assert.equal(await glass(),'rgba(128, 128, 128, 0.1)');
     await toggle.press('Enter');
     await page.keyboard.press('ArrowUp');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'drawerFanSettings');
@@ -84,20 +90,44 @@ const origin = process.env.ORIGIN || 'http://127.0.0.1:4320';
     assert.equal(await page.textContent('#habit-lock'),'This page is private.');
     await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});
     await page.evaluate(()=>document.documentElement.dataset.theme='light');
-    for (const [width,height] of [[320,568],[390,844],[430,932],[768,320]]) {
+    for (const [width,height] of [[320,568],[390,844],[430,932],[768,1024],[768,320]]) {
       await page.setViewportSize({width,height});
       await toggle.tap();
       await page.waitForSelector('#mobileDrawer.is-open');
       const rect = await menu.boundingBox();
-      assert(rect.y>=9 && rect.y+rect.height<=height-9);
+      const unit = rect.width/125.5;
+      const handle = await toggle.boundingBox();
+      assert(rect.y>=8 && rect.y+rect.height<=height-8);
+      assert(handle.width>=44 && Math.abs(handle.height-83*unit)<.1);
+      assert(Math.abs(rect.x-84*unit)<.1);
+      assert(Math.abs(rect.y+rect.height/2-handle.y-handle.height/2)<.1);
+      assert(Math.abs(await menu.evaluate(el=>parseFloat(getComputedStyle(el.firstElementChild).fontSize))-18*unit)<.1);
+      if (height>width) {
+        assert(Math.abs(unit-(width+height)/1000)<.001);
+        assert(Math.abs(rect.height-8*54.5*unit)<.2);
+      }
       assert(await menu.evaluate(el=>!el.getAnimations({subtree:true}).length && document.documentElement.scrollWidth<=innerWidth));
-      assert.equal(await glass(),'rgba(128, 128, 128, 0.4)');
+      assert.equal(await glass(),'rgba(128, 128, 128, 0.12)');
       assert(await noRing());
-      await shot('index-light-'+width);
+      await shot('index-light-'+width+'x'+height);
       await page.touchscreen.tap(width-12,60);
       await closed();
     }
+    // The neutral zone scales with the grip. Resizing an open menu must not
+    // leave the touch mapping at the old row positions.
+    await page.setViewportSize({width:430,height:932});
     await toggle.tap();
+    await page.waitForSelector('#mobileDrawer.is-open');
+    await page.setViewportSize({width:768,height:1024});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const largeGrip = await toggle.boundingBox();
+    const center = largeGrip.y+largeGrip.height/2;
+    await touch('touchStart',12,center);
+    await touch('touchMove',13,center+17);
+    assert.equal(await menu.locator('.is-preview').count(),0);
+    await touch('touchMove',13,center-65);
+    await menu.locator('a.is-preview[href*="/archives/"]').waitFor();
+    await touch('touchCancel');
     await menu.locator('a[href*="/archives/"]').tap();
     await page.waitForURL('**/archives/');
     await page.setViewportSize({width:769,height:800});

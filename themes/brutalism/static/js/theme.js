@@ -294,14 +294,17 @@
     floatingToggle.addEventListener('contextmenu', function (event) { event.preventDefault(); });
     floatingToggle.addEventListener('pointerdown', function (event) {
       if (!event.isPrimary || event.button !== 0 || gesture) return;
-      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, wasOpen: isOpen };
+      gesture = {
+        id: event.pointerId, x: event.clientX, y: event.clientY, wasOpen: isOpen,
+        scale: floatingToggle.getBoundingClientRect().height / 83
+      };
       floatingToggle.setPointerCapture(event.pointerId);
       if (!isOpen) openDrawer(floatingToggle);
     });
     floatingToggle.addEventListener('pointermove', function (event) {
       if (!gesture || gesture.id !== event.pointerId || drawer.classList.contains('is-settings')) return;
-      var dx = event.clientX - gesture.x;
-      var dy = event.clientY - gesture.y;
+      var dx = (event.clientX - gesture.x) / gesture.scale;
+      var dy = (event.clientY - gesture.y) / gesture.scale;
       if (!gesture.moved && Math.hypot(dx, dy) < 12) return;
       gesture.moved = true;
       var box = menu.getBoundingClientRect();

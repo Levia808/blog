@@ -255,15 +255,24 @@
   html.pwa-standalone .moments-page { padding-bottom: 24px; }
   html.pwa-standalone .mc-loc-panel { bottom: max(14px, env(safe-area-inset-bottom)); }
   .mobile-menu-layer {
-    --rail-space: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    --rail-row: min(54.5px, var(--rail-space) / var(--rail-count, 8));
+    /* One design pixel at 390 × 610. Use both dimensions so taller phones
+       get a larger index. Leave room for all rows and the safe areas. */
+    --rail-w: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+    --rail-h: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    --rail-unit: max(.82px, min(
+      (var(--rail-w) + var(--rail-h)) / 1000,
+      var(--rail-w) / 260,
+      var(--rail-h) / (20 + 54.5 * var(--rail-count, 8))
+    ));
+    --rail-space: calc(var(--rail-h) - 20 * var(--rail-unit));
+    --rail-row: min(54.5 * var(--rail-unit), var(--rail-space) / var(--rail-count, 8));
     --rail-height: calc(var(--rail-row) * var(--rail-count, 8));
-    --rail-mid: calc(env(safe-area-inset-top) + 10px + var(--rail-space) * .6 - var(--rail-height) * .1);
+    --rail-mid: calc(env(safe-area-inset-top) + 10 * var(--rail-unit) + var(--rail-space) * .6 - var(--rail-height) * .1);
     --rail-ease: cubic-bezier(.2, .82, .23, 1);
     --rail-motion: 360ms var(--rail-ease);
-    --rail-ink: #121212;
-    --rail-muted: #595959;
-    --rail-index: #666;
+    --rail-ink: #000;
+    --rail-muted: #292929;
+    --rail-index: #303030;
     --rail-line: rgb(0 0 0 / 25%);
   }
   [data-theme="dark"] .mobile-menu-layer {
@@ -279,8 +288,8 @@
     transform: translateY(-50%);
     display: grid;
     place-items: center;
-    width: 55px;
-    height: 83px;
+    width: calc(55 * var(--rail-unit));
+    height: calc(83 * var(--rail-unit));
     padding: 0;
     border: 0;
     background: transparent;
@@ -297,20 +306,23 @@
   .mobile-menu-fab::before {
     content: "";
     position: absolute;
-    inset: 0 37px 0 -2px;
-    background: rgb(128 128 128 / 40%);
-    border-radius: 0 22.5px 22.5px 0;
+    inset: 0 calc(37 * var(--rail-unit)) 0 -2px;
+    background: rgb(128 128 128 / 10%);
+    border-radius: 0 calc(22.5 * var(--rail-unit)) calc(22.5 * var(--rail-unit)) 0;
     -webkit-backdrop-filter: blur(36px);
     backdrop-filter: blur(36px);
-    transition: inset var(--rail-motion);
+    transition: inset var(--rail-motion), background-color var(--rail-motion);
   }
-  .mobile-menu-fab[aria-expanded="true"]::before { inset: 10px 0 10px -2px; }
+  .mobile-menu-fab[aria-expanded="true"]::before {
+    inset: calc(10 * var(--rail-unit)) 0 calc(10 * var(--rail-unit)) -2px;
+    background-color: rgb(128 128 128 / 12%);
+  }
   .mobile-menu-fab::after {
     content: "";
     position: absolute;
-    left: 8px;
-    width: 2px;
-    height: 18px;
+    left: calc(8 * var(--rail-unit));
+    width: calc(2 * var(--rail-unit));
+    height: calc(18 * var(--rail-unit));
     border-radius: 2px;
     opacity: .9;
     background: currentColor;
@@ -319,18 +331,29 @@
   .mobile-menu-fab[aria-expanded="true"]::after { opacity: 0; transform: scaleY(.5); }
   .mobile-menu-fab svg {
     position: relative;
+    width: calc(18 * var(--rail-unit));
+    height: calc(18 * var(--rail-unit));
     opacity: 0;
-    transform: translateX(10px) rotate(-45deg) scale(.6);
+    transform: translateX(calc(10 * var(--rail-unit))) rotate(-45deg) scale(.6);
     transition: opacity 160ms, transform var(--rail-motion);
   }
   .mobile-menu-fab[aria-expanded="true"] svg { opacity: 1; transform: none; }
   #drawerMask {
     z-index: 1400;
-    background: transparent;
+    background: rgb(0 0 0 / 41%);
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
     touch-action: none;
     transition: opacity 160ms ease-out;
+  }
+  /* Tile a small static noise field above the blur and below every control. */
+  #drawerMask::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: .12;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='grain' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.62' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='2.1 0 0 0 -.55 2.1 0 0 0 -.55 2.1 0 0 0 -.55 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E");
   }
   #mobileDrawer {
     z-index: 1401;
@@ -339,8 +362,8 @@
     transition: none;
   }
   #mobileDrawer:not(.is-settings) {
-    inset: var(--rail-mid) auto auto calc(84px + env(safe-area-inset-left));
-    width: min(125.5px, 100vw - 94px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    inset: var(--rail-mid) auto auto calc(84 * var(--rail-unit) + env(safe-area-inset-left));
+    width: calc(125.5 * var(--rail-unit));
     height: var(--rail-height);
     max-height: none;
     padding: 0;
@@ -354,7 +377,7 @@
   #mobileDrawer:not(.is-settings) :is(.drawer-head, .drawer-user),
   #mobileDrawer.is-settings #mobileDrawerMenu { display: none; }
   #mobileDrawer.is-settings {
-    inset: 50% max(12px, calc((100% - 420px) / 2), env(safe-area-inset-right)) auto max(64px + env(safe-area-inset-left), calc((100% - 420px) / 2));
+    inset: 50% max(12px, calc((100% - 420px) / 2), env(safe-area-inset-right)) auto max(64 * var(--rail-unit) + env(safe-area-inset-left), calc((100% - 420px) / 2));
     width: auto;
     max-height: calc(100dvh - 24px - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
     transition: opacity 160ms ease-out;
@@ -381,7 +404,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 14px;
+    gap: calc(14 * var(--rail-unit));
     width: 100%;
     height: var(--rail-row);
     min-height: 0;
@@ -391,26 +414,26 @@
     border-radius: 0;
     background: transparent;
     color: var(--rail-muted);
-    font: 450 18px/1 var(--font-sans);
+    font: 450 calc(18 * var(--rail-unit))/1 var(--font-sans);
     letter-spacing: normal;
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
     opacity: 0;
-    transform: translateX(-34px);
+    transform: translateX(calc(-34 * var(--rail-unit)));
     transition: transform var(--rail-motion), opacity 360ms ease-out, color 140ms;
   }
   #mobileDrawerMenu > *::before {
     content: attr(data-number);
-    font: 400 11px/1 ui-monospace, monospace;
+    font: 400 max(10px, 11 * var(--rail-unit))/1 ui-monospace, monospace;
     color: var(--rail-index);
   }
   #mobileDrawerMenu > :not(:last-child)::after {
     content: "";
     position: absolute;
     inset: auto 0 0;
-    height: .5px;
+    height: max(.5px, .5 * var(--rail-unit));
     background: var(--rail-line);
   }
   #mobileDrawer.is-open #mobileDrawerMenu > :is(a, button) {
