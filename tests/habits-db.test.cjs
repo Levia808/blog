@@ -45,6 +45,7 @@ async function fixture() {
   }
   async function call(uid,name,args={}) {
     const params = {
+      is_habit_owner:[],
       habit_journal:[args.p_revision??null,args.p_habits && JSON.stringify(args.p_habits)],
       habit_day:[args.p_from,args.p_to],
       habit_add_note:[args.p_id,args.p_time,args.p_text,args.p_photos],

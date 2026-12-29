@@ -2,6 +2,7 @@
   'use strict';
   const $ = selector => document.querySelector(selector);
   const root = $('#journal'), lock = $('#habit-lock'), table = $('#journal table');
+  const reveal = $('#habit-reveal');
   const scroll = $('.habit-scroll'), editor = $('#habit-editor'), form = $('#habit-editor form');
   const status = $('#habit-status'), error = $('#habit-editor p');
   const chart = $('#trend'), label = $('#trend-label'), count = $('#day-count');
@@ -170,7 +171,7 @@
     $('#habit-empty').hidden = rows.length > 0;
     count.textContent = current ? `Today  ${current.done} / ${current.total}` : view==='day' ? `${first.done} / ${first.total}` : '';
     drawTrend(days);
-    timeline.show(view==='day' ? anchor : null, sessionId);
+    if (!root.inert) timeline.show(view==='day' ? anchor : null, sessionId);
     if (view==='month') showRange(center ? (current ? days.indexOf(current) : 0) : rangeStart);
     if (focus?.dataset.day) table.querySelector(`[data-day="${focus.dataset.day}"][data-row="${focus.dataset.row}"]`)?.focus({preventScroll:true});
     if (focus?.dataset.edit) (body.rows[focus.dataset.edit]?.querySelector('button') || $('#add-habit')).focus({preventScroll:true});
@@ -243,6 +244,9 @@
     root.removeAttribute('aria-busy');
     lock.textContent = message;
     lock.hidden = false;
+    reveal.hidden = true;
+    reveal.disabled = false;
+    reveal.querySelector('span').textContent = '查看追踪';
     editor.close();
     form.reset();
     form.querySelectorAll('input, button').forEach(el => el.disabled = false);
@@ -257,20 +261,40 @@
     render(true);
   }
 
-  async function load(session) {
+  // Check access without fetching any journal entries, including on direct day links.
+  async function checkAccess(session) {
     const id = session.user.id;
     if (sessionId === id) return;
     sessionId = id;
     const request = epoch;
     try {
-      const {data, error} = await window.blogSupabase.rpc('habit_journal');
+      const {data, error} = await window.blogSupabase.rpc('is_habit_owner');
       if (request !== epoch || error?.code === '42501') return;
+      if (error) throw error;
+      if (data !== true) return;
+      lock.hidden = true;
+      reveal.hidden = false;
+    } catch {
+      if (request === epoch) reset('Tracker unavailable. Please reload.');
+    }
+  }
+
+  reveal.addEventListener('click', async () => {
+    if (reveal.hidden || reveal.disabled || !sessionId) return;
+    const request = epoch;
+    reveal.disabled = true;
+    reveal.querySelector('span').textContent = '加载中…';
+    try {
+      const {data, error, status} = await window.blogSupabase.rpc('habit_journal');
+      if (request !== epoch) return;
+      if (error?.code === '42501' || status === 401) return reset();
       if (error || !Array.isArray(data?.habits)) throw error;
       habits = data.habits;
       revision = data.revision;
       root.inert = false;
       render(true);
-      lock.hidden = true;
+      reveal.hidden = true;
+      $('.habit-views [aria-pressed="true"]').focus({preventScroll:true});
       arrive($('.habit-bar'), 0, 5, 240);
       root.querySelectorAll('.habit-panel').forEach((panel,i) => arrive(panel,0,10,330,35+i*45));
       if (!reduced.matches && chart.querySelector('path')) {
@@ -280,7 +304,7 @@
     } catch {
       if (request === epoch) reset('Tracker unavailable. Please reload.');
     }
-  }
+  });
 
   function showEdit(next, center) {
     const before = scroll.offsetHeight, oldCount = habits.length;
@@ -472,7 +496,7 @@
     if (!session || event === 'SIGNED_OUT') return reset();
     if (sessionId && session.user.id !== sessionId) reset();
     const request = epoch;
-    setTimeout(() => { if (request === epoch) load(session); },0);
+    setTimeout(() => { if (request === epoch) checkAccess(session); },0);
   });
   window.addEventListener('pagehide', () => reset());
   window.addEventListener('pageshow', event => {

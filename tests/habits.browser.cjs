@@ -12,10 +12,24 @@ const url = origin + '/habits/';
   const browser = await chromium.launch({executablePath:process.env.CHROME_BIN});
   const errors = [];
   let holdWrite;
-  async function open(id, mobile=false) {
+  const privateReads = new WeakMap();
+  async function reveal(p) {
+    await p.waitForSelector('#habit-reveal');
+    assert(await p.isVisible('#journal[inert]'));
+    assert(await p.isHidden('#note-open'));
+    assert.deepEqual(privateReads.get(p),[]);
+    assert(!((await p.content()).includes('私密测试')));
+    await p.focus('#habit-reveal');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#journal:not([inert])');
+    assert(await p.isHidden('#habit-reveal'));
+    assert.equal(privateReads.get(p)[0],'habit_journal');
+  }
+  async function open(id, mobile=false, hash='') {
     const p = await browser.newPage({serviceWorkers:'block', reducedMotion:'reduce', colorScheme:mobile?'light':'dark',
       viewport:mobile ? {width:390,height:844} : {width:1440,height:930}});
     p.setDefaultTimeout(5000);
+    privateReads.set(p,[]);
     p.on('pageerror', e => errors.push(e.message));
     const user = {id, email:'local@example.test',app_metadata:{provider:'github'},user_metadata:{}};
     await p.route('**/*',async route => {
@@ -26,6 +40,13 @@ const url = origin + '/habits/';
         'Access-Control-Allow-Methods':'POST, GET, DELETE, OPTIONS'};
       if (req.method()==='OPTIONS') return route.fulfill({headers,status:204});
       const send = (json,status=200) => route.fulfill({headers,status,json});
+      if (target.pathname.endsWith('/is_habit_owner')) {
+        assert(id);
+        return send(await call(id,'is_habit_owner'));
+      }
+      if (/\/rpc\/habit_|\/habit-photos\//.test(target.pathname)) {
+        privateReads.get(p).push(target.pathname.split('/').at(-1));
+      }
       if (target.pathname.endsWith('/user')) return send(user);
       if (target.pathname.endsWith('/logout')) return send({});
       if (target.pathname.includes('/storage/v1/object/')) {
@@ -66,9 +87,10 @@ const url = origin + '/habits/';
           refresh_token:'test',expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer'}));
       },{user,project});
     }
-    const response = id && p.waitForResponse(r=>r.url().endsWith('/habit_journal'));
-    await p.goto(url);
-    if (id) assert.equal((await response).status(),id===owner?200:403);
+    const response = id && p.waitForResponse(r=>r.url().endsWith('/is_habit_owner'));
+    await p.goto(url+hash);
+    if (id) assert.equal(await (await response).json(),id===owner);
+    if (id===owner) await reveal(p);
     return p;
   }
   try {
@@ -84,7 +106,9 @@ const url = origin + '/habits/';
     await page.keyboard.press('Space');
     await page.waitForSelector('#journal:not([aria-busy]) td .done');
     assert.equal(await page.locator('#journal').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+    privateReads.set(page,[]);
     await page.reload();
+    await reveal(page);
     await page.waitForSelector('#journal:not([inert]) td .done');
     assert.equal(await page.textContent('#trend-label'),'100% completed');
     await page.click('td button');
@@ -139,6 +163,8 @@ const url = origin + '/habits/';
       const guest = await open(id,!!id);
       assert.equal(await guest.locator('#journal').evaluate(e=>e.inert && getComputedStyle(e).filter.includes('blur(')),true);
       assert.equal(await guest.textContent('#habit-lock'),'This page is private.');
+      assert(await guest.isHidden('#habit-reveal'));
+      assert.deepEqual(privateReads.get(guest),[]);
       assert(!((await guest.content()).includes('Private habit')));
       assert(await guest.isHidden('#note-open'));
       await guest.focus('#add-habit');
@@ -154,6 +180,10 @@ const url = origin + '/habits/';
     await phone.waitForSelector('#journal:not([inert]) td .due');
     assert(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await db.query("insert into moments(user_id,content,created_at) values ($1,'My moment',now()),($2,'Unrelated',now())",[owner,other]);
+    const daily = await open(owner,true,'#day');
+    await daily.getByText('My moment',{exact:true}).waitFor();
+    assert.deepEqual(privateReads.get(daily),['habit_journal','habit_day']);
+    await daily.close();
     // Walk the whole month without scrolling the matrix or changing the trend.
     await phone.click('button[data-move="-1"]');
     const visibleDays = phone.locator('th:not([hidden]) [data-open-day]');

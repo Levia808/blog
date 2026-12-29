@@ -1,17 +1,36 @@
 /* The lock sits outside the inert matrix so the site navigation stays available. */
 html:has(#journal[inert]), body:has(#journal[inert]) { overflow: hidden; }
 #journal[inert] { filter: blur(20px); opacity: .68; pointer-events: none; user-select: none; }
-#habit-lock {
+#habit-lock, #habit-reveal {
   position: fixed;
   inset: 50% 0 auto;
+  margin: 0 auto;
   transform: translateY(-50%);
+  z-index: 2;
+  user-select: none;
+}
+#habit-lock {
   text-align: center;
   font: 520 clamp(15px, 2vw, 20px)/1.5 var(--font-sans);
   color: var(--swiss-ink);
-  z-index: 2;
   pointer-events: none;
-  user-select: none;
 }
+#habit-reveal:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--swiss-ink);
+  color: var(--swiss-bg);
+  font: 560 15px/1.5 var(--font-sans);
+  cursor: pointer;
+}
+#habit-reveal:focus-visible { outline: 2px solid var(--swiss-ink); outline-offset: 5px; }
+#habit-reveal:disabled { cursor: progress; }
 #journal {
   --settle: cubic-bezier(.2,.8,.2,1);
   --panel: var(--swiss-surface);
@@ -198,6 +217,8 @@ html:has(#journal[inert]), body:has(#journal[inert]) { overflow: hidden; }
   #day-count::after { transition: visibility 0s 120ms, opacity 120ms ease-out; }
   #journal[aria-busy] #day-count::after { transition-delay: 320ms; }
   #habit-lock { animation: habit-private 180ms ease-out 120ms backwards; }
+  #habit-reveal { animation: habit-private 180ms ease-out; transition: scale 150ms ease-out; }
+  #habit-reveal:active { scale: .96; }
   @keyframes habit-private { from { opacity: 0; } }
   #journal:not([inert]) {
     transition: filter 260ms var(--settle), opacity 200ms ease-out;
