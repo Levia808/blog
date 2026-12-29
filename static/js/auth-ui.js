@@ -391,7 +391,7 @@
   // ====== Auth UI Update ======
   var authUpdateId = 0;
   var displayedUserId = null;
-  var navAvatars = [document.getElementById('userAvatar'), document.getElementById('userMenuAvatar')];
+  var navAvatars = [document.getElementById('userAvatar'), document.getElementById('userMenuAvatar'), document.getElementById('note-avatar'), document.getElementById('mcAvatar')];
   function updateAuthUI() {
     var updateId = ++authUpdateId;
     Auth.user().then(function (user) {

@@ -51,10 +51,13 @@ const old = project + '/storage/v1/object/public/media/owner/a%20b.jpg';
 const full = root + 'media/media/owner/a%20b.jpg.webp';
 const preview = root + 'media/feed-v1/hash.webp';
 const viewer = vm.createContext({
-  URL, window: {}, siteRoot: new URL(root), pendingMediaMimeByUrl: {}, escapeHtml: String,
+  URL, window: {}, document: {currentScript:{src:root+'js/moment-content.js'}}, pendingMediaMimeByUrl: {},
   reviewedMedia: { [publishedKey]: [full.slice(root.length), preview.slice(root.length), 760, 520] }
 });
-vm.runInContext(source.slice(helpersStart, helpersEnd) + source.slice(source.indexOf('  function serverAttachment('), source.indexOf('  function attachmentEditor(')), viewer);
+viewer.window.BLOG_REVIEWED_MEDIA = viewer.reviewedMedia;
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname, '../static/js/moment-content.js'), 'utf8'), viewer);
+Object.assign(viewer, viewer.window.MomentContent);
+vm.runInContext(source.slice(helpersStart, helpersEnd) + source.slice(source.indexOf('  async function waitForServerMedia('), source.indexOf('  function attachmentEditor(')), viewer);
 const reviewed = viewer.mediaForDisplay(old, true);
 assert.equal(reviewed.full, full);
 assert.equal(reviewed.preview, preview);

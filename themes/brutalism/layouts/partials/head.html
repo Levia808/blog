@@ -105,6 +105,15 @@
 {{- if not (in (slice "admin" "admin-old" "login" "profile") .Layout) }}
 {{ partialCached "perception-head.html" . .IsHome (eq .Layout "perception") }}
 {{- end }}
+{{- if in (slice "moments" "habits") .Layout }}
+{{- $post := resources.Get "css/composer-dialog.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ $post.RelPermalink }}">
+{{- end }}
+{{- if eq .Layout "habits" }}
+<meta name="robots" content="noindex,nofollow">
+{{- $habits := resources.Get "css/habits.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ $habits.RelPermalink }}">
+{{- end }}
 {{- if eq .Layout "moments" -}}
   {{- $momentCSS := slice (resources.Get "css/vendor/bootstrap-moment-components.css") (resources.Get "css/moment-components.css") | resources.Concat "css/moment-components.bundle.css" -}}
   {{- if hugo.IsProduction }}{{ $momentCSS = $momentCSS | minify | fingerprint }}{{ end }}

@@ -1,0 +1,86 @@
+{{ define "main" }}
+{{ partial "habit-icons.html" . }}
+<div id="habit-glass" aria-hidden="true"></div>
+<p id="habit-lock" lang="en" role="status">This page is private.</p>
+<div id="journal" lang="en" inert>
+  <header class="habit-bar">
+    <div class="habit-month">
+      <button data-move="-1" aria-label="Previous month"><svg><use href="#habit-ChevronLeft"/></svg></button>
+      <time id="month"></time>
+      <button data-move="1" aria-label="Next month"><svg><use href="#habit-ChevronRight"/></svg></button>
+    </div>
+    <div class="habit-views" lang="zh-CN" role="group" aria-label="追踪视图">
+      <button data-view="month" aria-pressed="true">月</button>
+      <button data-view="week" aria-pressed="false">周</button>
+      <button data-view="day" aria-pressed="false">天</button>
+    </div>
+    <button id="current">Today</button>
+    <button id="add-habit" class="habit-primary" aria-label="Add habit"><svg><use href="#habit-Plus"/></svg><span>Add habit</span></button>
+  </header>
+  <div class="habit-tray">
+    <section class="habit-panel" id="matrix-panel">
+      <div class="habit-heading"><h1>Habit matrix</h1><span id="day-count"></span></div>
+      <div class="habit-scroll" role="region" aria-label="Monthly habits">
+        <table aria-label="Habit matrix"></table>
+      </div>
+      <p id="habit-empty" hidden>Add your first habit to start tracking.</p>
+      <ul class="habit-key">
+        <li><i class="done"><svg><use href="#habit-Check"/></svg></i>Completed</li>
+        <li><i class="missed"></i>Missed</li>
+        <li><i class="due"></i>Due today</li>
+        <li><i class="upcoming"></i>Upcoming</li>
+        <li><i class="off"></i>Not scheduled</li>
+      </ul>
+    </section>
+    <section class="habit-panel" id="trend-panel">
+      <div class="habit-heading"><h2>Consistency trend</h2><output id="trend-label"></output></div>
+      <div id="trend"></div>
+    </section>
+    <section class="habit-panel" id="day-panel" hidden>
+      <div class="habit-heading"><h2>Timeline</h2><time id="note-date"></time></div>
+      <div id="day-feed" lang="zh-CN" role="region" aria-label="当日时间线" aria-live="polite"></div>
+      <form id="note-form" class="post-body" lang="zh-CN">
+        <div class="note-top">
+          <button type="button" id="note-close" aria-label="关闭并保留草稿"><svg aria-hidden="true"><use href="#habit-X"/></svg></button>
+          <time id="note-target"></time>
+        </div>
+        <div class="mc-media-list" id="note-previews"></div>
+        <div class="note-capsule">
+          <span class="note-identity" aria-hidden="true">L<img id="note-avatar" alt=""></span>
+          <textarea id="note-text" rows="1" placeholder="写下此刻… 仅自己可见" maxlength="2000" aria-label="私密记录" autocomplete="off" enterkeyhint="send"></textarea>
+          <input type="file" id="note-input" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,.heic,.heif" multiple hidden>
+          <div class="note-tools">
+            <button type="button" id="note-pick" aria-label="添加图片" title="添加图片">
+              <svg class="note-plus" aria-hidden="true"><use href="#habit-Plus"/></svg>
+              <svg class="note-image" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-4-4a2 2 0 0 0-3 0L5 20"/></svg>
+            </button>
+            <span class="note-private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>仅自己可见</span>
+            <button id="note-submit" aria-label="保存私密记录" title="保存私密记录" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg><span>保存</span></button>
+          </div>
+        </div>
+        <p id="note-error" role="alert" hidden></p>
+      </form>
+    </section>
+  </div>
+  <dialog id="note-dialog" class="post-dialog" data-lenis-prevent lang="zh-CN" aria-label="写私密记录">
+    <div class="note-morph"><svg aria-hidden="true"><use href="#habit-Plus"/></svg></div>
+  </dialog>
+  <button type="button" id="note-open" lang="zh-CN" aria-haspopup="dialog" aria-controls="note-dialog" aria-label="写私密记录" title="写私密记录"><svg aria-hidden="true"><use href="#habit-Plus"/></svg></button>
+  <dialog id="note-photo" aria-label="查看图片"><button type="button" aria-label="关闭图片"><svg><use href="#habit-X"/></svg></button><img alt="记录图片"></dialog>
+  <p id="habit-status" role="alert"></p>
+  <dialog id="habit-editor" aria-labelledby="habit-title">
+    <form>
+      <div class="habit-heading"><h2 id="habit-title"></h2><button type="button" id="dismiss" aria-label="Close"><svg><use href="#habit-X"/></svg></button></div>
+      <label>Name<input type="text" name="title" maxlength="60" required autocomplete="off" autofocus></label>
+      <fieldset id="habit-icons"><legend>Icon</legend></fieldset>
+      <fieldset id="habit-days"><legend>Repeat</legend></fieldset>
+      <label>Start date<input type="date" name="start" min="1900-01-01" required></label>
+      <p role="alert"></p>
+      <div class="habit-actions">
+        <button type="button" id="remove-habit"><svg><use href="#habit-Trash2"/></svg>Delete</button>
+        <button class="habit-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+{{ end }}

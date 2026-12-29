@@ -38,12 +38,12 @@
     {{ block "main" . }}{{ end }}
   </main>
   {{- if not (eq .Layout "admin") }}
-  {{ partial "footer.html" . }}
+  {{ if ne .Layout "habits" }}{{ partial "footer.html" . }}{{ end }}
   {{- if $P.auth }}
   {{ partial "auth-modal.html" . }}
   {{- end }}
   {{- end }}
   {{ partial "scripts.html" . }}
-  {{ partial "blog-notes.html" . }}
+  {{ if ne .Layout "habits" }}{{ partial "blog-notes.html" . }}{{ end }}
 </body>
 </html>

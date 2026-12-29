@@ -436,7 +436,7 @@
             try { target = new URL(anchor.href, window.location.href); } catch (_) { return; }
             if (target.origin !== window.location.origin || target.search || target.hash || target.pathname === window.location.pathname) return;
             if (/\.(?:mp4|webm|mov|mp3|m4a|m4v|avi|pdf)$/i.test(target.pathname)) return;
-            if (/^\/(?:admin|admin-cms|login|profile|api)(?:\/|$)/i.test(target.pathname)) return;
+            if (/^\/(?:admin|admin-cms|login|profile|habits|api)(?:\/|$)/i.test(target.pathname)) return;
             var url = target.href;
             if (queuedPrefetches.has(url)) return;
             queuedPrefetches.add(url);

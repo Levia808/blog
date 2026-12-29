@@ -25,21 +25,29 @@
 <script defer src="{{ "js/comments.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/comments.js" "static/js/comments.js" }}"></script>
 {{- end }}
 {{- if not (eq .Layout "admin") }}
-{{ partial "float-player.html" . }}
+{{ if ne .Layout "habits" }}{{ partial "float-player.html" . }}{{ end }}
 {{- end }}
 {{- if and $P.auth (fileExists "static/js/pwa-sync.js") }}
 <script defer src="{{ "js/pwa-sync.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/pwa-sync.js" "static/js/pwa-sync.js" }}"></script>
 <script defer src="{{ "js/upload-status.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/upload-status.js" "static/js/upload-status.js" }}"></script>
 {{- end }}
-{{- if and $P.auth (eq .Layout "moments") (fileExists "static/js/moments.js") }}
+{{- if and $P.auth (in (slice "moments" "habits") .Layout) }}
 {{- with resources.Get "media-feed.json" }}
 <script>window.BLOG_REVIEWED_MEDIA = {{ . | transform.Unmarshal | jsonify | safeJS }};</script>
 {{- end }}
+<script defer src="{{ "js/composer-dialog.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/composer-dialog.js" "static/js/composer-dialog.js" }}"></script>
+<script defer src="{{ "js/moment-content.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/moment-content.js" "static/js/moment-content.js" }}"></script>
+{{- end }}
+{{- if and $P.auth (eq .Layout "moments") (fileExists "static/js/moments.js") }}
 <script defer src="{{ "js/moments.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/moments.js" "static/js/moments.js" }}"></script>
 {{- if and site.Params.mediaInbox (not site.Params.mediaOrigin) }}
 <link rel="stylesheet" href="{{ "css/server-media-publish.css" | relURL }}?v={{ partialCached "asset-version.html" "static/css/server-media-publish.css" "static/css/server-media-publish.css" }}">
 <script defer src="{{ "js/server-media-publish.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/server-media-publish.js" "static/js/server-media-publish.js" }}"></script>
 {{- end }}
+{{- end }}
+{{- if eq .Layout "habits" }}
+{{- $habits := slice (resources.Get "js/vendor/habit-shapes.js") (resources.Get "js/habit-timeline.js") (resources.Get "js/habits.js") | resources.Concat "js/habits.bundle.js" | minify | fingerprint }}
+<script defer src="{{ $habits.RelPermalink }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "profile") (fileExists "static/js/profile.js") }}
 <script defer src="{{ "js/profile.js" | relURL }}?v={{ partialCached "asset-version.html" "static/js/profile.js" "static/js/profile.js" }}"></script>

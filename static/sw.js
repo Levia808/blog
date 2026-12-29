@@ -33,7 +33,7 @@ self.addEventListener('activate', (event) => {
 function isPrivatePath(pathname) {
   const scopePath = new URL(self.registration.scope).pathname;
   const localPath = pathname.startsWith(scopePath) ? `/${pathname.slice(scopePath.length)}` : pathname;
-  return /^\/(?:admin|admin-cms|login|profile)(?:\/|$)/i.test(localPath) || /^\/api(?:\/|$)/i.test(localPath);
+  return /^\/(?:admin|admin-cms|login|profile|habits)(?:\/|$)/i.test(localPath) || /^\/api(?:\/|$)/i.test(localPath);
 }
 
 async function trimCache(cacheName, maxEntries) {

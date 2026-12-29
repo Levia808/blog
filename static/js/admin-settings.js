@@ -14,6 +14,7 @@ window.mountAdminSettings = function ({ getGhToken, readFile, writeFile, preview
   const menu = {
     moments: '动态',
     perception: '感知',
+    habits: '追踪',
     archives: '归档',
     search: '搜索',
     tags: '标签',

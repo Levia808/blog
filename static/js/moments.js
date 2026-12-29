@@ -5,7 +5,7 @@
   if (!root) return;
   var momentsScriptURL = document.currentScript && document.currentScript.src;
   var siteRoot = new URL('../', momentsScriptURL || window.location.href);
-  var reviewedMedia = window.BLOG_REVIEWED_MEDIA || {};
+  var {escapeHtml,renderMarkdown,selectFiles:publicFileSelection,serverAttachment,mediaForDisplay} = window.MomentContent;
   var activityAnimationURL = new URL('../vendor/lottie-icons/activity.json', momentsScriptURL || window.location.href).href;
   var visibilityAnimationURL = new URL('../vendor/lottie-icons/visibility.json', momentsScriptURL || window.location.href).href;
 
@@ -53,12 +53,6 @@
   var historyLoadFailed = false;
   var historySentinel = document.getElementById('momentsHistorySentinel');
   var historyObserver = null;
-
-  function escapeHtml(value) {
-    return String(value || '').replace(/[&<>'"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c];
-    });
-  }
 
   /* ── Threads 串文转发: 正文链接识别 → 读静态 JSON 资源 → 复刻官方 embed 卡片 (降级为链接) ──
      卡片 UI 复刻 Threads 官方 text-post-media embed: 白底 / 16px 圆角 / 头像+名字+时间 /
@@ -881,7 +875,7 @@
     setLocStatus('');
   }
 
-  mcLocAdd.addEventListener('click', function () { openLocPanel(); });
+  mcLocAdd.addEventListener('click', function () { if (mcLocPanel.hidden) openLocPanel(); else closeLocPanel(); });
   mcLocRemove.addEventListener('click', function () { clearLocation(); });
   mcLocateBtn.addEventListener('click', function () { gpsLocate(); });
   mcLocList.addEventListener('click', function (e) {
@@ -1164,15 +1158,6 @@
       if (offset < text.length) fragment.appendChild(document.createTextNode(text.slice(offset)));
       node.parentNode.replaceChild(fragment, node);
     });
-  }
-
-  function renderMarkdown(value) {
-    var html = escapeHtml(value).replace(/`([^`]+)`/g, '<code>$1</code>');
-    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    return html.split(/\n{2,}/).map(function (block) {
-      return '<p>' + block.replace(/\n/g, '<br>') + '</p>';
-    }).join('');
   }
 
   var noticeTimer = null;
@@ -2120,8 +2105,64 @@
     resetLocState();
   }
 
+  var desktopComposer = window.matchMedia('(min-width:769px)');
+  var inlineFrame = composer.parentElement;
+  var mcDialog = document.getElementById('mcDialog');
+  var mcClock = document.getElementById('mcClock');
+  var clockFormat = new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  var clockTimer;
+  function updateComposerClock() {
+    clearTimeout(clockTimer);
+    if (!mcDialog.open) return;
+    var now = new Date();
+    mcClock.dateTime = now.toISOString();
+    mcClock.textContent = clockFormat.format(now);
+    clockTimer = setTimeout(updateComposerClock, 60000 - now.getTime() % 60000);
+  }
+  var shell = window.createComposerDialog(mcDialog, composer, mcInput, showComposer, function () {
+    clearTimeout(clockTimer);
+    composer.hidden = true;
+  });
+  document.addEventListener('visibilitychange', updateComposerClock);
+  function layoutComposer() {
+    if (composerAnimation) composerAnimation.cancel();
+    composerAnimation = null;
+    inlineFrame.classList.remove('is-animating');
+    shell.dismiss();
+    (desktopComposer.matches ? shell.morph : inlineFrame).append(composer);
+    mcCancelBtn.setAttribute('aria-label',desktopComposer.matches ? '关闭并保留草稿' : '取消');
+    fabEl.setAttribute('aria-controls',desktopComposer.matches ? 'mcDialog' : 'momentsComposer');
+    fabEl.setAttribute('aria-haspopup',desktopComposer.matches ? 'dialog' : 'false');
+    if (composerOpen) {
+      composer.hidden = false;
+      if (desktopComposer.matches) { shell.expand(true); updateComposerClock(); }
+      else mcInput.focus();
+    }
+  }
+
   function showComposer(show, immediate) {
-    if (show === composerOpen && !(immediate && composerAnimation)) return;
+    if (show && !fabEl.classList.contains('is-visible')) return;
+    if (desktopComposer.matches) {
+      if (!show && immediate) {
+        shell.dismiss();
+        resetComposer();
+      } else {
+        if (show === composerOpen) return;
+        if (show) {
+          loginWall.hidden = true;
+          composer.hidden = false;
+        } else closeLocPanel();
+        shell.expand(show);
+        if (show) updateComposerClock();
+      }
+      composerOpen = show;
+      fabEl.setAttribute('aria-expanded', String(show));
+      return;
+    }
+    if (show === composerOpen && !(immediate && composerAnimation)) {
+      if (immediate && !show) resetComposer();
+      return;
+    }
     var frame = composer.parentElement;
     var from = frame.getBoundingClientRect().height;
     if (composerAnimation) {
@@ -2167,16 +2208,18 @@
     };
   }
 
+  function published() {
+    if (desktopComposer.matches) {
+      if (mcDialog.open) shell.morph.style.height = shell.morph.offsetHeight + 'px';
+      resetComposer();
+    }
+    showComposer(false);
+  }
+
   function renderSelectedMedia() {
     var hint = document.getElementById('mcPublicMediaHint');
     if (hint) hint.hidden = !selectedMedia.some(function (item) { return item.publicMedia; });
-    mcMediaList.innerHTML = selectedMedia.map(function (item, index) {
-      var preview = /image\/hei[cf]/.test(item.type) ? '<span class="mc-format">HEIC / HEIF</span>' : item.type.startsWith('video')
-        ? '<video src="' + escapeHtml(item.preview || item.url) + '" muted playsinline preload="metadata"></video>'
-        : '<img src="' + escapeHtml(item.preview || item.url) + '" alt="">';
-      return '<div class="mc-media-item">' + preview +
-        '<button type="button" class="mm-remove" data-remove-media="' + index + '">×</button></div>';
-    }).join('');
+    mcMediaList.innerHTML = window.MomentContent.previews(selectedMedia);
   }
 
   function showMomentsLoading(show) {
@@ -2237,7 +2280,7 @@
         history.replaceState(history.state, '', location.pathname + location.search);
         showComposer(true);
       }
-      if (!canPublish && currentProfile !== null && !composer.hidden) showComposer(false, true);
+      if (!canPublish && currentProfile !== null) showComposer(false, true);
     } else {
       currentUser = null;
       currentProfile = null;
@@ -2278,7 +2321,7 @@
           created_at: new Date().toISOString()
         };
         await window.PwaSync.enqueue(currentUser.id, 'moment.create', { moment: draft });
-        showComposer(false);
+        published();
         await refreshPwaProjection();
       } catch (queueError) {
         mcError.textContent = queueError.message || '本机无法保存待办；内容仍保留在编辑框中。';
@@ -2309,7 +2352,7 @@
         .insert({ user_id: authorId, content: content, media: media, location: selectedLocation })
         .select();
       if (result.error) throw result.error;
-      showComposer(false);
+      published();
       if (window.showMobileToast) window.showMobileToast('动态已发布');
       await loadMoments();
     } catch (error) {
@@ -2322,19 +2365,6 @@
   });
 
   mcCancelBtn.addEventListener('click', function () { showComposer(false); });
-
-  function publicFileSelection(input, alert, add) {
-    var rejected = false;
-    Array.from(input.files).forEach(function (file) {
-      var type = window.Admin.publicMediaType(file);
-      if (!type || !file.size || file.size > 25 * 1024 * 1024) { rejected = true; return; }
-      add(file, type);
-    });
-    if (alert) {
-      alert.textContent = rejected ? '部分文件无法添加：请选择支持的图片或视频，单文件不超过 25 MiB。' : '';
-      alert.hidden = !rejected;
-    }
-  }
 
   if (mcFileInput) mcFileInput.addEventListener('change', function () {
     var add = function (file, type) {
@@ -2355,18 +2385,6 @@
       renderSelectedMedia();
     }
   });
-
-  function serverAttachment(url) {
-    try {
-      var parsed = new URL(url);
-      var origin = new URL(window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev').origin;
-      if (parsed.origin !== origin || parsed.username || parsed.password || parsed.search ||
-          !/^\/media\/media\/ecs\/[0-9a-f]{64}\.(?:png|webp|mp4)$/.test(parsed.pathname)) return null;
-      var poster = parsed.pathname.endsWith('.mp4') && /^#poster=([0-9a-f]{64}\.webp)$/.exec(parsed.hash);
-      parsed.hash = '';
-      return {full: parsed.href, reviewed:true, poster: poster ? new URL(poster[1], parsed).href : ''};
-    } catch (_) { return null; }
-  }
 
   async function waitForServerMedia(urls) {
     await Promise.all(urls.filter(serverAttachment).map(function (url) { return window.GitHubMedia.published(url); }));
@@ -2806,37 +2824,6 @@
     var i = u.lastIndexOf('/');
     if (i < 0) return u;
     return u.slice(0, i + 1) + 'preview-' + u.slice(i + 1);
-  }
-
-  var reviewedPagesPaths;
-  function mediaForDisplay(url, isPublic) {
-    if (isPublic && window.Admin?.isPublicMediaUrl?.(url)) {
-      return {full:url, reviewed:true, download:/\.hei[cf]$/i.test(url)};
-    }
-    var attachment = serverAttachment(url);
-    if (attachment) return attachment;
-    try {
-      var parsed = new URL(url);
-      if (isPublic && !parsed.username && !parsed.password && !parsed.search) {
-        var entry;
-        var prefix = '/storage/v1/object/public/';
-        var pagesOrigin = new URL(window.BLOG_PAGES_MEDIA_ORIGIN || 'https://blog-go3.pages.dev').origin;
-        if (parsed.origin === pagesOrigin) {
-          if (!reviewedPagesPaths) {
-            reviewedPagesPaths = new Map(Object.values(reviewedMedia).map(function (item) {
-              return [decodeURIComponent(new URL(item[0], pagesOrigin).pathname), item];
-            }));
-          }
-          entry = reviewedPagesPaths.get(decodeURIComponent(parsed.pathname));
-        } else if (parsed.origin === 'https://iyquixzprfwkglaqptxj.supabase.co' && parsed.pathname.indexOf(prefix) === 0) {
-          var key = decodeURIComponent(parsed.pathname.slice(prefix.length));
-          entry = Object.prototype.hasOwnProperty.call(reviewedMedia, key) && reviewedMedia[key];
-        }
-        if (entry) return { full: new URL(entry[0], siteRoot).href + parsed.hash,
-          preview: entry[1] ? new URL(entry[1], siteRoot).href : '', w: entry[2], h: entry[3], reviewed: true };
-      }
-    } catch (_) { /* Keep local drafts and unrecognized media unchanged. */ }
-    return { full: url };
   }
 
   function momentAttachmentHtml(media, momentId, useLegacyPreview) {
@@ -3876,6 +3863,8 @@
      作者登录后显示; 点击 → 平滑滚回顶部 + 发送框显现 + 聚焦 */
   var fabEl = document.getElementById('momentsFab');
   if (fabEl) {
+    layoutComposer();
+    desktopComposer.addEventListener('change', layoutComposer);
     var fabCur = 0, fabTarget = 0, fabLastY = window.scrollY, fabRaf = null;
     function fabFrame() {
       fabCur += (fabTarget - fabCur) * 0.16;
@@ -3889,7 +3878,7 @@
       fabRaf = requestAnimationFrame(fabFrame);
     }
     function fabKick() {
-      if (reduceComposerMotion.matches) return;
+      if (desktopComposer.matches || reduceComposerMotion.matches) return;
       var dy = window.scrollY - fabLastY;
       fabLastY = window.scrollY;
       var speed = Math.max(-1, Math.min(1, dy / 10));
@@ -3903,6 +3892,7 @@
         showComposer(false);
         return;
       }
+      if (desktopComposer.matches) return showComposer(true);
       if (reduceComposerMotion.matches) {
         window.scrollTo(0, 0);
       } else if (window.__lenis && typeof window.__lenis.scrollTo === 'function') {
