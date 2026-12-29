@@ -47,7 +47,7 @@
       <div id="day-feed" lang="zh-CN" role="region" aria-label="当日时间线" aria-live="polite"></div>
     </section>
   </div>
-  <dialog id="note-dialog" class="post-dialog" data-lenis-prevent lang="zh-CN" aria-label="写私密记录">
+  <dialog id="note-dialog" class="post-dialog" data-lenis-prevent lang="zh-CN" aria-label="写私密记录或打卡">
     <div class="note-morph">
       <svg aria-hidden="true"><use href="#habit-Plus"/></svg>
       <form id="note-form" class="post-body" lang="zh-CN">
@@ -67,10 +67,102 @@
           <button id="note-submit" aria-label="保存私密记录" title="保存私密记录" disabled><span>保存</span></button>
         </div>
         <p id="note-error" role="alert" hidden></p>
+        <div id="habit-quick" lang="en" role="group" aria-label="Quick check-ins for today" hidden>
+          <span>Today</span>
+          <button type="button" data-icon="Droplets" data-alias="喝水">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <use class="quick-drop" href="#habit-Droplets"/>
+              <ellipse class="quick-ripple" cx="12" cy="23" rx="11" ry="3"/>
+            </svg>
+            <span>Drink water</span><output></output>
+          </button>
+          <button type="button" data-icon="Footprints" data-alias="散步">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <use class="quick-foot" href="#habit-left-foot"/>
+              <use class="quick-foot" href="#habit-right-foot"/>
+            </svg>
+            <span>Walk</span><output></output>
+          </button>
+          <button type="button" data-icon="Coffee" data-alias="喝咖啡">
+            <svg aria-hidden="true" viewBox="0 0 32 32"><use href="#quick-coffee-cup"/></svg>
+            <span>Coffee</span><output></output>
+          </button>
+        </div>
+        <div id="quick-confirm" lang="en" inert>
+          <div class="quick-clip">
+            <div class="quick-body">
+              <div class="quick-summary" aria-live="polite">
+                <strong id="quick-name"></strong>
+                <span id="quick-history"></span>
+                <span id="quick-includes"></span>
+              </div>
+              <div id="quick-track">
+                <span class="quick-wash"></span>
+                <span class="quick-hint">Slide to confirm</span>
+                <button type="button" id="quick-grip" aria-describedby="quick-history">
+                  <svg class="quick-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                  <span class="quick-done" aria-hidden="true">
+                    <svg class="quick-glass" viewBox="0 0 32 36">
+                      <defs>
+                        <clipPath id="quick-glass-inside"><path d="M7.5 10h17l-2.3 19q-.1 1.5-1.7 1.5h-9q-1.6 0-1.7-1.5Z"/></clipPath>
+                      </defs>
+                      <path d="M5 8h22l-2.6 21.8Q24 33 21 33H11q-3 0-3.4-3.2Z"/>
+                      <path class="quick-pour" d="M8 1.5Q16 1.5 16 12v17" pathLength="1" stroke-width="2.4"/>
+                      <g clip-path="url(#quick-glass-inside)" stroke="none" fill="currentColor">
+                        <g class="quick-level">
+                          <path class="quick-wave" d="M-20 12q4-2.6 8 0t8 0 8 0 8 0 8 0 8 0 8 0 8 0 8 0v22h-72Z"/>
+                          <g fill="var(--swiss-ink)">
+                            <circle cx="13" cy="17" r="1.1"/><circle cx="18.5" cy="21" r=".9"/>
+                          </g>
+                        </g>
+                      </g>
+                    </svg>
+                    <svg class="quick-steps" viewBox="0 0 56 30">
+                      <defs>
+                        <path id="quick-sole" d="M1 2.8Q1.5 1 5 1.5v7Q1 9 1 6ZM7 1.8C10 1.8 12 .1 16 .6c6 1 5 8 0 8.6C12.5 10 10 7.7 7 8Z"/>
+                      </defs>
+                      <g fill="currentColor" stroke="none">
+                        <g transform="translate(1 17) rotate(9)"><use href="#quick-sole"/></g>
+                        <g transform="translate(12 13) rotate(-9) scale(1 -1)"><use href="#quick-sole"/></g>
+                        <g transform="translate(23 17) rotate(9)"><use href="#quick-sole"/></g>
+                        <g transform="translate(34 13) rotate(-9) scale(1 -1)"><use href="#quick-sole"/></g>
+                      </g>
+                    </svg>
+                    <svg class="quick-coffee" viewBox="0 0 32 32">
+                      <g id="quick-coffee-cup">
+                        <path d="M4 13h19v7a7 7 0 0 1-7 7h-5a7 7 0 0 1-7-7Zm19 1h2a4 4 0 0 1 0 8h-2.3M3 30h22"/>
+                        <g class="coffee-steam"><path d="M9 9c2-2-2-4 0-6"/><path d="M14 9c2-3-2-5 0-8"/><path d="M19 9c2-2-2-4 0-6"/></g>
+                      </g>
+                      <path class="coffee-fill" fill="currentColor" stroke="none" d="M6.5 16q3-1.5 7 0t7 0v4a4.5 4.5 0 0 1-4.5 4.5h-5A4.5 4.5 0 0 1 6.5 20Z"/>
+                    </svg>
+                    Confirmed
+                  </span>
+                </button>
+              </div>
+              <button type="button" id="quick-cancel" aria-label="Cancel check-in" title="Cancel check-in"><svg aria-hidden="true"><use href="#habit-X"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <p id="quick-status" role="status" lang="en"></p>
       </form>
     </div>
   </dialog>
-  <button type="button" id="note-open" lang="zh-CN" aria-haspopup="dialog" aria-controls="note-dialog" aria-label="写私密记录" title="写私密记录"><svg aria-hidden="true"><use href="#habit-Plus"/></svg></button>
+  <button type="button" id="note-open" lang="zh-CN" aria-haspopup="dialog" aria-controls="note-dialog" aria-label="写私密记录或打卡" title="写私密记录或打卡"><svg aria-hidden="true"><use href="#habit-Plus"/></svg></button>
+  <dialog id="entry-dialog" data-lenis-prevent aria-label="时间线详情" lang="zh-CN">
+    <header>
+      <span class="note-identity" aria-hidden="true">L<img id="entry-avatar" alt=""></span>
+      <time id="entry-time"></time>
+      <button type="button" id="entry-close" aria-label="关闭详情" autofocus><svg aria-hidden="true"><use href="#habit-X"/></svg></button>
+    </header>
+    <div id="entry-title"></div>
+    <div class="note-content"></div>
+    <div class="note-media"></div>
+    <button type="button" id="entry-delete" lang="en" hidden>
+      <svg aria-hidden="true"><use href="#habit-Trash2"/></svg>
+      <span aria-live="polite">Delete</span>
+    </button>
+    <p id="entry-error" role="alert"></p>
+  </dialog>
   <dialog id="note-photo" aria-label="查看图片"><button type="button" aria-label="关闭图片"><svg><use href="#habit-X"/></svg></button><img alt="记录图片"></dialog>
   <p id="habit-status" role="alert"></p>
   <dialog id="habit-editor" aria-labelledby="habit-title">

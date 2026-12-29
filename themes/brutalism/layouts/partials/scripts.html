@@ -46,7 +46,7 @@
 {{- end }}
 {{- end }}
 {{- if eq .Layout "habits" }}
-{{- $habits := slice (resources.Get "js/vendor/habit-shapes.js") (resources.Get "js/habit-timeline.js") (resources.Get "js/habits.js") | resources.Concat "js/habits.bundle.js" | minify | fingerprint }}
+{{- $habits := slice (resources.Get "js/vendor/habit-shapes.js") (resources.Get "js/habit-timeline.js") (resources.Get "js/habit-confirm.js") (resources.Get "js/habits.js") | resources.Concat "js/habits.bundle.js" | minify | fingerprint }}
 <script defer src="{{ $habits.RelPermalink }}"></script>
 {{- end }}
 {{- if and $P.auth (eq .Layout "profile") (fileExists "static/js/profile.js") }}

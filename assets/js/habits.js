@@ -42,7 +42,92 @@
   }
   reduced.addEventListener('change', () => { if (reduced.matches) stopMotion(); });
 
-  const timeline = habitTimeline({dateKey, midnight, arrive, reset});
+  const quick = $('#habit-quick'), quickStatus = $('#quick-status');
+  const shortcuts = [...quick.querySelectorAll('button')].map(button => ({
+    button, name:button.querySelector('span').textContent, output:button.querySelector('output')
+  }));
+  const closeQuick = habitConfirm({shortcuts,record:item=>timeline.withDraft(note=>recordQuick(item,note)),reduced});
+  const timeline = habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick});
+  function shortcutFor(habit) {
+    return shortcuts.find(({name,button})=>habit.name===button.dataset.alias || habit.name.toLowerCase()===name.toLowerCase());
+  }
+
+  // A matrix check counts once per day. Keep the individual times alongside it.
+  function updateQuick() {
+    quick.hidden = root.inert;
+    for (const shortcut of shortcuts) {
+      const {button,name,output} = shortcut;
+      const habit = habits.find(h => shortcutFor(h)?.name===name);
+      const last = habit?.times?.[today]?.at(-1);
+      shortcut.last = last?.stamp || last;
+      const total = habit?.times?.[today]?.length || (habit?.checks.includes(today) ? 1 : 0);
+      const value = total ? String(total) : '';
+      if (output.value !== value) {
+        output.value = value;
+        arrive(output,0,5,180);
+      }
+      button.title = name+' · '+total+' today';
+      button.setAttribute('aria-label',button.title);
+    }
+  }
+
+  function recordQuick({button,name},note) {
+    if (root.inert) return;
+    if (saving) {
+      quickStatus.textContent = 'Still saving changes. Please slide again in a moment.';
+      return;
+    }
+    const now = new Date(), key = dateKey(now);
+    if (key!==today) {
+      if (dateKey(anchor)===today) anchor = midnight(now);
+      today = key;
+    }
+    const next = habits.slice();
+    let index = next.findIndex(h => shortcutFor(h)?.name===name);
+    if (index<0) index = next.length;
+    const habit = next[index] || {name,icon:button.dataset.icon,start:key,days:[1,2,3,4,5,6,0],checks:[]};
+    const done = habit.checks.includes(key);
+    // A previous manual check has no timestamp. Undoing a shortcut must preserve it.
+    const times = habit.times?.[key] || (done ? [null] : []);
+    // Bare timestamps stay compatible. Rich entries share the same private revision.
+    const stamp = now.toISOString();
+    next[index] = {...habit, checks:done ? habit.checks : [...habit.checks,key],
+      times:{...habit.times,[key]:[...times,note ? {stamp,...note} : stamp]}};
+    const saved = save(next);
+    if (done) {
+      updateQuick();
+      if (view==='day') timeline.show(anchor,sessionId);
+    } else {
+      render();
+      arrive(table.tBodies[0].rows[index],0,6,200);
+    }
+    return saved;
+  }
+
+  function undoCheckin(habit,key,i) {
+    const index = habits.indexOf(habit);
+    if (root.inert || index<0 || saving) return;
+    const next = habits.slice(), remaining = habit.times[key].filter((_,j)=>j!==i);
+    const updated = {...habit,times:{...habit.times}};
+    if (remaining.some(Boolean)) updated.times[key] = remaining;
+    else delete updated.times[key];
+    if (!remaining.length) updated.checks = habit.checks.filter(day=>day!==key);
+    next[index] = updated;
+    const saved = save(next);
+    render();
+    return saved;
+  }
+
+  function checkins(key) {
+    const entries = [];
+    for (const habit of habits) {
+      habit.times?.[key]?.forEach((entry,i) => {
+        if (entry) entries.push({stamp:entry.stamp || entry, content:entry.content,media:entry.media,
+          name:shortcutFor(habit)?.name || habit.name,undo:()=>undoCheckin(habit,key,i)});
+      });
+    }
+    return entries.sort((a,b)=>a.stamp.localeCompare(b.stamp));
+  }
   function calendar() {
     const year = anchor.getFullYear(), m = anchor.getMonth();
     const start = view==='month' ? new Date(year,m,1) : view==='week' ? midnight(anchor,-((anchor.getDay()+6)%7)) : anchor;
@@ -144,8 +229,9 @@
       const row = body.insertRow(), checks = new Set(habit.checks);
       row.innerHTML = `<th scope="row"><button data-edit="${index}">${glyph(icons.includes(habit.icon)?habit.icon:'Sun')}<span></span>${glyph('Pencil')}</button></th>`;
       const edit = row.querySelector('button');
-      edit.querySelector('span').textContent = habit.name;
-      edit.title = 'Edit ' + habit.name;
+      const name = shortcutFor(habit)?.name || habit.name;
+      edit.querySelector('span').textContent = name;
+      edit.title = 'Edit ' + name;
       edit.setAttribute('aria-label', edit.title);
       for (const day of days) {
         const done = checks.has(day.key);
@@ -154,7 +240,7 @@
         if (planned || done) day.total++;
         if (done) day.done++;
         const cell = row.insertCell();
-        const label = habit.name + ' · ' + shortDate.format(day.date);
+        const label = name + ' · ' + shortDate.format(day.date);
         if (state === 'off' || state === 'upcoming') {
           cell.innerHTML = `<i class="${state}"></i>`;
           cell.title = label + (planned ? ' · Upcoming' : ' · Not scheduled');
@@ -171,6 +257,7 @@
     $('#habit-empty').hidden = rows.length > 0;
     count.textContent = current ? `Today  ${current.done} / ${current.total}` : view==='day' ? `${first.done} / ${first.total}` : '';
     drawTrend(days);
+    updateQuick();
     if (!root.inert) timeline.show(view==='day' ? anchor : null, sessionId);
     if (view==='month') showRange(center ? (current ? days.indexOf(current) : 0) : rangeStart);
     if (focus?.dataset.day) table.querySelector(`[data-day="${focus.dataset.day}"][data-row="${focus.dataset.row}"]`)?.focus({preventScroll:true});
@@ -250,7 +337,7 @@
     editor.close();
     form.reset();
     form.querySelectorAll('input, button').forEach(el => el.disabled = false);
-    error.textContent = status.textContent = '';
+    error.textContent = status.textContent = quickStatus.textContent = '';
     habits = [];
     revision = 0;
     saving = false;
@@ -337,7 +424,7 @@
     if (saving) return;
     saving = true;
     const request = epoch;
-    status.textContent = error.textContent = '';
+    status.textContent = error.textContent = quickStatus.textContent = '';
     root.setAttribute('aria-busy','true');
     try {
       while (pending) {
@@ -348,15 +435,17 @@
         if (response.error?.code === '42501' || response.status === 401) return reset();
         if (response.error) throw response.error;
         revision = response.data.revision;
+        timeline.cleanupRemoved(confirmed,response.data.habits);
         confirmed = response.data.habits;
         if (change.edit) showEdit(confirmed, change.center);
       }
+      return true;
     } catch (e) {
       if (request !== epoch) return;
       pending = null;
       habits = confirmed;
       render();
-      const message = editor.open ? error : status;
+      const message = editor.open ? error : $('#note-dialog').open ? quickStatus : status;
       message.textContent = e?.code === '40001'
         ? 'Another session changed your habits. Reload before saving.'
         : 'Could not confirm the save. Reload to check your changes.';
@@ -396,7 +485,7 @@
       return;
     }
     const next = habits.slice();
-    next[editing] = {name, days, icon:fields.get('icon'), start:fields.get('start'), checks:habits[editing]?.checks || []};
+    next[editing] = {...habits[editing],name, days, icon:fields.get('icon'), start:fields.get('start'), checks:habits[editing]?.checks || []};
     save(next, editing===habits.length);
   };
   editor.oncancel = event => { if ($('#dismiss').disabled) event.preventDefault(); };
@@ -421,8 +510,21 @@
     const next = habits.slice(), {checks} = habits[row];
     const done = !checks.includes(day);
     next[row] = {...habits[row], checks: done ? [...checks,day] : checks.filter(key=>key!==day)};
+    if (done && day===today && shortcutFor(habits[row])) {
+      next[row].times = {...next[row].times,[day]:[new Date().toISOString()]};
+    }
+    if (!done && next[row].times?.[day]) {
+      const times = next[row].times[day];
+      if ((times.length>1 || times.some(t=>t?.stamp)) && !confirm('Remove all check-ins and attachments for this day? You can undo individual entries in the day view.')) return;
+      next[row].times = {...next[row].times};
+      delete next[row].times[day];
+      save(next);
+      return render();
+    }
     const date = displayed[button.closest('td').cellIndex-1];
     save(next);
+    if (day===today) updateQuick();
+    if (view==='day' && next[row].times?.[day]) timeline.show(anchor,sessionId);
     // An old check can outlive a schedule edit. Removing it may remove a point altogether.
     if (day < next[row].start || !next[row].days.includes(date.weekday)) return render();
     button.setAttribute('aria-pressed',String(done));
