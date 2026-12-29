@@ -346,15 +346,6 @@
     touch-action: none;
     transition: opacity 160ms ease-out;
   }
-  /* Tile a small static noise field above the blur and below every control. */
-  #drawerMask::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: .12;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='grain' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.62' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='2.1 0 0 0 -.55 2.1 0 0 0 -.55 2.1 0 0 0 -.55 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)'/%3E%3C/svg%3E");
-  }
   #mobileDrawer {
     z-index: 1401;
     transform: translateY(-50%);

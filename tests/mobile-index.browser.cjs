@@ -45,10 +45,11 @@ const origin = process.env.ORIGIN || 'http://127.0.0.1:4320';
     const glass = () => toggle.evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
     assert.equal(await glass(),'rgba(128, 128, 128, 0.12)');
     const mask = await page.locator('#drawerMask').evaluate(el=>[
-      getComputedStyle(el).backgroundColor,getComputedStyle(el,'::after').backgroundImage
+      getComputedStyle(el).backgroundColor,
+      ...[null, '::before', '::after'].map(pseudo=>getComputedStyle(el,pseudo).backgroundImage)
     ]);
     assert.equal(mask[0],'rgba(0, 0, 0, 0.41)');
-    assert.match(mask[1],/feTurbulence/);
+    assert.deepEqual(mask.slice(1),['none','none','none']);
     await shot('index-dark');
     await page.tap('#drawerFanSettings');
     assert(await page.isVisible('#mobileThemeToggle'));
