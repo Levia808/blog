@@ -1,0 +1,11 @@
+{{- $rel := strings.TrimPrefix "/" (path.Clean .) -}}
+{{- if and (not (strings.HasPrefix $rel "../")) (in (slice ".jpg" ".jpeg" ".png" ".webp") (lower (path.Ext $rel))) -}}
+  {{- $resource := resources.Get $rel -}}
+  {{- $file := printf "static/%s" $rel -}}
+  {{- if and (not $resource) (fileExists $file) -}}
+    {{- $resource = resources.FromString (printf "mosaic-palette/%s" $rel) (readFile $file) -}}
+  {{- end -}}
+  {{- with $resource -}}
+    {{- delimit (first 4 (.Fit "48x48").Colors) " " -}}
+  {{- end -}}
+{{- end -}}
