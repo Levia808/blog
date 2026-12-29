@@ -265,14 +265,12 @@
     --rail-muted: #595959;
     --rail-index: #666;
     --rail-line: rgb(0 0 0 / 25%);
-    --rail-glass: rgb(0 0 0 / 40%);
   }
   [data-theme="dark"] .mobile-menu-layer {
     --rail-ink: #fff;
     --rail-muted: #a6a6a6;
     --rail-index: #999;
     --rail-line: rgb(255 255 255 / 25%);
-    --rail-glass: rgb(255 255 255 / 40%);
   }
   :where(body:not(.login-only):not(.admin-only)) .mobile-menu-fab {
     position: fixed;
@@ -300,7 +298,7 @@
     content: "";
     position: absolute;
     inset: 0 37px 0 -2px;
-    background: var(--rail-glass);
+    background: rgb(128 128 128 / 40%);
     border-radius: 0 22.5px 22.5px 0;
     -webkit-backdrop-filter: blur(36px);
     backdrop-filter: blur(36px);
