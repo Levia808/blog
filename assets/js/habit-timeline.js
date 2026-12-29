@@ -7,6 +7,7 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
   const tools = form.querySelector('.note-tools');
   const drafts = new Map(), urls = new Map();
   const time = new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const videoFile = /\.(mp4|webm|mov|ogg|m4v)$/i;
   const bucket = () => window.blogSupabase.storage.from('habit-photos');
   let owner, date, active, daily = false, generation = 0;
   const release = draft => draft.files.forEach(item => URL.revokeObjectURL(item.url));
@@ -231,7 +232,12 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
     button.type='button';
     const image = document.createElement('img');
     image.alt = '查看图片';
+    image.draggable = false;
     image.loading = url.startsWith('blob:') ? 'eager' : 'lazy';
+    image.onload = () => {
+      // Match the frame to the photo, including portraits in square cells.
+      if (image.naturalHeight) button.style.setProperty('--photo-ratio',image.naturalWidth/image.naturalHeight);
+    };
     image.src = url;
     image.onerror = () => {
       const link = document.createElement('a');
@@ -240,7 +246,11 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
       link.textContent = '下载原图';
       button.replaceWith(link);
     };
-    button.append(image);
+    const frame = document.createElement('span');
+    frame.className = 'photo-frame';
+    frame.append(image);
+    button.append(frame);
+    button.insertAdjacentHTML('beforeend','<svg class="photo-focus" aria-hidden="true"><use href="#habit-Focus"/></svg>');
     button.onclick = () => {
       photo.querySelector('img').src = url;
       photo.showModal();
@@ -250,7 +260,7 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
   photo.onclick = () => photo.close();
   photo.onclose = () => { if (!photo.open) photo.querySelector('img').removeAttribute('src'); };
 
-  async function attachment(slot,entry,src,request,thumbnail=false) {
+  async function attachment(slot,entry,src,request) {
     try {
       let url;
       if (entry.source!=='moment') {
@@ -266,28 +276,18 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
         const media = MomentContent.mediaForDisplay(src,entry.visibility==='public');
         const link = new URL(media.full,location.href);
         if (link.protocol!=='https:' && link.origin!==location.origin) throw Error();
-        if (/\.(mp4|webm|mov|ogg|m4v)$/i.test(link.pathname)) {
-          if (thumbnail && !media.poster) { slot.textContent='视频'; return; }
-          if (!thumbnail) {
-            const video = document.createElement('video');
-            video.controls=true;
-            video.preload='metadata';
-            video.src=link.href;
-            if (media.poster) video.poster=media.poster;
-            slot.append(video);
-            return;
-          }
-          url = media.poster;
-        } else url = thumbnail && media.preview || link.href;
+        if (videoFile.test(link.pathname)) {
+          const video = document.createElement('video');
+          video.controls=true;
+          video.preload='metadata';
+          video.src=link.href;
+          if (media.poster) video.poster=media.poster;
+          slot.append(video);
+          return;
+        }
+        url = link.href;
       }
-      if (thumbnail) {
-        const image = new Image();
-        image.alt='';
-        image.loading='lazy';
-        image.onerror=()=>{slot.textContent='查看附件';};
-        image.src=url;
-        slot.append(image);
-      } else slot.append(imageButton(url));
+      slot.append(imageButton(url));
     } catch {
       if (request===generation) {
         urls.delete(src);
@@ -383,12 +383,8 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
     $('entry-time').textContent=dateKey(stamp)+' · '+time.format(stamp);
     detailText.innerHTML=entry.content ? MomentContent.renderMarkdown(entry.content) : '';
     detailMedia.replaceChildren();
-    const thumb = button.querySelector('img');
     for (const src of entry.media || []) {
       const slot = document.createElement('div');
-      if (entry.media.length===1 && thumb?.naturalWidth) {
-        slot.style.aspectRatio = thumb.naturalWidth+' / '+thumb.naturalHeight;
-      }
       detailMedia.append(slot);
       attachment(slot,entry,src,generation);
     }
@@ -419,7 +415,7 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
     else { ++detailVersion; detail.classList.replace('closing','expanded'); }
   };
 
-  function row(entry,request) {
+  function row(entry) {
     const item = document.createElement('article');
     const privateNote = entry.source==='note';
     item.innerHTML = '<header><time></time><span></span></header><button type="button" class="entry-preview" aria-haspopup="dialog" aria-controls="entry-dialog"></button>';
@@ -442,18 +438,18 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
       copy.textContent=Array.from(content.children,p=>p.textContent).join(' ');
       open.append(copy);
     }
+    let mediaLabel = '';
     if (entry.media?.length) {
-      const thumb=document.createElement('span');
-      thumb.className='note-media';
-      if (entry.media.length>1) thumb.dataset.more='+'+(entry.media.length-1);
-      open.append(thumb);
-      attachment(thumb,entry,entry.media[0],request,true);
+      const videoOnly = entry.source==='moment' && entry.media.every(src=>videoFile.test(src.split(/[?#]/,1)[0]));
+      const icon = videoOnly ? 'Video' : 'Image';
+      open.insertAdjacentHTML('beforeend',`<svg class="entry-media-icon" aria-hidden="true"><use href="#habit-${icon}"/></svg>`);
+      mediaLabel = videoOnly ? '，含视频' : '，含图片';
     }
-    open.setAttribute('aria-label','查看 '+clock.textContent+' 的'+(entry.name || (privateNote ? '私密记录' : '动态'))+'详情');
+    open.setAttribute('aria-label','查看 '+clock.textContent+' 的'+(entry.name || (privateNote ? '私密记录' : '动态'))+'详情'+mediaLabel);
     open.onclick=()=>openDetail(open,entry);
     return item;
   }
-  // Keep the downloaded photos and any playing videos mounted when a check-in changes.
+  // Update check-ins without replacing the rest of the timeline.
   function syncCheckins() {
     if (!feed.dataset.ready) return;
     feed.querySelectorAll('[data-checkin]').forEach(el=>el.remove());
@@ -461,7 +457,7 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
     let after = feed.firstElementChild;
     for (const entry of checkins(dateKey(date))) {
       const stamp=entry.stamp;
-      const item=row({...entry,source:'checkin',created_at:stamp},generation);
+      const item=row({...entry,source:'checkin',created_at:stamp});
       while (after && Date.parse(after.querySelector('time').dateTime)<=Date.parse(stamp)) after = after.nextElementSibling;
       feed.insertBefore(item,after);
     }
@@ -479,7 +475,7 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
       if (request!==generation) return;
       if (result.error?.code==='42501' || result.status===401) return reset();
       if (result.error) throw result.error;
-      feed.replaceChildren(...result.data.map(entry=>row(entry,request)));
+      feed.replaceChildren(...result.data.map(row));
       feed.dataset.ready = 'true';
       syncCheckins();
       const target = Array.from(feed.children).find(el=>el.dataset.entry===focusId);

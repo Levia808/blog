@@ -1096,6 +1096,8 @@ img.moment-avatar.is-loaded, img.mc-avatar.is-loaded { opacity: 1; }
 /* 点击放大提示；悬停时保持图片原尺寸 */
 .moment-media img { cursor: zoom-in; }
 .moment-media .media-frame img { transition: opacity 0.4s var(--swiss-ease), transform 0.45s var(--swiss-ease); }
+.media-frame:has(.image-reveal) .media-spinner { display: none; }
+.media-frame.loaded img:has(+ .image-reveal) { transition: none; }
 /* 长图 (高/宽 > 2.35:1): 取最上端裁切预览 + 左下角"长图"标记, 不缩放留黑边
    JS wrap 时先按原比例全高渲染, 再过渡收拢到 280px — 消除 wrap 瞬间跳变 */
 .moment-media-long {

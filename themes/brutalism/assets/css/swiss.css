@@ -276,6 +276,16 @@ body:not(.home-page):not(.admin-only):not(.login-only) .site-main {
   filter: saturate(0.86) contrast(1.04);
 }
 
+canvas.image-reveal {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  inset: auto;
+  margin: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
 .site-main .post-card-cover:hover .pc-img img {
   transform: scale(1.035);
 }
