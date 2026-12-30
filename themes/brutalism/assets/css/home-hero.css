@@ -45,7 +45,6 @@
   background: radial-gradient(ellipse at 68% 5%, #858585, transparent 50%),
               radial-gradient(ellipse at 15% 90%, #787878, transparent 50%);
 }
-.levia-hero:has(.unavailable) #motion { display: none }
 .levia-hero .liquid-chrome {
   position: relative;
   width: 100%;
@@ -79,9 +78,6 @@
 .levia-hero:not(.playing):has(.unavailable) .glass #print rect { opacity: .55 }
 .levia-hero:not(.playing) .glass :is(.symbol, .word) { filter: drop-shadow(var(--glass-shadow)) }
 .levia-hero.playing:has(.intro:not([inert])) #glint { fill: currentColor }
-.levia-hero #motion { justify-self: start; width: 44px; margin-left: -12px }
-.levia-hero #motion svg { fill: currentColor; stroke: none }
-.levia-hero #motion[aria-pressed=false] .pause, .levia-hero #motion[aria-pressed=true] .resume { display: none }
 .levia-hero .caption, .levia-hero .status {
   display: grid;
   align-items: center;
@@ -98,9 +94,6 @@
 .levia-hero .caption { grid-row: 3; align-self: end; min-height: clamp(76px, 10svh, 115px) }
 .levia-hero .down { grid-column: 2; width: 46px; height: 46px; border: 1px solid; border-radius: 50%; overflow: hidden }
 .levia-hero .down .icon { width: 24px; stroke-width: 1.45 }
-.levia-hero #replay { justify-self: end }
-.levia-hero #replay .icon { width: 18px; transition: transform .65s var(--swiss-ease) }
-.levia-hero #replay:hover .icon { transform: rotate(-360deg) }
 @keyframes levia-drop { 45% {transform:translateY(160%)} 46% {transform:translateY(-160%)} }
 .levia-hero .down:hover .icon { animation: levia-drop .55s ease }
 /* The glint stays in the heading, above the moving black sheet. */
@@ -120,7 +113,6 @@
 html:not(.lenis) #latest-posts { scroll-margin-top: 80px }
 .levia-hero .caption { transition: opacity .18s ease }
 .levia-hero .caption.past-nav { opacity: 0; pointer-events: none; visibility: hidden }
-.home-page .fp-wheel-anchor { top: 76%; color: var(--ink) }
 .home-page:has(.levia-hero.playing .intro:not([inert])) .fp-wheel-anchor,
 .home-page .mobile-menu-layer[inert] { visibility: hidden }
 .home-page :is(#siteHeader, #siteHeaderMobile, .pwa-app-header) { color: var(--ink) }
@@ -131,13 +123,10 @@ html:not(.lenis) #latest-posts { scroll-margin-top: 80px }
 }
 @media (max-width: 768px) {
   .home-page { --edge: clamp(26px, 7vw, 36px) }
-  .levia-hero #replay { width: 44px; margin-right: -12px }
-  .levia-hero #replay span { display: none }
   .levia-hero .down { width: 44px; height: 44px }
 }
 @media (prefers-reduced-motion: reduce) {
   .levia-hero *, .levia-hero *::before, .levia-hero *::after {
     animation: none !important; transition: none !important;
   }
-  .levia-hero #replay, .levia-hero #motion { display: none }
 }

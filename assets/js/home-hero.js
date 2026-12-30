@@ -12,7 +12,6 @@ const links = [...header.querySelectorAll('.nf-link')];
 const account = header.querySelector('.nf-actions');
 const login = header.querySelector('#navLoginBtn');
 const brand = header.querySelector('.nav-mark');
-const replay = $('#replay');
 const caption = $('.caption');
 const isDark = () => root.dataset.theme === 'dark';
 
@@ -94,15 +93,6 @@ sizePrint();
 printTexture();
 new ResizeObserver(sizePrint).observe($('h1'));
 
-const motion = $('#motion');
-let paused = false;
-motion.onclick = () => {
-  paused = !paused;
-  motion.setAttribute('aria-pressed', !paused);
-  motion.title = paused ? '继续背景动画' : '暂停背景动画';
-  renderChrome();
-};
-
 const animations = [];
 const ease = 'cubic-bezier(.76,0,.16,1)';
 const settle = 'cubic-bezier(.16,1,.3,1)';
@@ -169,7 +159,6 @@ document.fonts.ready.then(measureNav);
 
 const content = [header, mobileHeader, material, caption, document.querySelector('.blog-home'), document.querySelector('.mobile-menu-layer')];
 let tick;
-let returnFocus;
 function finish() {
   if (!hero.classList.contains('playing')) return;
   cancelAnimationFrame(tick);
@@ -182,19 +171,14 @@ function finish() {
 function unlock() {
   $('.intro').inert = true;
   content.forEach(el => el.inert = false);
-  if (returnFocus) replay.focus({preventScroll: true});
-  returnFocus = false;
 }
 
-function play(manual = false) {
+function play() {
   if (reduced.matches || !hero.animate || hero.classList.contains('playing')) return;
-  if (manual) window.scrollTo({top: 0, behavior: 'instant'});
-  returnFocus = manual;
   $('.intro').inert = false;
   hero.classList.add('playing');
   renderChrome();
   content.forEach(el => el.inert = true);
-  if (manual) $('.skip').focus({preventScroll: true});
 
   // Measure the two endpoints so the same SVG moves from the drawing to the masthead.
   const mark = $('.symbol').getBoundingClientRect();
@@ -241,7 +225,6 @@ function play(manual = false) {
   });
 }
 
-replay.onclick = () => { finish(); play(true); };
 $('.intro').onclick = finish;
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape' || event.key === 'Tab') finish();
@@ -259,12 +242,12 @@ const updateChrome = createLiquidChrome($('.liquid-chrome'), logoLens, {
   color: '#ffffff', speed: 0.14, amplitude: 0.22, detail: 3, thickness: 1.15,
   interactive: true, frequencyX: 2.5, frequencyY: 2.5, depth: 1, roughness: 0.2,
   exposure: 1, rippleStrength: 1, rippleSize: 1, tilt: 1, intro: true,
-  lightMode: !isDark(), paused: paused || reduced.matches,
+  lightMode: !isDark(), paused: reduced.matches,
 });
 
 function renderChrome() {
   updateChrome({
-    light: !isDark(), paused: paused || reduced.matches,
+    light: !isDark(), paused: reduced.matches,
     refractLogo: material.classList.contains('glass') && !hero.classList.contains('playing')
   });
 }

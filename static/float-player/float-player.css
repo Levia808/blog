@@ -78,25 +78,25 @@
 }
 
 .fp-wheel-anchor {
-  --island-width: 52px;
-  --island-height: 44px;
+  --island-width: 35px;
+  --island-height: 118px;
   --island-inner: min(var(--island-radius), var(--island-inset) * 4);
   --island-radius: 24px;
-  --island-upper: 18px;
-  --island-lower: 18px;
+  --island-upper: 10px;
+  --island-lower: 10px;
   --island-inset: 0px;
-  --island-opacity: 100%;
-  --island-cover-opacity: 100%;
-  --island-wave: 21px;
-  --island-stroke: 2.5px;
-  --island-spacing: 2.5px;
-  --island-pulse: 680ms;
-  --island-font: 13px;
-  --island-unfold: 320ms;
-  --island-snap: 240ms;
+  --island-opacity: 30%;
+  --island-cover-opacity: 60%;
+  --island-wave: 16px;
+  --island-stroke: 1.5px;
+  --island-spacing: 3.65px;
+  --island-pulse: 460ms;
+  --island-font: 15px;
+  --island-unfold: 860ms;
+  --island-snap: 650ms;
   position: fixed;
   left: var(--island-inset);
-  top: 50%;
+  top: 51.6%;
   z-index: 4;
   width: var(--island-width);
   height: var(--island-height);
