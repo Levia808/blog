@@ -55,7 +55,6 @@
           {{- $glyph := substr (.Title | plainify) 0 1 }}
           {{- $coverImage := .Params.cover.image | default .Params.background }}
           {{- $coverSrc := "" }}
-          {{- $coverPalette := "" }}
           {{- with $coverImage }}
           {{- $coverRel := strings.TrimPrefix "/" (urls.Parse .).Path }}
           {{- $coverRes := resources.Get $coverRel }}
@@ -70,7 +69,6 @@
           {{- else }}
           {{- $coverSrc = (. | relURL) }}
           {{- end }}
-          {{- $coverPalette = partialCached "image-palette.html" $coverRel $coverRel }}
           {{- end }}
           {{- $videoSrc := "" }}
           {{- with .Params.cover.video }}
@@ -92,7 +90,7 @@
                 <span class="archive-cover-type mono">VIDEO</span>
                 <span class="archive-cover-progress" aria-hidden="true"><span></span></span>
                 {{- else if $coverSrc }}
-                <img src="{{ $coverSrc }}" alt="{{ .Title }} 封面" loading="lazy" decoding="async"{{ with $coverPalette }} data-image-palette="{{ . }}"{{ end }}>
+                <img src="{{ $coverSrc }}" alt="{{ .Title }} 封面" loading="lazy" decoding="async">
                 <span class="archive-cover-type mono">IMAGE</span>
                 {{- else }}
                 <span class="archive-cover-placeholder" aria-hidden="true">{{ $glyph }}</span>

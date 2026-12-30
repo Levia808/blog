@@ -1,0 +1,63 @@
+<section class="levia-hero" id="welcome" aria-label="Levia 的博客">
+  <div class="wash" aria-hidden="true">
+    <div class="liquid-chrome"><canvas class="liquid-chrome__canvas"></canvas></div>
+  </div>
+  <h1 aria-label="LEVIA">
+    <button id="material" type="button" aria-label="LEVIA 液态玻璃材质" aria-pressed="false" title="切换为液态玻璃">
+      <!-- LEVIA-White-V6, split along its original 108 + 30 + 340 geometry. -->
+      <span class="symbol">
+        <svg viewBox="0 0 108 108" aria-hidden="true">
+          <defs>
+            <pattern id="print" patternUnits="userSpaceOnUse" width="640" height="640">
+              <rect width="640" height="640" fill="currentColor"/>
+              <image width="640" height="640"/>
+            </pattern>
+          </defs>
+          <g id="glint">
+            <g><use href="#corner"/></g>
+            <g transform="rotate(90 54 54)"><use href="#corner"/></g>
+            <g transform="rotate(180 54 54)"><use href="#corner"/></g>
+            <g transform="rotate(270 54 54)"><use href="#corner"/></g>
+          </g>
+        </svg>
+      </span>
+      <svg class="word" viewBox="0 0 340 108" aria-hidden="true">
+        <g><path d="M0 0H10V99H54V108H0Z"/></g>
+        <g><rect x="73" width="60" height="9"/><rect x="73" y="49.5" width="60" height="9"/><rect x="73" y="99" width="60" height="9"/></g>
+        <g><path transform="translate(148 0)" d="M0 0H10.4L37 89.77L63.6 0H74L42 108H32Z"/></g>
+        <g><rect x="239" width="10" height="108"/></g>
+        <g><path transform="translate(266 108) scale(1 -1)" d="M0 0H10.4L37 89.77L63.6 0H74L42 108H32Z"/></g>
+      </svg>
+    </button>
+  </h1>
+
+  <div class="caption">
+    <button id="motion" aria-label="背景流动" aria-pressed="true" title="暂停背景动画">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path class="pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/>
+        <path class="resume" d="M6 3l14 9-14 9z"/>
+      </svg>
+    </button>
+    <a class="down" href="#latest-posts" aria-label="向下阅读最新文章" title="最新文章">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19m-8-8 8 8 8-8"/></svg>
+    </a>
+    <button id="replay" aria-label="重播开场" title="重播开场">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.4 10a9 9 0 1 1 .7 6"/></svg>
+      <span>重播开场</span>
+    </button>
+  </div>
+
+  <div class="intro">
+    <div class="ink"></div>
+    <div class="blueprint" aria-hidden="true">
+      <svg class="draft" viewBox="0 0 108 108">
+        <path d="M-2000 0H2108M-2000 108H2108M0 -2000V2108M108 -2000V2108"/>
+        <path d="M-72 -72L180 180M-72 180L180 -72M-190 54H298M54 -190V298"/>
+        <circle r="30"/><circle cx="108" r="30"/><circle cy="108" r="30"/><circle cx="108" cy="108" r="30"/>
+        <circle cx="54" cy="54" r="76.37"/>
+      </svg>
+    </div>
+    <button class="skip">跳过开场 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h16m-7-7 7 7-7 7M22 5v14"/></svg></button>
+    <div class="status" aria-hidden="true"><span lang="en">Loading</span><span class="track"><i></i></span><span class="number">0%</span></div>
+  </div>
+</section>

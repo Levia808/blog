@@ -276,16 +276,6 @@ body:not(.home-page):not(.admin-only):not(.login-only) .site-main {
   filter: saturate(0.86) contrast(1.04);
 }
 
-canvas.image-reveal {
-  position: absolute;
-  display: block;
-  box-sizing: border-box;
-  inset: auto;
-  margin: 0;
-  pointer-events: none;
-  user-select: none;
-}
-
 .site-main .post-card-cover:hover .pc-img img {
   transform: scale(1.035);
 }
@@ -1815,65 +1805,151 @@ body.login-only .login-submit {
 
 
 
-/* ══════════ 头像下拉菜单 (浅色瑞士极简) ══════════ */
-.dropdown-menu {
+/* Shared with the LEVIA wordmark and its SVG rim. */
+body.site-has-nav {
+  --glass-ink: light-dark(#121212, #f8f8f8);
+  --glass-fill: .16;
+  --glass-rim: 1.2;
+  --glass-shadow: 0 2px 4px #0003;
+}
+#userMenuContainer.nav-auth-visible {
+  /* A permanent opacity layer would isolate the menu from the page behind it. */
+  will-change: auto;
+}
+#userMenuContainer::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+}
+#userDropdown {
+  --glass-contrast: invert(1) brightness(.4) invert(1);
+  --glass-hover: rgb(255 255 255 / .56);
+  --glass-text: #141519;
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -6px;
+  width: min(264px, calc(100vw - 32px));
+  padding: 8px;
+  border-radius: 24px;
+  color: var(--glass-text);
   background: var(--swiss-surface);
-  border: 1px solid var(--swiss-line-strong);
-  border-radius: 2px;
-  padding: 4px 0;
-  box-shadow: var(--swiss-shadow);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  box-shadow: var(--glass-shadow);
+  transform-origin: calc(100% - 24px) -10px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(.94);
+  transition: opacity 120ms ease-out, transform 140ms ease-out, visibility 0s linear 140ms;
 }
-.dropdown-menu a,
-.dropdown-menu button {
-  color: var(--swiss-muted);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  padding: 9px 16px;
-  transition: color 0.2s, transform 0.2s, background-color 0.2s;
+[data-theme="dark"] #userDropdown {
+  --glass-contrast: brightness(.38);
+  --glass-hover: rgb(255 255 255 / .13);
+  --glass-text: #fafafa;
 }
-.dropdown-menu a:hover,
-.dropdown-menu button:hover {
-  color: var(--swiss-moss);
-  background: rgba(74, 74, 74, 0.05);
-  transform: translateX(3px);
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  #userDropdown {
+    background: transparent;
+    -webkit-backdrop-filter: blur(5px) var(--glass-contrast);
+    backdrop-filter: blur(5px) var(--glass-contrast) var(--account-filter, brightness(1));
+  }
+  /* Over Mercury the title shader already bends the live frame. */
+  #userDropdown.mercury-glass {
+    -webkit-backdrop-filter: blur(2px) var(--glass-contrast);
+    backdrop-filter: blur(2px) var(--glass-contrast);
+  }
 }
-.dm-head {
-  border-bottom: 1px solid var(--swiss-line);
-  margin-bottom: 4px;
-  padding: 11px 16px 12px;
+#userDropdown .dm-rim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  color: var(--glass-ink);
+  fill-opacity: var(--glass-fill);
+  stroke-width: var(--glass-rim);
 }
-.dm-avatar {
-  border-radius: 2px;
-  border-color: var(--swiss-line);
+#userDropdown .dm-rim rect {
+  x: .6px; y: .6px;
+  width: calc(100% - 1.2px);
+  height: calc(100% - 1.2px);
 }
-.dm-head strong {
-  color: var(--swiss-ink);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+#userDropdown.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 150ms ease-out, transform 320ms var(--swiss-ease);
 }
-.dm-email {
-  color: var(--swiss-faint);
-  font-size: 10px;
+#userDropdown .dm-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 14px;
+  margin: 0 4px 5px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
-.dm-divider {
-  background: var(--swiss-line);
+#userDropdown .dm-avatar {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--swiss-line);
 }
-
-/* 下拉菜单动效: 高级缓动 (瑞士 ease-out 曲线) + 分层过渡 */
-.dropdown-menu {
-  transition:
-    opacity 160ms ease,
-    transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    visibility 0s linear 160ms;
+#userDropdown .dm-head div { min-width: 0; }
+#userDropdown .dm-head :is(strong,span) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.dropdown-menu.is-open {
-  transition:
-    opacity 140ms ease,
-    transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    visibility 0s linear;
+#userMenuName { font-size: 15px; font-weight: 620; line-height: 1.45; }
+#userMenuEmail { font-size: 12px; opacity: .78; line-height: 1.55; }
+#userDropdown :is(a,button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  color: inherit;
+  text-decoration: none;
+  font: 500 13.5px/1.4 var(--font-sans);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 16px;
+  transition: background-color .15s ease;
+}
+#userDropdown :is(a,button) > svg {
+  width: 18px; height: 18px;
+  fill: none; stroke: currentColor; stroke-width: 1.65;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+#userDropdown .theme-toggle-icon { margin: 0; }
+#userDropdown :is(a,button):is(:hover,:focus-visible) { background: var(--glass-hover); }
+#userDropdown :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#userDropdown .dm-divider {
+  margin: 5px 10px;
+  height: 1px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+@media (max-height: 420px) {
+  #userDropdown { max-height: calc(100dvh - 80px); overflow-y: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #userDropdown, #userDropdown.is-open, #userDropdown :is(a,button) { transition: none; transform: none; }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  #userDropdown, #userDropdown.mercury-glass {
+    background: var(--swiss-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid currentColor;
+  }
+  #userDropdown .dm-rim { display: none; }
 }
 
 /* ══════════ 评论区 (复用动态评论区样式 · 白色容器 · 树状回复 · 动效):
@@ -2914,7 +2990,7 @@ html.pwa-splash-seen .welcome-avatar { animation: none; }
   .nav-mobile {
     display: flex !important;
     min-height: 56px;
-    padding: max(8px, env(safe-area-inset-top, 0px)) 18px 8px;
+    padding: calc(6px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 6px calc(6px + env(safe-area-inset-left));
     z-index: 240;
     border-bottom: 1px solid color-mix(in srgb, var(--swiss-line) 62%, transparent);
     background: color-mix(in srgb, var(--swiss-surface) 82%, transparent);
@@ -3120,30 +3196,18 @@ html.pwa-splash-seen .welcome-avatar { animation: none; }
     align-items: center;
     justify-content: space-between;
     height: calc(56px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) max(18px, env(safe-area-inset-right, 0px)) 0 max(18px, env(safe-area-inset-left, 0px));
-    border-bottom: 1px solid rgba(0, 0, 0, .08);
-    background: rgba(255, 255, 255, .48);
-    color: var(--swiss-text);
-    -webkit-backdrop-filter: blur(18px) saturate(0);
-    backdrop-filter: blur(18px) saturate(0);
-    transition: background-color 180ms ease, border-color 180ms ease;
-  }
-
-  html[data-theme="dark"].pwa-standalone body:not(.login-only):not(.admin-only) .pwa-app-header {
-    border-bottom-color: rgba(255, 255, 255, .12);
-    background: rgba(28, 28, 28, .62);
+    padding: env(safe-area-inset-top, 0px) max(18px, env(safe-area-inset-right, 0px)) 0 calc(6px + env(safe-area-inset-left, 0px));
+    color: var(--swiss-ink);
   }
 
   .pwa-app-brand {
     display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
     color: inherit;
-    text-decoration: none;
-    font: 600 13px/1.2 var(--font-sans, Inter, sans-serif);
-    letter-spacing: .12em;
   }
-  .pwa-app-brand-sub { color: var(--swiss-muted); font-weight: 450; letter-spacing: .015em; }
   .pwa-app-search {
     box-sizing: border-box;
     display: grid;

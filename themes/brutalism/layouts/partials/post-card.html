@@ -2,7 +2,6 @@
 {{- $glyph := substr (.Title | plainify) 0 1 }}
 {{- $title := .Title | replaceRE "\\|" "<br>" | replaceRE "<br/?>" "<br>" }}
 {{- $img := "" }}
-{{- $imagePalette := "" }}
 {{- $isStatic := false }}
 {{- if $cover }}
 {{- $rel := strings.TrimPrefix "/" (urls.Parse $cover).Path }}
@@ -17,7 +16,6 @@
 {{- $isStatic = true }}
 {{- $img = printf "/%s" $rel }}
 {{- end }}
-{{- if $img }}{{ $imagePalette = partialCached "image-palette.html" $rel $rel }}{{ end }}
 {{- end }}
 {{- $globalStyle := "grid" }}
 {{- with hugo.Data.cards.style }}{{ $globalStyle = . }}{{ end }}
@@ -112,7 +110,7 @@
       <div class="video-loading" data-video-loading aria-hidden="true"><span class="galaxy-spinner"></span></div>
       <div class="pcf-video-bar" aria-hidden="true"><div class="pcf-video-bar-fill"></div></div>
       {{- else if $img }}
-      <img src="{{ if $isStatic }}{{ $img }}{{ else }}{{ $img.RelPermalink }}{{ end }}" alt="" loading="lazy" decoding="async"{{ with $imagePalette }} data-image-palette="{{ . }}"{{ end }}>
+      <img src="{{ if $isStatic }}{{ $img }}{{ else }}{{ $img.RelPermalink }}{{ end }}" alt="" loading="lazy" decoding="async">
       {{- else if $cover }}
       <img src="{{ $cover | relURL }}" alt="" loading="lazy" decoding="async">
       {{- else if $bgImg }}
@@ -145,7 +143,7 @@
   <a class="pc-link" href="{{ .RelPermalink }}">
     <div class="pc-img">
       {{- if $img }}
-      <img src="{{ if $isStatic }}{{ $img }}{{ else }}{{ $img.RelPermalink }}{{ end }}" alt="{{ .Title }} 封面" loading="lazy" decoding="async"{{ with $imagePalette }} data-image-palette="{{ . }}"{{ end }}>
+      <img src="{{ if $isStatic }}{{ $img }}{{ else }}{{ $img.RelPermalink }}{{ end }}" alt="{{ .Title }} 封面" loading="lazy" decoding="async">
       {{- else if $cover }}
       <img src="{{ $cover | relURL }}" alt="{{ .Title }} 封面" loading="lazy" decoding="async">
       {{- else }}

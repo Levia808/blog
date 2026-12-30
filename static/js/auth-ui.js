@@ -140,14 +140,48 @@
     }, 280));
   }
 
+  // The red/green channels bend the backdrop at the rounded rim only.
+  // Cache the displacement map until the panel dimensions change.
+  function sizeAccountLens() {
+    var lens = document.getElementById('accountLens');
+    if (!lens || !CSS.supports('backdrop-filter', 'url("#accountGlass")')) return;
+    var w = userDropdown.offsetWidth, h = userDropdown.offsetHeight;
+    if (!w || !h || lens.dataset.size === w + 'x' + h) return;
+    var radius = parseFloat(getComputedStyle(userDropdown).borderRadius);
+    var map = document.createElement('canvas');
+    map.width = w;
+    map.height = h;
+    var ctx = map.getContext('2d');
+    var pixels = ctx.createImageData(w, h);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var dx = Math.max(radius - x, 0) - Math.max(x - w + radius, 0);
+        var dy = Math.max(radius - y, 0) - Math.max(y - h + radius, 0);
+        var distance = Math.hypot(dx, dy);
+        // Same Gaussian slope and cubic bend as liquidGlass on pages without Mercury.
+        var normal = Math.exp(-.5 * Math.pow((radius - distance) / 7, 2));
+        var bend = normal * (3 + 12 * normal * normal) * 127 / (15 * Math.max(1, distance));
+        var i = (y * w + x) * 4;
+        pixels.data[i] = 128 + dx * bend;
+        pixels.data[i + 1] = 128 + dy * bend;
+        pixels.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(pixels, 0, 0);
+    lens.setAttribute('href', map.toDataURL());
+    lens.dataset.size = w + 'x' + h;
+    userDropdown.style.setProperty('--account-filter', 'url("#accountGlass")');
+  }
+
   function openUserMenu() {
-    if (!userMenuContainer || !userDropdown) return;
+    if (!userMenuContainer || userMenuContainer.hidden || !userDropdown ||
+        userMenuContainer.classList.contains('nav-auth-leaving')) return;
     clearTimeout(userMenuCloseTimer);
-    userMenuContainer.hidden = false;
+    if (userDropdown.classList.contains('is-open')) return;
     userDropdown.hidden = false;
-    window.requestAnimationFrame(function () {
-      userDropdown.classList.add('is-open');
-    });
+    userDropdown.inert = false;
+    sizeAccountLens();
+    userDropdown.classList.add('is-open');
     if (userMenuTrigger) userMenuTrigger.setAttribute('aria-expanded', 'true');
   }
 
@@ -156,7 +190,7 @@
     clearTimeout(userMenuCloseTimer);
     var sync = function () {
       userDropdown.classList.remove('is-open');
-      // 等待退出过渡(120ms)完成后再隐藏，期间可被打断重新打开
+      userDropdown.inert = true;
       window.setTimeout(function () {
         if (!userDropdown.classList.contains('is-open')) userDropdown.hidden = true;
       }, 140);
@@ -183,20 +217,36 @@
   if (userMenuTrigger) {
     userMenuTrigger.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (userDropdown.hidden) openUserMenu();
+      if ((e.detail && e.pointerType !== 'touch') || !userDropdown.classList.contains('is-open')) openUserMenu();
       else closeUserMenu();
+    });
+    userMenuTrigger.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      openUserMenu();
+      userDropdown.querySelector('a').focus();
     });
   }
   if (userMenuContainer) {
-    userMenuContainer.addEventListener('mouseenter', function () { openUserMenu(); });
-    userMenuContainer.addEventListener('mouseleave', function () { closeUserMenu(120); });
-    userMenuContainer.addEventListener('focusin', function () { openUserMenu(); });
+    if (window.ResizeObserver) new ResizeObserver(sizeAccountLens).observe(userDropdown);
+    userMenuContainer.addEventListener('pointerenter', function (event) {
+      if (event.pointerType === 'mouse') openUserMenu();
+    });
+    userMenuContainer.addEventListener('pointerleave', function (event) {
+      if (event.pointerType === 'mouse' && !userDropdown.querySelector(':focus-visible')) closeUserMenu(120);
+    });
+    userMenuContainer.addEventListener('focusin', function () { clearTimeout(userMenuCloseTimer); });
     userMenuContainer.addEventListener('focusout', function (event) {
       if (!userMenuContainer.contains(event.relatedTarget)) closeUserMenu(120);
     });
   }
-  document.addEventListener('click', function () {
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || !userDropdown?.classList.contains('is-open')) return;
+    if (userMenuContainer.contains(document.activeElement)) userMenuTrigger.focus({preventScroll: true});
     closeUserMenu();
+  });
+  document.addEventListener('click', function () {
+    if (userDropdown?.classList.contains('is-open')) closeUserMenu();
   });
   if (userDropdown) {
     userDropdown.addEventListener('click', function (e) { e.stopPropagation(); });
@@ -449,7 +499,7 @@
         mobileLoginBtn && (mobileLoginBtn.hidden = false);
         mobileLogoutBtn && (mobileLogoutBtn.hidden = true);
         if (userDropdown) {
-          userDropdown.classList.remove('is-open');
+          closeUserMenu();
           userDropdown.hidden = true;
         }
         if (adminLink) adminLink.hidden = true;

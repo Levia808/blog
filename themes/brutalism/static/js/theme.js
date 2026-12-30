@@ -79,6 +79,7 @@
   }
 
   function forceInitialScrollTop() {
+    if (document.body.classList.contains('home-page') && location.hash) return;
     // Installed apps should keep the browser's native back/forward scroll restoration.
     if (installedPWA) {
       if ('scrollRestoration' in history) history.scrollRestoration = 'auto';
@@ -1500,148 +1501,34 @@
     dock.addEventListener('focusin', springFeedback);
   }
 
-  /* ── 首页开屏: 加载动画 + 变形导航 + 标题入场 (瑞士风 hero) ── */
-  function initHomeHero() {
-    var hero = document.getElementById('heroWrap');
-    if (!hero) return;
-    var reduced = reducedMotion;
-    /* 强制回到顶部 (刷新后不保留滚动位置, 展示初始均分导航) */
-    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    if (window.scrollY > 0) window.scrollTo(0, 0);
-    var title = document.getElementById('heroTitle');
-    var wrap = document.getElementById('heroWrap');
-    var nav = document.getElementById('heroNav');
-    var siteHeader = document.getElementById('siteHeader');
-    var links = [];
-
-    /* 首页 hero 只负责开屏均分动画；登录、头像、搜索由全局导航承接。 */
-    if (siteHeader) {
-      siteHeader.querySelectorAll('.nf-link').forEach(function (a) { links.push(a); });
-    }
-
-    /* 加载动画 */
-    var loader = document.getElementById('loader');
-    var loadNum = document.getElementById('loadNum');
-    var loadBar = document.getElementById('loadBar');
-    function finishLoad(skipSplash) {
-      forceInitialScrollTop();
-      if (loadNum) loadNum.textContent = '100';
-      if (loadBar) loadBar.style.width = '100%';
-      if (skipSplash) {
-        if (loader) loader.classList.add('done');
-        document.body.classList.add('loaded');
-        layoutInit();
-        return;
-      }
-      setTimeout(function () {
-        if (loader) loader.classList.add('done');
-        document.body.classList.add('loaded');
-        layoutInit();
-      }, 380);
-    }
-    var standalonePwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    var skipPwaSplash = false;
-    if (standalonePwa) {
-      try {
-        var splashKey = 'levia-pwa-home-splash-seen-v2';
-        skipPwaSplash = window.localStorage.getItem(splashKey) === '1';
-        if (!skipPwaSplash) window.localStorage.setItem(splashKey, '1');
-      } catch (e) {}
-      if (skipPwaSplash) document.body.classList.add('pwa-splash-seen');
-    }
-    if (skipPwaSplash) finishLoad(true);
-    else if (reduced) { if (loadNum) loadNum.textContent = '100'; finishLoad(); }
-    else if (!skipPwaSplash) {
-      var num = 0;
-      var iv = setInterval(function () {
-        num += Math.random() * 24 + 8;
-        if (num >= 100) { clearInterval(iv); finishLoad(); return; }
-        if (loadNum) loadNum.textContent = Math.floor(num);
-        if (loadBar) loadBar.style.width = Math.floor(num) + '%';
-      }, 100);
-    }
-
-    /* 滚动变形 */
-    var init = null;
-    var curP = 0;
-    var heroNavRaf = null;
-    function ease(p) { return p < 0 ? 0 : p > 1 ? 1 : 1 - Math.pow(1 - p, 3); }
-    function measure() {
-      var vw = window.innerWidth, vh = window.innerHeight;
-      var pad = vw * 0.04;
-      var navPad = Math.max(18, Math.min(36, vw * 0.03));
-      var titleFont = parseFloat(getComputedStyle(title).fontSize);
-      wrap.style.left = '0px'; wrap.style.top = '0px';
-      var th = title.offsetHeight;
-      var tX = pad;
-      var tY = Math.max(vh - th - vh * 0.42, 96);
-      wrap.style.left = tX + 'px'; wrap.style.top = tY + 'px';
-      /* 用 JS 定位值 (不受入场动画 transform 影响) */
-      var tInit = { x: tX, y: tY };
-      var tSize = 28;
-      var tScale = tSize / titleFont;
-      var tTarget = { x: navPad, y: 21 };
-      var items = [];
-      var n = links.length || 1;
-      links.forEach(function (el, i) {
-        el.style.transform = 'none';
-        var w = el.offsetWidth || 60;
-        var targetLeft = el.getBoundingClientRect().left;
-        var initLeft = pad + (n > 1 ? (i / (n - 1)) * (vw - pad * 2) : (vw - w) / 2) - w / 2;
-        items.push({
-          el: el,
-          w: w,
-          initX: initLeft - targetLeft
-        });
-      });
-      init = { vh: vh, vw: vw, pad: pad, tInit: tInit, tTarget: tTarget, tScale: tScale, items: items, maxScroll: Math.max(vh - 72, 1) };
-    }
-    function update() {
-      var p = curP;
-      var dx = (init.tTarget.x - init.tInit.x) * p;
-      var dy = (init.tTarget.y - init.tInit.y) * p;
-      var sc = 1 + (init.tScale - 1) * p;
-      if (window.matchMedia('(max-width: 720px)').matches) {
-        title.style.transform = 'none';
-      } else {
-        title.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')';
-      }
-      title.style.opacity = 1;
-      init.items.forEach(function (g) {
-        var x = g.initX * (1 - p);
-        g.el.style.transform = 'translate3d(' + x.toFixed(2) + 'px, 0, 0)';
-      });
-      nav.classList.toggle('solid', p > 0.85);
-      nav.classList.toggle('is-collapsed', p > 0.85);
-      var isCollapsed = p > 0.85;
-      document.body.classList.toggle('home-nav-collapsed', isCollapsed);
-      setNavAuthProgress(document.body.classList.contains('nav-is-hidden') ? 0 : p);
-    }
-    function layoutInit() {
-      measure();
-      update();
-      function syncHeroNavUpdate() {
-        if (!init) return;
-        curP = ease(window.scrollY / init.maxScroll);
-        update();
-      }
-      function scheduleHeroNavUpdate() {
-        if (heroNavRaf) return;
-        heroNavRaf = requestAnimationFrame(function () {
-          heroNavRaf = null;
-          syncHeroNavUpdate();
+  function initNavMark() {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    document.querySelectorAll('.nav-mark').forEach(brand => {
+      function reassemble() {
+        if (reduced.matches || !brand.animate || brand.getAnimations({subtree: true}).length) return;
+        // A quarter-turn exchanges the four identical corners without a visible reset.
+        brand.querySelector('svg').animate(
+          {transform: ['rotate(0deg)', 'rotate(90deg)']},
+          {duration: 720, easing: 'cubic-bezier(.55,0,.15,1)'}
+        );
+        brand.querySelectorAll('use').forEach((corner, index) => {
+          corner.animate([
+            {transform: 'none', easing: 'cubic-bezier(.25,0,.25,1)'},
+            {transform: 'translate(-17px,-17px) rotate(-65deg) scale(.76)', offset: .42, easing: 'cubic-bezier(.16,1,.3,1)'},
+            {transform: 'none'}
+          ], {duration: 650, delay: index * 28});
         });
       }
-      window.addEventListener('scroll', function () {
-        syncHeroNavUpdate();
-        scheduleHeroNavUpdate();
-      }, { passive: true });
-      window.addEventListener('resize', function () {
-        measure();
-        scheduleHeroNavUpdate();
+      brand.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'touch') reassemble();
       });
-      scheduleHeroNavUpdate();
-    }
+      brand.addEventListener('focus', () => {
+        if (brand.matches(':focus-visible')) reassemble();
+      });
+      reduced.addEventListener('change', () => {
+        if (reduced.matches) brand.getAnimations({subtree: true}).forEach(animation => animation.cancel());
+      });
+    });
   }
 
   /* ── 搜索 (Fuse.js + index.json) ── */
@@ -2136,7 +2023,7 @@
     initArticleTray();
     initMobileDockMotion();
     initWelcomeEffects();
-    initHomeHero();
+    initNavMark();
     initWelcomeAvatar();
     initShapeBlur();
     initFullscreenCards();

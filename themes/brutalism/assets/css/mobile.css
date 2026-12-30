@@ -84,10 +84,7 @@
   body:not(.home-page) #siteHeaderMobile {
     box-sizing: border-box;
     min-height: calc(56px + env(safe-area-inset-top));
-    padding: calc(6px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(18px, env(safe-area-inset-left));
-    background: var(--swiss-surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    padding: calc(6px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px calc(6px + env(safe-area-inset-left));
   }
   body:not(.home-page) #siteHeaderMobile .nm-search {
     display: grid;

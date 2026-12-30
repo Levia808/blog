@@ -131,7 +131,16 @@
 <noscript><link rel="stylesheet" href="{{ "vendor/glightbox-3.3.0.min.css" | relURL }}"></noscript>
 <script async src="{{ "vendor/glightbox-3.3.0.min.js" | relURL }}" onload="window.dispatchEvent(new Event('glightbox:ready'))"></script>
 {{- if .IsHome }}
-<script async src="{{ "vendor/pinned/three-0.160.0.min.js" | relURL }}" onload="window.dispatchEvent(new Event('three:ready'))"></script>
+{{- $heroStyle := resources.Get "css/home-hero.css" | minify | fingerprint }}
+{{- $heroScript := resources.Get "js/home-hero.js" | js.Build (dict "target" "es2020" "minify" hugo.IsProduction) | fingerprint }}
+<link rel="stylesheet" href="{{ $heroStyle.RelPermalink }}">
+<script>
+  if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.documentElement.classList.add('hero-pending');
+    setTimeout(() => document.documentElement.classList.remove('hero-pending'), 5000);
+  }
+</script>
+<script defer src="{{ $heroScript.RelPermalink }}"></script>
 {{- end }}
 <script defer src="{{ "js/lottie-icons.js" | relURL }}?v=2"></script>
 {{- if not (eq .Layout "admin") }}

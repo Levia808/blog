@@ -2,59 +2,10 @@
 {{- define "title" }}{{ site.Title }}{{ end }}
 {{- define "body-class" }}home-page{{ end }}
 {{- define "main" }}
-{{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}
-{{- with hugo.Data.welcome }}
-<script>window.welcomeCfg = {{ . | jsonify | safeJS }};</script>
-{{- end }}
 {{- $posts := where (where site.RegularPages "Section" "posts") "Params.archived" "ne" true }}
 {{- $latest := first (int (hugo.Data.welcome.latestCount | default 6)) $posts }}
 
-<script>
-  (function () {
-    var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    if (!standalone) return;
-    try {
-      if (window.localStorage.getItem('levia-pwa-home-splash-seen-v2') === '1') {
-        document.documentElement.classList.add('pwa-splash-seen');
-      }
-    } catch (e) {}
-  })();
-</script>
-
-<!-- 开屏加载 (白底 + LEVIA + 数字进度) -->
-<div class="loader" id="loader" aria-hidden="true">
-  <div class="loader-top">
-    <span class="loader-brand">LEVIA<span class="loader-dot">'s</span> BLOG</span>
-    <span class="loader-tag">{{ hugo.Data.welcome.loaderTag | default "记录 · 思考 · 分享" }}</span>
-  </div>
-  <div class="loader-mid">
-    <div class="loader-count"><span id="loadNum">0</span><em>%</em></div>
-    <div class="loader-word">加载中…</div>
-  </div>
-  <div class="loader-bar"><i id="loadBar"></i></div>
-</div>
-
-<!-- 开屏欢迎 (瑞士风 hero, 亮色) -->
-<section class="hero-home" id="welcome" aria-label="欢迎">
-  <!-- 变形导航 -->
-  <nav class="hero-nav" id="heroNav" aria-label="主导航">
-    {{- range (partial "site-menu.html" .) }}
-    {{- if not (in (lower .URL) "login") }}
-    <a class="hn-link" href="{{ .URL | relLangURL }}">{{ .Name }}</a>
-    {{- end }}
-    {{- end }}
-  </nav>
-  <a class="ht-wrap" id="heroWrap" href="{{ "" | relLangURL }}" aria-label="{{ site.Title }}">
-    <h1 class="hero-title" id="heroTitle">LEVIA<span class="sub">’s blog</span></h1>
-  </a>
-  <div class="hero-lines" id="heroLines">
-    <i></i><i></i><i></i><i></i>
-    <i>
-      <span class="l-text">{{ hugo.Data.welcome.heroLine | default "Preserving legacies, driving growth" }}</span>
-      <a class="l-arrow" href="#latest-posts" aria-label="向下滚动">↓</a>
-    </i>
-  </div>
-</section>
+{{ partial "home-hero.html" . }}
 
 <section class="container blog-home">
   <section class="blog-section" aria-labelledby="latest-posts">
