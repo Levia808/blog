@@ -155,14 +155,20 @@
     var playbackMode = !background ? 'page' : background.publishedMusic ? 'background' : 'limited';
     root.dataset.playbackMode = playbackMode;
     root.innerHTML = [
-      '<button class="fp-wheel-anchor" id="fpWheelAnchor" type="button" aria-label="展开音乐列表">',
-      '<span class="fp-wheel-arrow" aria-hidden="true"></span>',
+      '<button class="fp-wheel-anchor" id="fpWheelAnchor" type="button" aria-label="展开音乐列表" aria-controls="fpWheelPanel" aria-expanded="false">',
+      '<span class="fp-island" aria-hidden="true">',
+      '<span class="fp-wave"><i></i><i></i><i></i><i></i><i></i></span>',
+      '<span class="fp-island-preview">',
+      '<img class="fp-island-cover" alt="" draggable="false" hidden>',
+      '<span class="fp-island-label">音乐列表</span>',
+      '</span>',
+      '</span>',
       '</button>',
       playbackMode === 'background'
         ? '<span class="fp-playback-mode">后台播放已连接</span>'
         : '<a class="fp-playback-mode" href="/downloads/levia-blog-audio-1.2.0.zip" download>' +
           (playbackMode === 'limited' ? '下载新版后台扩展' : '网页播放 · 刷新会断音 · 下载后台扩展') + '</a>',
-      '<div class="fp-wheel-panel" id="fpWheelPanel" role="listbox" tabindex="0" aria-label="歌曲列表" data-lenis-prevent-wheel>',
+      '<div class="fp-wheel-panel" id="fpWheelPanel" role="listbox" tabindex="0" aria-label="歌曲列表" data-lenis-prevent-wheel inert>',
       '<div class="fp-song-wheel" id="fpSongWheel"></div>',
       '<div class="fp-song-status" id="fpSongStatus" aria-live="polite" hidden></div>',
       '</div>',
@@ -192,6 +198,8 @@
 
   var player = createPlayerDom();
   var anchor = player.querySelector('#fpWheelAnchor');
+  var islandCover = anchor.querySelector('.fp-island-cover');
+  var islandLabel = anchor.querySelector('.fp-island-label');
   var playbackModeControl = player.querySelector('.fp-playback-mode');
   var wheel = player.querySelector('#fpWheelPanel');
   var songWheel = player.querySelector('#fpSongWheel');
@@ -220,6 +228,13 @@
     audio.addEventListener(eventName, syncSeekControl);
   });
   syncSeekControl();
+
+  islandCover.addEventListener('load', function () {
+    islandCover.hidden = !islandCover.naturalWidth;
+  });
+  islandCover.addEventListener('error', function () {
+    islandCover.hidden = true;
+  });
 
   transportCover.addEventListener('load', function () {
     transportCoverShell.classList.remove('is-loading', 'is-error');
@@ -317,7 +332,17 @@
     return Math.max((fontPx || cfg.fontSize * remPx) * cfg.spacing, 1);
   }
 
+  var movingCover;
+
+  function finishCoverMove() {
+    if (!movingCover) return;
+    movingCover.remove();
+    movingCover = null;
+    player.classList.remove('is-moving-cover');
+  }
+
   function stopUI() {
+    finishCoverMove();
     state.uiRafs.forEach(cancelAnimationFrame);
     state.uiRafs = [];
   }
@@ -339,9 +364,46 @@
     return cfg.side === 'right' ? -1 : 1;
   }
 
-  function animateUI(expanded) {
+  function moveCoverToWheel(from, wheelX, duration) {
+    var target = songWheel.querySelector('.fp-song.is-active img.fp-song-cover');
+    if (!target || target.src !== islandCover.src) return;
+    var to = target.getBoundingClientRect();
+    if (!to.width) return;
+    // Measure before the wheel slides in, but land at its resting position.
+    var left = to.left - wheelX;
+    var dx = from.left + from.width / 2 - left - to.width / 2;
+    var dy = from.top + from.height / 2 - to.top - to.height / 2;
+    var scale = from.width / to.width;
+    var opacity = parseFloat(getComputedStyle(islandCover).opacity) * parseFloat(getComputedStyle(anchor).opacity);
+    var radius = parseFloat(getComputedStyle(target).borderTopLeftRadius);
+    var image = islandCover.cloneNode(false);
+    image.className = 'fp-moving-cover';
+    image.style.left = left + 'px';
+    image.style.top = to.top + 'px';
+    image.style.width = to.width + 'px';
+    function draw(progress) {
+      if (movingCover !== image) return;
+      if (progress === 1) return finishCoverMove();
+      var remaining = 1 - progress;
+      image.style.transform = 'translate3d(' + dx * remaining + 'px,' + dy * remaining + 'px,0) scale(' + (scale * remaining + progress) + ')';
+      image.style.opacity = opacity * remaining + progress;
+      image.style.borderRadius = radius * progress + 'px';
+    }
+    movingCover = image;
+    draw(0);
+    player.classList.add('is-moving-cover');
+    player.appendChild(image);
+    tween(0, 1, duration, draw);
+  }
+
+  function animateUI(expanded, coverFrom) {
     stopUI();
     var sign = sideSign();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setUI({ anchorX: 0, anchorScale: 1, anchorOpacity: expanded ? 0 : 1,
+        wheelX: 0, wheelOpacity: expanded ? 1 : 0 });
+      return;
+    }
     var current = {
       anchorX: readNumber(anchor, '--anchor-x', 0),
       anchorOpacity: readNumber(anchor, '--anchor-opacity', expanded ? 1 : 0),
@@ -350,18 +412,13 @@
       wheelOpacity: readNumber(wheel, '--wheel-opacity', expanded ? 0 : 1)
     };
 
-    anchor.style.pointerEvents = 'auto';
-    tween(current.wheelX, expanded ? 0 : -28 * sign, expanded ? 420 : 280, function (v) { setUI({ wheelX: v }); });
+    var wheelDuration = expanded ? 420 : 280;
+    if (coverFrom) moveCoverToWheel(coverFrom, current.wheelX, wheelDuration);
+    tween(current.wheelX, expanded ? 0 : -28 * sign, wheelDuration, function (v) { setUI({ wheelX: v }); });
     tween(current.wheelOpacity, expanded ? 1 : 0, expanded ? 260 : 220, function (v) { setUI({ wheelOpacity: v }); });
     tween(current.anchorX, expanded ? 18 * sign : 0, expanded ? 260 : 300, function (v) { setUI({ anchorX: v }); });
     tween(current.anchorOpacity, expanded ? 0 : 1, expanded ? 180 : 260, function (v) { setUI({ anchorOpacity: v }); });
     tween(current.anchorScale, expanded ? 0.82 : 1, expanded ? 180 : 260, function (v) { setUI({ anchorScale: v }); });
-
-    if (expanded) {
-      window.setTimeout(function () {
-        if (state.expanded) anchor.style.pointerEvents = 'none';
-      }, 220);
-    }
   }
 
   function normalizeTracks(nextTracks) {
@@ -410,6 +467,7 @@
   }
 
   function render(keepSource) {
+    finishCoverMove();
     songWheel.innerHTML = tracks.map(function (track, index) {
       var cover = safeImageUrl(track.cover);
       var coverMarkup = cover
@@ -449,6 +507,15 @@
 
   function syncTransport(activeTrack) {
     var track = activeTrack || tracks[state.current];
+    var cover = safeImageUrl(track && track.cover);
+    if (islandCover.getAttribute('src') !== (cover || null)) {
+      islandCover.hidden = true;
+      if (cover) islandCover.src = cover;
+      else islandCover.removeAttribute('src');
+    }
+    anchor.setAttribute('aria-label', track ? '展开音乐列表，当前曲目：' + track.name : '展开音乐列表');
+    anchor.classList.toggle('is-playing', Boolean(track && state.playing));
+    islandLabel.textContent = track && state.playing ? track.name : '音乐列表';
     transport.inert = !state.expanded || !track;
     if (!track) {
       player.classList.remove('has-tracks');
@@ -461,10 +528,9 @@
     player.classList.add('has-tracks');
     transportTitle.textContent = track.name;
     transportArtist.textContent = [track.artist, track.album].filter(Boolean).join(' · ');
-    var cover = safeImageUrl(track.cover);
     transportCoverShell.hidden = !cover;
     if (cover) {
-      if (transportCover.src !== cover) {
+      if (transportCover.getAttribute('src') !== cover) {
         transportCoverShell.classList.remove('is-error');
         transportCoverShell.classList.add('is-loading');
         transportCover.src = cover;
@@ -670,6 +736,7 @@
   }
 
   function layout() {
+    if (state.target !== state.pos) finishCoverMove();
     var nodes = songWheel.querySelectorAll('.fp-song');
     var rowH = getRowH();
     var tiltRad = cfg.tilt * Math.PI / 180;
@@ -701,19 +768,26 @@
 
   function expand() {
     if (state.expanded) return;
+    var coverFrom = islandCover.hidden ? null : islandCover.getBoundingClientRect();
+    if (coverFrom && !coverFrom.width) coverFrom = anchor.getBoundingClientRect();
     refreshLibrary();
     if (background) audio.watch(true);
     else audio.preload = 'metadata';
     state.expanded = true;
+    if (tracks.length && (state.pos !== state.current || state.target !== state.current)) {
+      state.selected = state.target = state.pos = state.current;
+      layout();
+    }
     transport.inert = !player.classList.contains('has-tracks');
     lockPageScroll();
     player.classList.add('is-expanded');
     player.classList.remove('is-collapsed');
     player.setAttribute('aria-expanded', 'true');
-    animateUI(true);
-    window.setTimeout(function () {
-      wheel.focus({ preventScroll: true });
-    }, 80);
+    anchor.setAttribute('aria-expanded', 'true');
+    wheel.inert = false;
+    wheel.focus({ preventScroll: true });
+    anchor.inert = true;
+    animateUI(true, coverFrom);
     if (playlistKey && state.playlistStatus === 'idle') {
       loadPlaylistWithRetry(playlistKey, { limit: cfg.limit, level: cfg.level }).catch(function () {});
     }
@@ -723,10 +797,12 @@
     if (background) audio.watch(false);
     if (!state.expanded) return;
     state.expanded = false;
-    if (transport.contains(document.activeElement)) anchor.focus({ preventScroll: true });
+    anchor.inert = false;
+    anchor.setAttribute('aria-expanded', 'false');
+    if (player.contains(document.activeElement)) anchor.focus({ preventScroll: true });
+    wheel.inert = true;
     transport.inert = true;
     restorePageScroll();
-    anchor.style.pointerEvents = 'auto';
     player.classList.add('is-collapsed');
     player.classList.remove('is-expanded');
     player.setAttribute('aria-expanded', 'false');
@@ -806,7 +882,6 @@
     var left = clamp(event.clientX - drag.offsetX, 0, Math.max(0, window.innerWidth - drag.width));
     var top = clamp(event.clientY - drag.offsetY, 0, Math.max(0, window.innerHeight - drag.height));
     anchor.style.left = left + 'px';
-    anchor.style.right = 'auto';
     anchor.style.top = top + 'px';
   });
 
@@ -822,18 +897,13 @@
     var currentLeft = clamp(rect.left, 0, Math.max(0, window.innerWidth - drag.width));
     var currentTop = clamp(rect.top, 0, Math.max(0, window.innerHeight - drag.height));
     cfg.side = currentLeft + drag.width / 2 < window.innerWidth / 2 ? 'left' : 'right';
-    var edgeLeft = cfg.side === 'right' ? Math.max(0, window.innerWidth - drag.width) : 0;
-
     player.classList.remove('is-left', 'is-right');
     player.classList.add('is-' + cfg.side);
-    anchor.style.right = 'auto';
-    anchor.style.left = currentLeft + 'px';
-    anchor.style.top = currentTop + drag.height / 2 + 'px';
+    var half = drag.height / 2;
+    anchor.style.top = 'clamp(' + half + 'px, ' + (currentTop + half) + 'px, 100% - ' + half + 'px)';
     player.classList.remove('is-dragging');
+    anchor.style.removeProperty('left');
     layout();
-    requestAnimationFrame(function () {
-      anchor.style.left = edgeLeft + 'px';
-    });
     if (state.suppressAnchorClick) {
       window.setTimeout(function () { state.suppressAnchorClick = false; }, 0);
     }
@@ -845,12 +915,6 @@
   anchor.addEventListener('pointercancel', function (event) {
     finishAnchorDrag(event, true);
   });
-  anchor.addEventListener('transitionend', function (event) {
-    if (event.propertyName !== 'left' || state.anchorDrag || player.classList.contains('is-dragging')) return;
-    anchor.style.removeProperty('left');
-    anchor.style.removeProperty('right');
-  });
-
   anchor.addEventListener('click', function (event) {
     if (state.suppressAnchorClick) {
       state.suppressAnchorClick = false;
@@ -1059,6 +1123,7 @@
     if (state.current < tracks.length - 1) playTrack(state.current + 1);
     else pauseTrack();
   });
+  window.addEventListener('resize', finishCoverMove);
   window.addEventListener('resize', layout);
   window.addEventListener('resize', updateTitleOverflow);
 
