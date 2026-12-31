@@ -9,12 +9,17 @@
     :root{color-scheme:light dark;font-family:system-ui,-apple-system,"Noto Sans SC",sans-serif;background:#f8f8f8;color:#282828}
     *{box-sizing:border-box}body{min-height:100svh;margin:0;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,#e3e3e3,transparent 55%),#f8f8f8}
     main{width:min(100%,440px);padding:36px 28px;border:1px solid rgba(74,74,74,.2);border-radius:24px;background:rgba(255,255,255,.82);box-shadow:0 20px 60px rgba(74,74,74,.1);text-align:center}
-    .mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 24px;border-radius:18px;background:#4a4a4a;color:#f8f8f8;font-weight:700;font-size:27px}
+    .mark{display:block;fill:currentColor;width:58px;height:58px;margin:0 auto 24px;border-radius:18px;background:#4a4a4a;color:#f8f8f8}
     h1{margin:0 0 12px;font-size:24px}p{margin:0;color:#6d6d6d;line-height:1.8}a{display:inline-flex;margin-top:24px;padding:12px 20px;border-radius:999px;background:#4a4a4a;color:white;text-decoration:none}
     @media(prefers-color-scheme:dark){:root{background:#0c0c0c;color:#e8e8e8}body{background:radial-gradient(circle at 50% 0,#2e2e2e,transparent 55%),#0c0c0c}main{background:rgba(22,22,22,.86);border-color:rgba(232,232,232,.14)}p{color:#929292}.mark,a{background:#a6a6a6;color:#131313}}
   </style>
 </head>
-<body><main><div class="mark" aria-hidden="true">L</div><h1>你现在处于离线状态</h1><p>网络恢复后即可继续浏览。此前访问过的文章仍可能保存在本机。</p><a href="./">返回博客首页</a></main>
+<body><main><svg class="mark" viewBox="-27 -27 162 162" aria-hidden="true">
+  <path id="corner" d="M0 0H15V15H0ZM30 0H51V8A43 43 0 0 1 8 51H0V30A30 30 0 0 0 30 0Z"/>
+  <use href="#corner" transform="rotate(90 54 54)"/>
+  <use href="#corner" transform="rotate(180 54 54)"/>
+  <use href="#corner" transform="rotate(270 54 54)"/>
+</svg><h1>你现在处于离线状态</h1><p>网络恢复后即可继续浏览。此前访问过的文章仍可能保存在本机。</p><a href="./">返回博客首页</a></main>
   <script src="./vendor/floating-ui.min.js"></script>
   <script src="./js/blog-menu.js" data-home="./"></script>
 </body>

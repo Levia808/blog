@@ -10,8 +10,8 @@
 <meta name="twitter:title" content="{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}">
 <meta name="keywords" content="{{ with $P.keywords }}{{ delimit . ", " }}{{ end }}">
 {{- if eq .Layout "admin" }}<meta name="theme-color" content="#0d0d0d">{{ else }}<meta name="theme-color" content="#f8f8f8">{{ end }}
-<link rel="manifest" href="{{ "manifest.webmanifest" | relURL }}">
-<link rel="apple-touch-icon" sizes="180x180" href="{{ "images/pwa-180.png" | relURL }}">
+<link rel="manifest" href="{{ "manifest.webmanifest" | relURL }}?v={{ partialCached "asset-version.html" "static/manifest.webmanifest" "static/manifest.webmanifest" }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ "images/pwa-180.png" | relURL }}?v={{ partialCached "asset-version.html" "static/images/pwa-180.png" "static/images/pwa-180.png" }}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Levia’s blog">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -89,7 +89,7 @@
 {{- range .AlternativeOutputFormats -}}
 <link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink }}" title="{{ site.Title }}">
 {{- end }}
-<link rel="icon" type="image/svg+xml" href="{{ "favicon.svg" | relURL }}">
+<link rel="icon" type="image/svg+xml" href="{{ "favicon.svg" | relURL }}?v={{ partialCached "asset-version.html" "static/favicon.svg" "static/favicon.svg" }}">
 <link rel="preconnect" href="https://pbmmnnlxjzttukhfgcfu.supabase.co" crossorigin>
 <link rel="stylesheet" href="{{ "fonts/Space_Grotesk.css" | relURL }}">
 <link rel="stylesheet" href="{{ "fonts/Playfair_Display.css" | relURL }}">

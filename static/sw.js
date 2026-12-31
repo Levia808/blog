@@ -11,7 +11,7 @@ self.addEventListener('install', (event) => {
   const scope = self.registration.scope;
   event.waitUntil(
     caches.open(CORE_CACHE)
-      .then((cache) => cache.add(new URL('offline.html', scope).href).catch(() => null))
+      .then((cache) => cache.add(new Request(new URL('offline.html', scope), { cache: 'reload' })).catch(() => null))
       .then(() => self.skipWaiting())
   );
 });
