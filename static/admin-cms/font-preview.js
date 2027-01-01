@@ -700,6 +700,15 @@
 
   window.FontPreviewWidget = {
     Control: FontSelectControl, bind: bindRoot, update: updatePreview,
-    scheduleUpdate: scheduleUpdate
+    scheduleUpdate: scheduleUpdate,
+    async uploadForLayer(file, progress) {
+      if (!file || !file.size || file.size > 26214400 || /[\\/"'<>?#\s]/.test(file.name) || !isFontPath(file.name))
+        throw new Error('请选择 25 MiB 内、文件名不含空格的字体。');
+      const user = await window.Auth.user();
+      if (!user || user.id !== window.writingOwner || !(await window.Admin.isAdmin()))
+        throw new Error('管理员身份已变化。');
+      if (!window.confirm('将字体独立提交到 GitHub 公开资源库，同名文件会更新，取消封面编辑也不会撤回。确认已获授权并上传？')) return;
+      return uploadFontToGitHub(file, progress);
+    }
   };
 })();

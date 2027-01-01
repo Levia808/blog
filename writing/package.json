@@ -11,11 +11,14 @@
     "@milkdown/kit": "7.25.0",
     "codemirror": "6.0.2",
     "esbuild": "0.28.2",
+    "html-to-image": "1.11.13",
     "lucide": "1.91.0",
     "motion": "12.43.0",
+    "moveable": "0.53.0",
     "playwright": "1.66.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
+    "selecto": "1.26.3",
     "yaml": "2.9.1"
   },
   "type": "module",
@@ -24,10 +27,12 @@
   "scripts": {
     "build": "node build.mjs",
     "build:admin": "esbuild src/admin-documents.js --bundle --minify --platform=browser --target=es2022 --format=iife --global-name=AdminDocuments --outfile=../static/js/admin-documents.js && npm run build:desk",
-    "test": "node tests/post.test.mjs && node tests/verify.mjs",
+    "test": "node tests/post.test.mjs && node tests/cover.test.mjs && node tests/verify.mjs",
     "visual": "node tests/screens.mjs",
     "perf": "node tests/perf.mjs",
-    "build:desk": "esbuild src/admin-controls.js src/admin-desk.jsx --bundle --minify --platform=browser --target=es2022 --format=iife --outdir=../static/js"
+    "build:desk": "esbuild src/admin-controls.js src/admin-desk.jsx --bundle --minify --platform=browser --target=es2022 --format=iife --outdir=../static/js",
+    "cover": "node tests/cover.browser.mjs",
+    "cover:interaction": "node tests/cover-interaction.mjs"
   },
   "devDependencies": {
     "prettier": "3.10.2"

@@ -1,0 +1,27 @@
+{{- $style := lower (.Params.card_style | default "inherit") -}}
+{{- if not (in (slice "grid" "horizontal" "fullscreen" "feature") $style) -}}
+  {{- $style = lower (hugo.Data.cards.style | default "grid") -}}
+{{- end -}}
+{{- $design := .Params.cover.design -}}
+{{- if and (eq $style "fullscreen") (reflect.IsMap $design) (eq $design.version 1) (eq $design.enabled true) (reflect.IsSlice $design.layers) $design.layers -}}
+  {{- $image := .Params.cover.image | default .Params.background | default "" -}}
+  {{- $video := .Params.cover.video | default "" -}}
+  {{- $hasVideo := or $video $design.overrides.mobile.background.video $design.overrides.tablet.background.video -}}
+  {{- $summary := .Description | default (.Summary | plainify | truncate 120) -}}
+  {{- $fields := dict "title" .Title "description" $summary "date" (.Date.Format "2006 · 01 · 02") "time" (printf "%d min" .ReadingTime) "author" (.Params.author | default site.Title) "tags" (delimit (.Params.tags | default slice) " · ") "categories" (delimit (.Params.categories | default slice) " · ") "image" $image "video" $video -}}
+  <link rel="stylesheet" href="{{ "css/cover-v1.css" | relURL }}">
+  <script type="module" src="{{ "js/cover-home.js" | relURL }}"></script>
+  <article class="post-card-fullscreen" data-component="clickable-card" data-variant="fullscreen" data-image-reveal="off" data-cover-v1="{{ $design | jsonify }}" data-fields="{{ $fields | jsonify }}">
+    <a class="pcf-link" href="{{ .RelPermalink }}" aria-label="{{ .Title | replaceRE "(?i)\\||<br\\s*/?>" " " }}">
+      <h2 class="cv-name">{{ .Title | replaceRE "(?i)\\||<br\\s*/?>" " " }}</h2>
+      <div class="cv-fallback" aria-hidden="true">
+        {{ partial "cover-static.html" (dict "fields" $fields "design" $design) }}
+        <noscript><strong>{{ .Title | replaceRE "(?i)\\||<br\\s*/?>" "\n" }}</strong></noscript>
+      </div>
+      <div class="cv-scene" aria-hidden="true"></div>
+      {{ if $hasVideo }}<div class="pcf-video-bar" aria-hidden="true"><div class="pcf-video-bar-fill"></div></div>{{ end }}
+    </a>
+  </article>
+{{- else -}}
+  {{ partial "post-card.html" . }}
+{{- end -}}

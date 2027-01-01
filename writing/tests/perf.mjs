@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import { host } from './host.mjs'
 const results = []
+const classic = fs.readFileSync('../static/admin-cms/index.html','utf8').includes('editor=classic')
+if (!classic) console.warn('旧 Sveltia 入口已移除，只测现有工作台。')
 for (const size of [1000, 10000, 50000, 'media']) {
   const paragraph =
     '冬天的风穿过海岸，吹动码头上停靠的船。天色暗下来的时候，岸边的灯从远到近逐盏亮起。'.repeat(3)
@@ -17,7 +19,7 @@ for (const size of [1000, 10000, 50000, 'media']) {
           .slice(0, size)
   const content =
     '---\ntitle: 冬日海岸\ndate: 2026-11-30T07:00:00+08:00\ndraft: false\n---\n\n' + body + '\n'
-  for (const legacy of [true, false]) {
+  for (const legacy of classic ? [true, false] : [false]) {
     const { p, b, requests } = await host({ legacy, file: 'bench', content })
     try {
       p.setDefaultTimeout(10000)
@@ -41,7 +43,7 @@ for (const size of [1000, 10000, 50000, 'media']) {
       )
       const init = Math.round(await p.evaluate(() => performance.now()))
       await p.waitForTimeout(300)
-      const loaded = Math.round(requests.reduce((a, f) => a + f[1], 0) / 1024)
+      const loaded = Math.round(requests.reduce((a, f) => a + (f[2] || 0), 0) / 1024)
       const mem = await p.context().newCDPSession(p)
       await mem.send('HeapProfiler.collectGarbage')
       const mb = Math.round(((await mem.send('Runtime.getHeapUsage')).usedSize / 1048576) * 10) / 10
@@ -117,4 +119,4 @@ for (const size of [1000, 10000, 50000, 'media']) {
     }
   }
 }
-fs.writeFileSync('report/performance.json', JSON.stringify(results, null, 2) + '\n')
+fs.writeFileSync(process.env.PERF_REPORT || 'report/performance.json', JSON.stringify(results, null, 2) + '\n')

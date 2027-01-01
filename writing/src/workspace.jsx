@@ -17,31 +17,7 @@ import { safeURL } from './media.js'
 import { stamp, validate, uploadManager } from './storage.js'
 import React, { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from 'react'
 const Panel = lazy(() => import('./panel.jsx').then((m) => ({ default: m.Panel })))
-function Icon({ glyph }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      fill="none"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {glyph.map(([tag, attrs], i) => React.createElement(tag, { ...attrs, key: i }))}
-    </svg>
-  )
-}
-function Button({ name, glyph, children, ...props }) {
-  return (
-    <button type="button" title={name} aria-label={name} {...props}>
-      <Icon glyph={glyph} />
-      {children}
-    </button>
-  )
-}
+import {Button} from './icon.jsx'
 function preference() {
   const theme = localStorage.getItem('writing-theme') || localStorage.getItem('theme')
   return theme ? theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches
@@ -134,6 +110,7 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
       expecting = true
       trigger.click()
     }
+    bridge.cancelPicker = () => { insert = null; expecting = false }
     const receive = (e) => {
       if (
         bridge.closed ||
@@ -177,7 +154,7 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
       if (document.hidden) editor.flush()
     }
     const before = (e) => {
-      if (editor.dirty || bridge.modified || uploads.jobs.size || uploads.pending.size) {
+      if (bridge.coverDirty || editor.dirty || bridge.modified || uploads.jobs.size || uploads.pending.size) {
         e.preventDefault()
         e.returnValue = ''
       }

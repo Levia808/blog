@@ -1,3 +1,4 @@
+import {validateDesign} from '../../static/js/cover-model.js'
 import { LIMIT, safeURL, checkBody } from './media.js'
 export function stamp(d = new Date()) {
   const pad = (n) => String(n).padStart(2, '0')
@@ -22,6 +23,7 @@ export function validate(data, pending = false) {
   }
   if ([data.cover?.image, data.cover?.video].some((s) => s && !safeURL(s, pending)))
     return '封面地址无效。'
+  if (data.cover?.design?.version === 1 && !validateDesign(data.cover.design,pending)) return '请检查全屏设计的属性和资源地址。'
   return checkBody(data.body)
 }
 export function uploadManager(bridge, show, restored = []) {
@@ -33,7 +35,7 @@ export function uploadManager(bridge, show, restored = []) {
     return url
   }
   for (const item of restored) stage(item.file, item.path, item.publicUrl, item.url)
-  async function upload(file, kind = 'img') {
+  async function upload(file, kind = 'img', staging = pending) {
     if (!file) return ''
     if (
       !file.size ||
@@ -61,13 +63,15 @@ export function uploadManager(bridge, show, restored = []) {
           try {
             const ext = file.type.split('/')[1].replace('quicktime', 'mov')
             const name = 'post-' + crypto.randomUUID() + '.' + ext
-            const path = stage(file, 'static/media/posts/' + name, '/media/posts/' + name)
+            const path = URL.createObjectURL(file)
+            staging.set(path,{file,path:'static/media/posts/'+name,publicUrl:'/media/posts/'+name})
+            if(staging===pending)bridge.onStage?.()
             if (!jobs.has(job)) return
             if (!safeURL(path, true)) throw Error('无效的附件路径')
             jobs.delete(job)
             show([...jobs])
             resolve(path)
-            bridge.notice('附件已暂存，保存文章时会一同上传。')
+            if(staging===pending)bridge.notice('附件已暂存，保存文章时会一同上传。')
           } catch (error) {
             if (jobs.has(job)) {
               job.failed = error.message

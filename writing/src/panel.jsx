@@ -2,6 +2,8 @@ import { stamp } from './storage.js'
 import { safeURL } from './media.js'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { homeLayout } from './cover/frame.jsx'
+const Entry = React.lazy(() => import('./cover/entry.jsx'))
 function Cover({ data, set, bridge, visible }) {
   const root = useRef()
   useEffect(() => {
@@ -9,7 +11,9 @@ function Cover({ data, set, bridge, visible }) {
     return () => fp?.fontObserver?.disconnect()
   }, [])
   const Font = window.FontPreviewWidget.Control
-  const style = data.card_style && data.card_style !== 'inherit' ? data.card_style : GLOBAL_CARD
+  const [layout, setLayout] = useState({style:GLOBAL_CARD,css:[],estimate:true})
+  useEffect(() => { if (visible) homeLayout(true).then(setLayout) }, [visible])
+  const style = data.card_style && data.card_style !== 'inherit' ? data.card_style : layout.style
   const large = ['fullscreen', 'feature'].includes(style)
   const image = data.cover?.image || (large ? data.background : null)
   const movie = large && data.cover?.video
@@ -141,6 +145,8 @@ function Cover({ data, set, bridge, visible }) {
   return (
     <div ref={root} className="wa-cover">
       {asset('background', '文章顶部底图')}
+      {visible && style === 'fullscreen' && <React.Suspense><Entry {...{data,bridge,set,layout}} /></React.Suspense>}
+      <div hidden={style === 'fullscreen' && !!data.cover?.design?.enabled} style={{display: style === 'fullscreen' && data.cover?.design?.enabled ? 'none' : 'contents'}}>
       {asset('image', '卡片封面图片')}
       <details open={large}>
         <summary>卡片视频 · 全屏与精选优先使用</summary>
@@ -221,6 +227,7 @@ function Cover({ data, set, bridge, visible }) {
           <input type="checkbox" checked={!!data[k]} onChange={(e) => set(k, e.target.checked)} />
         </label>
       ))}
+      </div>
     </div>
   )
 }

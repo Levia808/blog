@@ -1,0 +1,42 @@
+{{- /* Initial HTML before enhancement. Interpolate only typed numbers and hex colors. */ -}}
+{{- $f := .fields -}}
+{{- range .design.layers -}}
+  {{- if and (reflect.IsMap .) (not .hidden) -}}
+    {{- $css := "" -}}
+    {{- $layer := . -}}
+    {{- range $key, $attr := dict "x" "left" "y" "top" "w" "width" "h" "height" -}}
+      {{- with index $layer $key -}}
+        {{- if findRE "^-?[0-9]+([.][0-9]+)?$" (printf "%v" .) -}}
+          {{- $css = printf "%s%s:%.8f%%;" $css $attr (mul 100.0 (float .)) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $ax := 0.0 -}}{{- $ay := 0.0 -}}
+    {{- if findRE "^[01]([.][0-9]+)?$" (printf "%v" .ax) }}{{ $ax = mul -100.0 (float .ax) }}{{ end -}}
+    {{- if findRE "^[01]([.][0-9]+)?$" (printf "%v" .ay) }}{{ $ay = mul -100.0 (float .ay) }}{{ end -}}
+    {{- $css = printf "%stransform:translate(%.4f%%,%.4f%%);" $css $ax $ay -}}
+    {{- if findRE "^[01]([.][0-9]+)?$" (printf "%v" .opacity) }}{{ $css = printf "%sopacity:%.5f;" $css (float .opacity) }}{{ end -}}
+    {{- if findRE "^#[0-9a-fA-F]{3,8}$" (printf "%v" .color) }}{{ $css = printf "%scolor:%s;" $css .color }}{{ end -}}
+    {{- if findRE "^#[0-9a-fA-F]{3,8}$" (printf "%v" .fill) }}{{ $css = printf "%sbackground:%s;" $css .fill }}{{ end -}}
+    {{- if eq .type "text" -}}
+      {{- $text := .text | default "" -}}
+      {{- if in (slice "title" "date" "description" "time" "author" "tags" "categories") .source }}{{ $text = index $f .source }}{{ end -}}
+      {{- if eq .source "title" -}}
+        {{- $text = replaceRE "(?i)\\||<br\\s*/?>" "\n" $text -}}
+        {{- if and .breaks (eq (replace .breaks "\n" "") (replace $text "\n" "")) }}{{ $text = .breaks }}{{ end -}}
+      {{- end -}}
+      {{- if findRE "^[0-9]+([.][0-9]+)?$" (printf "%v" .size) -}}
+        {{- $css = printf "%sfont-size:%.4f%s;" $css (float .size) (cond (eq .fluid true) "cqw" "px") -}}
+      {{- end -}}
+      <span class="cv-layer" style="{{ $css | safeCSS }}">{{ $text }}</span>
+    {{- else if eq .type "image" -}}
+      {{- $src := .src -}}{{- if eq .id "background" }}{{ $src = $f.image }}{{ end -}}
+      <div class="cv-layer" style="{{ $css | safeCSS }}">
+        {{- if and $src (findRE "^(/[^/]|https?://)" $src) }}<img src="{{ $src }}" loading="lazy" alt="">{{ end -}}
+        {{- if and (eq .id "background") $f.video }}<video muted loop playsinline preload="none" data-src="{{ $f.video }}"></video>{{ end -}}
+      </div>
+    {{- else -}}
+      <div class="cv-layer" style="{{ $css | safeCSS }}"></div>
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

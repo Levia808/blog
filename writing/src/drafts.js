@@ -93,3 +93,6 @@ export function unpackDraft(draft) {
     files,
   }
 }
+
+export const readCover = key => transact('readonly', store=>store.get(key))
+export const dropCover = key => transact('readwrite', store=>store.delete(key))

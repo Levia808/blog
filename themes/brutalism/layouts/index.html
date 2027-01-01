@@ -17,7 +17,7 @@
 
     <div class="{{ if eq hugo.Data.cards.style "horizontal" }}card-list{{ else if eq hugo.Data.cards.style "fullscreen" }}card-list card-list--fullscreen{{ else if eq hugo.Data.cards.style "feature" }}card-list card-list--feature{{ else }}grid-3{{ end }}">
       {{- range $latest }}
-      {{ partial "post-card.html" . }}
+      {{ partial "home-card.html" . }}
       {{- else }}
       <div class="blog-empty" data-reveal>
         <span class="mono">[ EMPTY ]</span>

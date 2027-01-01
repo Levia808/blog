@@ -1,0 +1,683 @@
+dialog.cv-studio {
+  --paper: #fafaf9;
+  --ink: #222221;
+  --line: #dededb;
+  --hover: #ededeb;
+  --sub: #62625f;
+  --surface: white;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+.cv-studio[data-scheme='dark'] {
+  --paper: #161616;
+  --surface: #202020;
+  --ink: #eee;
+  --sub: #bbb;
+  --line: #393939;
+  --hover: #333;
+  color-scheme: dark;
+}
+.cv-studio[open] {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr) 284px;
+  grid-template-rows: 54px minmax(0, 1fr);
+}
+.cv-studio header {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.cv-studio aside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow: auto;
+}
+.cv-studio button,
+.cv-studio input,
+.cv-studio select {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  min-width: 0;
+  font: inherit;
+  padding: 6px;
+}
+.cv-studio button {
+  cursor: pointer;
+}
+.cv-studio button:is(:hover, [aria-pressed='true']) {
+  background: var(--hover);
+}
+.cv-stage {
+  overflow: hidden;
+  position: relative;
+  background: #88888835;
+  touch-action: none;
+  user-select: none;
+}
+.cv-stage output {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: var(--paper);
+  padding: 4px 10px;
+  font: 12px monospace;
+}
+.cv-plane,
+.cv-proxy {
+  position: absolute;
+}
+.cv-proxy {
+  cursor: move;
+  touch-action: none;
+}
+.cv-proxy:hover {
+  outline: 1px solid #4285ff;
+}
+.cv-studio *,
+.cv-studio *::before,
+.cv-studio *::after {
+  box-sizing: border-box;
+}
+.cv-studio[open] {
+  grid-template-columns: 220px minmax(0, 1fr) 300px;
+  overflow: hidden;
+}
+.cv-studio :is(button, .cv-file, input, select, textarea) {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 8px;
+  max-width: 100%;
+}
+.cv-studio :is(input, select, textarea) {
+  width: 100%;
+}
+.cv-studio textarea {
+  resize: vertical;
+}
+.cv-studio :is(input, textarea, select, button):focus-visible,
+.cv-file:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.cv-studio :is(button, .cv-file) {
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.cv-studio button:disabled {
+  color: var(--sub);
+  opacity: 0.5;
+  cursor: default;
+}
+.cv-studio button.cv-primary {
+  background: var(--ink);
+  color: var(--paper);
+  padding-inline: 16px;
+}
+.cv-studio header strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+.cv-studio small {
+  color: var(--sub);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cv-studio header small {
+  max-width: 190px;
+  max-height: 40px;
+  overflow: auto;
+}
+.cv-studio header .cv-num {
+  max-width: 84px;
+}
+.cv-studio header .cv-num span {
+  display: none;
+}
+.cv-studio .cv-row,
+.cv-tools,
+.cv-pick,
+.cv-num,
+.cv-color {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.cv-row.wrap {
+  flex-wrap: wrap;
+}
+.cv-row b {
+  margin-right: auto;
+}
+.cv-studio aside {
+  gap: 10px;
+  padding: 15px 12px;
+  font-size: 13px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cv-studio aside > * {
+  flex-shrink: 0;
+}
+.cv-studio h3,
+.cv-studio summary {
+  font: 600 13px/1.5 system-ui;
+  margin: 4px 0 0;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--line);
+}
+.cv-studio summary {
+  cursor: pointer;
+}
+.cv-studio details[open] > summary {
+  margin-bottom: 6px;
+}
+.cv-studio details > * + * {
+  margin-top: 6px;
+}
+.cv-stack {
+  border-block: 1px solid var(--line);
+  padding: 4px 0;
+  max-height: 32vh;
+  overflow: auto;
+}
+.cv-stack button,
+.cv-tools button,
+.cv-studio header button {
+  background: transparent;
+  border-color: transparent;
+}
+.cv-stack button:first-child {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cv-stack button:not(:first-child) {
+  padding: 2px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.cv-stack > [data-selected='true'] {
+  background: var(--hover);
+}
+.cv-stack > [data-selected='true'] button:first-child {
+  font-weight: 650;
+}
+.cv-studio .cv-left .cv-row button {
+  padding-inline: 6px;
+}
+.cv-work {
+  display: grid;
+  grid-template-rows: 44px minmax(0, 1fr) minmax(32px, auto);
+  min-width: 0;
+  border-inline: 1px solid var(--line);
+}
+.cv-views {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+.cv-tools {
+  padding: 4px 10px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+.cv-tools select {
+  width: auto;
+  flex-shrink: 0;
+}
+.cv-tools b {
+  margin-right: auto;
+}
+.cv-work footer {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.cv-work footer span:first-child {
+  white-space: pre;
+}
+.cv-stage {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  background: #88888838;
+  isolation: isolate;
+}
+.cv-plane {
+  box-shadow: 0 6px 20px #0001;
+}
+.cv-stage output {
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.cv-stage .moveable-control-box {
+  --moveable-color: #287dff;
+}
+.cv-stage .moveable-control {
+  border-radius: 2px;
+}
+.cv-studio .cv-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.cv-num,
+.cv-pick,
+.cv-color {
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cv-num {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 4px;
+  gap: 1px;
+  padding-left: 6px;
+}
+.cv-num input,
+.cv-num button {
+  border: 0;
+  background: none;
+  padding: 3px;
+  min-height: 30px;
+}
+.cv-num input,
+.cv-pick select,
+.cv-color input {
+  color: var(--ink);
+}
+.cv-num button {
+  padding: 3px;
+  min-width: 17px;
+}
+.cv-studio input[type='checkbox'] {
+  width: 16px;
+  vertical-align: middle;
+}
+.cv-color input[type='color'] {
+  width: 29px;
+  flex: none;
+  padding: 1px;
+}
+.cv-color input[type='number'] {
+  width: 48px;
+  flex: none;
+  padding-inline: 3px;
+}
+.cv-studio input[type='range'] {
+  padding: 0;
+  accent-color: var(--ink);
+}
+.cv-font {
+  display: grid;
+  gap: 5px;
+}
+.cv-font div {
+  overflow-wrap: anywhere;
+}
+.cv-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cv-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.cv-nine {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 84px;
+  gap: 2px;
+  align-self: center;
+}
+.cv-nine button {
+  min-height: 20px;
+}
+.cv-nine button:after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 4px;
+  background: var(--sub);
+  margin: auto;
+}
+.cv-aids,
+.cv-crop,
+.cv-safe {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cv-aids i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 1px;
+  background: #78dfffaa;
+}
+.cv-aids i.hor {
+  left: 0;
+  height: 1px;
+  width: 100%;
+}
+.cv-safe {
+  border: 1px dashed #ffffffe0;
+}
+.cv-aids small {
+  position: absolute;
+  background: #17171788;
+  color: white;
+  overflow: hidden;
+}
+.cv-crop,
+.cv-guide-handle {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+.cv-crop {
+  cursor: grab;
+}
+.cv-crop span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: white;
+  text-shadow: 0 1px 2px #000;
+  font-size: 30px;
+}
+.cv-studio .cv-stop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #287dff;
+  z-index: 3001;
+}
+.cv-ruler {
+  position: absolute;
+  overflow: hidden;
+  font-size: 10px;
+  background: var(--surface);
+  color: var(--sub);
+}
+.cv-ruler.x {
+  top: -19px;
+  left: 0;
+  right: 0;
+  height: 18px;
+  background-image: linear-gradient(to right, var(--sub) 1px, transparent 1px);
+}
+.cv-ruler.y {
+  left: -19px;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  writing-mode: vertical-lr;
+  background-image: linear-gradient(to bottom, var(--sub) 1px, transparent 1px);
+}
+.cv-ruler span {
+  position: absolute;
+  padding: 0 3px;
+}
+.cv-studio .cv-drawer {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .cv-studio[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .cv-studio aside {
+    display: none;
+    position: absolute;
+    top: 108px;
+    bottom: 0;
+    z-index: 4;
+    width: min(300px, 90vw);
+    background: var(--paper);
+    box-shadow: 0 6px 24px #0002;
+  }
+  .cv-right {
+    right: 0;
+  }
+  .cv-left {
+    left: 0;
+  }
+  .cv-studio[data-drawer='left'] .cv-left,
+  .cv-studio[data-drawer='right'] .cv-right {
+    display: flex;
+  }
+  .cv-studio .cv-drawer {
+    display: block;
+    border-color: var(--line);
+  }
+  .cv-studio header {
+    flex-wrap: wrap;
+    padding: 6px;
+    gap: 3px;
+  }
+  .cv-studio header strong {
+    display: none;
+  }
+  .cv-studio header small {
+    flex: 1;
+  }
+}
+@media (max-width: 760px) {
+  .cv-studio header {
+    font-size: 12px;
+  }
+  .cv-studio header :is(button, select) {
+    padding: 4px;
+    min-height: 40px;
+  }
+  .cv-studio header .cv-devices,
+  .cv-studio header .cv-num,
+  .cv-studio header button[title] {
+    order: 2;
+  }
+  .cv-studio header .cv-devices {
+    margin-right: auto;
+  }
+  .cv-studio header .cv-num {
+    max-width: 63px;
+  }
+  .cv-studio header .cv-primary {
+    padding-inline: 9px;
+  }
+  .cv-studio aside {
+    top: 140px;
+  }
+  .cv-work footer {
+    display: block;
+    max-height: 58px;
+    overflow: auto;
+  }
+  .cv-work footer span {
+    display: block;
+  }
+  .cv-tools {
+    padding: 3px;
+  }
+  .cv-studio aside :is(button, input, select, .cv-file) {
+    min-height: 40px;
+  }
+  .cv-studio .moveable-control {
+    width: 18px;
+    height: 18px;
+    margin: -9px;
+  }
+}
+.cv-studio button:has(svg),
+.cv-studio .cv-file {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cv-studio button:has(> svg:only-child) {
+  padding: 5px;
+  min-width: 32px;
+  border-color: transparent;
+  background: transparent;
+}
+.cv-studio button:has(svg):is(:hover, [aria-pressed='true']) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.cv-studio svg {
+  flex: none;
+  pointer-events: none;
+}
+.cv-studio .cv-devices {
+  padding: 2px;
+  background: var(--hover);
+  border-radius: 6px;
+}
+.cv-devices button[aria-pressed='true']:has(svg) {
+  background: var(--surface);
+  box-shadow: 0 1px 3px #0002;
+}
+.cv-studio .cv-stack button:first-child {
+  justify-content: flex-start;
+  background: none;
+  border: 0;
+  gap: 8px;
+}
+.cv-stack button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cv-stack button:not(:first-child) svg {
+  width: 15px;
+}
+.cv-stack .cv-row {
+  gap: 0;
+  border-radius: 3px;
+}
+.cv-studio .cv-num button:has(svg) {
+  min-width: 15px;
+  padding: 0 2px;
+  color: var(--sub);
+}
+.cv-num button svg {
+  width: 12px;
+}
+.cv-elements {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+.cv-studio .cv-elements button:has(svg) {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.cv-studio .cv-elements button:has(svg):hover {
+  background: var(--hover);
+}
+.cv-studio .cv-tools .cv-drawer {
+  display: none;
+}
+.cv-studio .cv-tools {
+  gap: 4px;
+}
+.cv-studio .cv-tools select {
+  border-color: transparent;
+  background-color: var(--paper);
+}
+.cv-studio .cv-tools button {
+  min-height: 34px;
+}
+.cv-studio header .cv-primary {
+  font-weight: 600;
+}
+.cv-studio .cv-tools b {
+  font-weight: 550;
+}
+.cv-studio .cv-num {
+  padding-left: 5px;
+}
+.cv-studio .cv-stage:focus-visible {
+  outline: 1px solid var(--sub);
+  outline-offset: -1px;
+}
+@media (max-width: 1100px) {
+  .cv-studio .cv-tools .cv-drawer {
+    display: inline-flex;
+  }
+}
+@media (max-width: 760px) {
+  .cv-studio button:has(> svg:only-child) {
+    min-width: 36px;
+    min-height: 40px;
+  }
+  .cv-studio .cv-tools {
+    gap: 2px;
+  }
+  .cv-studio .cv-num button:has(svg) {
+    min-width: 18px;
+  }
+  .cv-studio .cv-devices {
+    gap: 0;
+  }
+  .cv-studio aside {
+    top: 150px;
+  }
+}
+.cv-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.cv-studio .cv-presets button:has(svg) {
+  flex-direction: column;
+  padding: 6px 2px 4px;
+  gap: 3px;
+  font-size: 12px;
+}
+.cv-studio .cv-presets button[aria-pressed='true']:has(svg) {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}

@@ -1,14 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
-import { chromium, firefox } from 'playwright'
+import { chromium, firefox, webkit } from 'playwright'
 
 const origin = 'http://127.0.0.1:37802'
 const repoRoot = 'Levia808/blog'
 const sha = (value) => createHash('sha1').update(value).digest('hex')
 const utf8 = (value) => Buffer.from(value, 'utf8')
 
-class MemoryGitHub {
+export class MemoryGitHub {
   constructor() {
     this.files = new Map()
     this.blobs = new Map()
@@ -145,20 +145,22 @@ export async function host({
   width = 1440,
   height = 900,
   root = '../static',
+  recordVideo, hasTouch=false, headed=false,
 } = {}) {
   const git = new MemoryGitHub()
   git.file = file ? 'content/posts/' + file.replace(/\.md$/, '') + '.md' : null
   git.content = content
   if (git.file) git.commit({ [git.file]: content })
-  const b = await (browser === 'firefox' ? firefox : chromium).launch({
-    executablePath: browser === 'firefox'
+  const b = await (browser === 'webkit' ? webkit : browser === 'firefox' ? firefox : chromium).launch({
+    headless:!headed,
+    executablePath: browser === 'webkit' ? undefined : browser === 'firefox'
       ? process.env.FIREFOX
       : browser === 'edge'
         ? process.env.EDGE
         : '/usr/bin/google-chrome',
   })
   const p = await b.newPage({
-    viewport: { width, height },
+    viewport: { width, height }, recordVideo, hasTouch,
     locale: 'zh-CN',
     colorScheme: dark ? 'dark' : 'light',
     serviceWorkers: 'block',
@@ -186,13 +188,13 @@ export async function host({
       return text === null ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ body: text, contentType: 'text/plain' })
     }
     if (url.origin === origin && url.pathname === '/js/supabase.js')
-      return route.fulfill({ contentType: 'text/javascript', body: 'window.Admin={isAdmin:async()=>true};window.Auth={user:async()=>({id:"mock-owner"})}' })
+      return route.fulfill({ contentType: 'text/javascript', body: 'window.Admin={isAdmin:async()=>true};window.Auth={user:async()=>({id:"mock-owner"}),onAuthChange:()=>()=>{},session:async()=>null}' })
     if (url.origin === origin) {
       const rootPath = path.resolve(root)
       let file = path.resolve(rootPath, '.' + decodeURI(url.pathname).replace(/\/$/, '/index.html'))
       if (!file.startsWith(rootPath + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile())
         return route.fulfill({ status: 404, body: 'Not found' })
-      requests.push([url.pathname, 'GET'])
+      requests.push([url.pathname, 'GET',fs.statSync(file).size])
       return route.fulfill({ path: file })
     }
     return route.abort()
