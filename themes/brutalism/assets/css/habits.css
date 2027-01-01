@@ -775,18 +775,16 @@ html:has(#entry-dialog[open]) { overflow: hidden; }
 #journal #entry-delete:focus-visible { outline-offset: 3px; }
 #entry-delete svg { width: 16px; height: 16px; }
 #entry-delete span { position: absolute; transform: translateY(-30px) scale(.16); opacity: 0; }
-#journal #entry-delete:is(:hover,:focus-visible,[data-armed]) { width: 140px; background: rgb(255 69 69); }
-#entry-delete:is(:hover,:focus-visible,[data-armed]) svg { transform: translateY(32px) scale(3); opacity: 0; }
-#entry-delete:is(:hover,:focus-visible,[data-armed]) span { transform: none; opacity: 1; }
-#journal #entry-delete[data-armed] { background: #ce282c; }
+#journal #entry-delete:is(:hover,:focus-visible,:disabled) { width: 140px; background: rgb(255 69 69); }
+#entry-delete:is(:hover,:focus-visible,:disabled) svg { transform: translateY(32px) scale(3); opacity: 0; }
+#entry-delete:is(:hover,:focus-visible,:disabled) span { transform: none; opacity: 1; }
+#journal #entry-delete:disabled { background: #ce282c; }
 #entry-error:not(:empty) { margin-top: 12px; font-size: 14px; }
 @media (prefers-reduced-motion:no-preference) {
   #journal #entry-delete {
     transition: width 300ms var(--settle), background-color 300ms ease, transform 140ms ease;
   }
   #entry-delete :is(svg,span) { transition: transform 300ms var(--settle), opacity 190ms ease; }
-  #entry-delete[data-armed] span { animation: confirm-label 230ms var(--settle); }
-  @keyframes confirm-label { from { opacity: 0; filter: blur(4px); } }
   #entry-dialog.closing { transition: transform 270ms ease-in-out, opacity 200ms ease-in; }
   #entry-dialog.expanded { transition: transform 390ms var(--settle), opacity 180ms ease-out; }
   #entry-dialog::backdrop { transition: opacity 240ms ease-out; }

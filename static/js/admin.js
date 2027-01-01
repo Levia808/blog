@@ -64,30 +64,7 @@
   }
 
   function showToast(message, type) {
-    if (window.matchMedia('(max-width:820px)').matches && window.showMobileToast && window.showMobileToast(message)) return;
-    var wrap = document.getElementById('toastWrap');
-    if (!wrap) return;
-    var toast = document.createElement('div');
-    toast.className = 'bencho-toast';
-    var tones = { success: ['成功', 'check'], error: ['错误', 'x'], warning: ['提醒', 'warning'] };
-    var tone = Object.hasOwn(tones, type) ? tones[type] : ['通知', 'info'];
-    if (window.adminIcon) {
-      const symbol = window.adminIcon(tone[1]);
-      symbol.classList.add('bencho-toast-symbol');
-      symbol.removeAttribute('aria-hidden');
-      symbol.setAttribute('role', 'img');
-      symbol.setAttribute('aria-label', tone[0]);
-      toast.appendChild(symbol);
-    }
-    const label = document.createElement('span');
-    label.textContent = message;
-    toast.appendChild(label);
-    wrap.appendChild(toast);
-    window.requestAnimationFrame(function () { toast.classList.add('is-show'); });
-    window.setTimeout(function () {
-      toast.classList.remove('is-show');
-      window.setTimeout(function () { toast.remove(); }, 250);
-    }, 2600);
+    return window.BlogDialog.toast(message, type);
   }
 
   function clearError(targetId) {
@@ -204,25 +181,8 @@
   function retireDialog(modal) {
     Promise.allSettled(modal.getAnimations().map(a=>a.finished)).then(()=>{if(!modal.open)modal.remove()})
   }
-  let confirmId = 0
-  function confirmChange({title,message,confirmText='确认',cancelText='取消',danger=false}) {
-    return new Promise(resolve=>{
-      const modal=document.createElement('dialog')
-      modal.className='work-confirm'
-      modal.toggleAttribute('data-danger',danger)
-      modal.setAttribute('role','alertdialog')
-      modal.setAttribute('aria-describedby','changeDetails' + ++confirmId)
-      modal.setAttribute('aria-label',title)
-      modal.innerHTML='<form method="dialog"><h2></h2><p></p><div class="an-actions"><button class="btn" value="cancel" autofocus></button><button class="btn btn-primary" value="ok"></button></div></form>'
-      modal.querySelector('h2').textContent=title
-      modal.querySelector('p').id=modal.getAttribute('aria-describedby')
-      modal.querySelector('p').textContent=message
-      modal.querySelector('[value=cancel]').textContent=cancelText
-      modal.querySelector('[value=ok]').textContent=confirmText
-      modal.onclose=()=>{retireDialog(modal);resolve(modal.returnValue==='ok')}
-      document.body.appendChild(modal)
-      modal.showModal()
-    })
+  function confirmChange(options) {
+    return window.BlogDialog.confirm({...options, admin:true})
   }
 
   // Only user-initiated exits need a discard decision. A successful save closes directly.
@@ -1661,10 +1621,10 @@
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(code).then(done).catch(function () {
-          window.prompt('复制以下代码到文章正文：', code);
+          window.BlogDialog.input({title:'复制嵌入代码', label:'粘贴到文章正文', value:code, readOnly:true, confirmText:'完成'});
         });
       } else {
-        window.prompt('复制以下代码到文章正文：', code);
+        window.BlogDialog.input({title:'复制嵌入代码', label:'粘贴到文章正文', value:code, readOnly:true, confirmText:'完成'});
       }
       return;
     }

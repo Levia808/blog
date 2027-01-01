@@ -528,7 +528,7 @@
     });
   }
 
-  function handleUpload(root, file) {
+  async function handleUpload(root, file) {
     var select = root.querySelector('.fp-select');
     var previous = select && select.value;
     if (!file || !select) return;
@@ -538,7 +538,8 @@
       return;
     }
 
-    if (!window.confirm('将字体提交到 GitHub 公开资源库，同名文件会被更新。继续上传？')) return;
+    if (!(await window.BlogDialog.confirm({title:'上传字体？',confirmText:'继续上传',message:'将字体提交到 GitHub 公开资源库，同名文件会被更新。继续上传？'}))) return;
+    if (!root.isConnected || root.dataset.uploading === 'true') return;
     root.dataset.uploading = 'true';
     var path = '/images/' + file.name;
     var url = URL.createObjectURL(file);
@@ -707,7 +708,7 @@
       const user = await window.Auth.user();
       if (!user || user.id !== window.writingOwner || !(await window.Admin.isAdmin()))
         throw new Error('管理员身份已变化。');
-      if (!window.confirm('将字体独立提交到 GitHub 公开资源库，同名文件会更新，取消封面编辑也不会撤回。确认已获授权并上传？')) return;
+      if (!(await window.BlogDialog.confirm({title:'上传公开字体？',confirmText:'确认上传',message:'将字体独立提交到 GitHub 公开资源库，同名文件会更新，取消封面编辑也不会撤回。确认已获授权并上传？'}))) return;
       return uploadFontToGitHub(file, progress);
     }
   };

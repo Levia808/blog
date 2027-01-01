@@ -206,8 +206,8 @@ const label=process.env.KEEP_NOTES_DEMO?'嗨，路过的你！\n今天也要开�
       await owner.reload();
       await sheet(owner).waitFor();
       await owner.mouse.click(x,y,{button:'right'});
-      owner.once('dialog',d=>d.accept());
       await owner.getByRole('menuitem',{name:'删除便利贴'}).click();
+      await owner.click('.blog-dialog [data-cf-yes]')
       await sheet(owner).waitFor({state:'detached'});
     }
     console.log('PASS desktop note editing and visitor actions, no mobile note UI, loading or writes.');

@@ -1007,7 +1007,7 @@ export function filmImport(root, host) {
         button(
           '撤回暂存',
           guard(async () => {
-            if (!confirm('从待发布列表撤回《' + j.film.title + '》？保留图片，不影响已有收藏。')) return;
+            if (!(await window.BlogDialog.confirm({title:'撤回暂存？',confirmText:'撤回',danger:true,message:'从待发布列表撤回《' + j.film.title + '》？保留图片，不影响已有收藏。'}))) return;
             const r = await api('Discard', { job: j.id, rev: j.rev });
             draw(jobs.map((v) => (v.id === r.id ? r : v)));
             host.sync();
@@ -1182,9 +1182,7 @@ export function filmImport(root, host) {
     if (
       publish &&
       !localPreview &&
-      !confirm(
-        '确认将这 ' + ids.length + ' 部影片及已审核海报提交到正式博客？请确认影片归属、署名和公开使用许可。',
-      )
+      !(await window.BlogDialog.confirm({title:'发布影片？',confirmText:'确认发布',message:'确认将这 ' + ids.length + ' 部影片及已审核海报提交到正式博客？请确认影片归属、署名和公开使用许可。'}))
     )
       return;
     if (

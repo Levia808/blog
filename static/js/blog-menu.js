@@ -69,6 +69,7 @@
   }
   let messageTimer;
   function toast(message) {
+    if (window.BlogDialog) return window.BlogDialog.toast(message);
     theme();
     status.textContent=message;
     show(status);
@@ -261,6 +262,7 @@
     place(main,point(x,y),keyboard);
   }
   function intercept(event) {
+    if (event.target.closest?.('dialog.blog-dialog[open]')) return;
     // The modal owns layer actions. Leave native editing menus available in its text fields.
     if (event.target.closest?.('dialog.cv-studio[open] :is(.cv-stage,.cv-stack,.cv-context,input,textarea,[contenteditable])')) return;
     event.preventDefault();

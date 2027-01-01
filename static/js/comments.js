@@ -45,6 +45,7 @@
     var commentsCache = [];
 
     function showNotice(message, type) {
+      if (message && type && window.BlogDialog) { notice.hidden = true; return window.BlogDialog.toast(message,type); }
       notice.hidden = !message;
       notice.className = 'comments-notice' + (type ? ' is-' + type : '');
       notice.textContent = message || '';
@@ -361,11 +362,8 @@
       }
       var deleteBtn = event.target.closest('[data-cmt-delete]');
       if (deleteBtn) {
-        var confirmFn = (window.Admin && window.Admin.confirmDialog) || function (opts) {
-          return Promise.resolve(window.confirm(opts && opts.message));
-        };
-        confirmFn({
-          title: '[ 删除评论 ]',
+        window.BlogDialog.confirm({
+          title: '删除评论？', source: deleteBtn,
           message: '确认删除这条评论？此操作不可恢复。',
           confirmText: '删除',
           danger: true
@@ -386,7 +384,7 @@
       }
       var reportBtn = event.target.closest('[data-cmt-report]');
       if (reportBtn) {
-        var reason = window.prompt('请简要说明举报原因：');
+        var reason = await window.BlogDialog.input({title:'举报评论', label:'举报原因', confirmText:'提交举报', source:reportBtn});
         if (!reason || !reason.trim()) return;
         try {
           reportBtn.disabled = true;

@@ -420,8 +420,8 @@ export function mount(panel, api) {
     if (saving) e.preventDefault();
   };
   $('[data-tmdb-close]').onclick = () => settings.close();
-  $('[data-tmdb-reset]').onclick = () => {
-    if (confirm('清除在此保存的凭证，恢复服务启动时的配置？')) saveCredentials(true);
+  $('[data-tmdb-reset]').onclick = async () => {
+    if ((await window.BlogDialog.confirm({title:'清除凭证？',confirmText:'清除',danger:true,message:'清除在此保存的凭证，恢复服务启动时的配置？'}))) saveCredentials(true);
   };
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -629,7 +629,7 @@ export function mount(panel, api) {
   $('[data-release]').onclick = handle(async () => {
     if (dirty) throw Error('请先暂存手动修改。');
     const selected = desk.tasks.filter((t) => t.status === 'IMPORTED');
-    if (!desk.local && !confirm('确认已核验署名、公开使用权，并将这些影片提交至博客？')) return;
+    if (!desk.local && !(await window.BlogDialog.confirm({title:'提交影片？',confirmText:'确认提交',message:'确认已核验署名、公开使用权，并将这些影片提交至博客？'}))) return;
     await filmApi('Publish', {
       ids: selected.map((j) => j.id),
       revs: Object.fromEntries(selected.map((t) => [t.id, t.rev])),
@@ -648,7 +648,7 @@ export function mount(panel, api) {
     const overlap = conflicts.get(f);
     if (
       overlap?.length &&
-      !confirm('以下内容也有新版本，涉及' + overlap.join('、') + '。保留本页编辑并暂存？')
+      !(await window.BlogDialog.confirm({title:'暂存本页编辑？',confirmText:'保留并暂存',message:'以下内容也有新版本，涉及' + overlap.join('、') + '。保留本页编辑并暂存？'}))
     )
       return;
     const sent = JSON.stringify(f);
@@ -1315,12 +1315,14 @@ export function mount(panel, api) {
       render();
     });
   });
-  panel.querySelector('[data-film-action="delete"]').addEventListener('click', () => {
+  panel.querySelector('[data-film-action="delete"]').addEventListener('click', async () => {
+    const target = current;
     if (untouched) return closePanel();
     if (
-      !confirm('从影视收藏中删除「' + (current.title || '未命名影片') + '」？已上传的图片会保留在媒体库中。')
+      !(await window.BlogDialog.confirm({title:'删除影片？',confirmText:'删除',danger:true,message:'从影视收藏中删除「' + (current.title || '未命名影片') + '」？已上传的图片会保留在媒体库中。'}))
     )
       return;
+    if (target !== current || !films.includes(target)) return;
     posters.reset(current);
     cleanup(current);
     marked.delete(current);
@@ -1502,7 +1504,7 @@ export function mount(panel, api) {
   }
 
   async function load() {
-    if (dirty && !confirm('重新加载会舍弃尚未保存的修改，继续吗？')) return;
+    if (dirty && !(await window.BlogDialog.confirm({title:'放弃修改？',confirmText:'重新加载',danger:true,message:'重新加载会舍弃尚未保存的修改，继续吗？'}))) return;
     problem();
     lock(true);
     message('正在读取影视资料…');
@@ -1565,7 +1567,7 @@ export function mount(panel, api) {
       render();
       return problem(validation);
     }
-    if (!films.some((film) => !film.hidden) && !confirm('目前没有公开影片，前台将显示空状态。继续保存吗？'))
+    if (!films.some((film) => !film.hidden) && !(await window.BlogDialog.confirm({title:'保存空片库？',confirmText:'继续保存',message:'目前没有公开影片，前台将显示空状态。继续保存吗？'})))
       return;
     problem();
     lock(true);
@@ -1573,13 +1575,13 @@ export function mount(panel, api) {
     try {
       if (
         films.some((f) => Object.values(f.visual?.posters || {}).some((m) => m.assetId)) &&
-        !confirm('已核对两个印刷面的影片归属、构图差异、署名、存储与公开许可，确认发布？')
+        !(await window.BlogDialog.confirm({title:'发布影片？',confirmText:'确认发布',message:'已核对两个印刷面的影片归属、构图差异、署名、存储与公开许可，确认发布？'}))
       )
         return;
       paper?.cancel();
       if (
         films.some((f) => staged.has(f)) &&
-        !confirm('已确认上传的封面和剧照属于本片，允许存储及公开展示？')
+        !(await window.BlogDialog.confirm({title:'核对图片授权',confirmText:'确认授权',message:'已确认上传的封面和剧照属于本片，允许存储及公开展示？'}))
       )
         return;
       const working = films.map((f) => structuredClone(f));

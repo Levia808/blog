@@ -474,7 +474,7 @@
     return {x_ratio,y_px,anchor_key,anchor_x,anchor_y};
   }
   async function destroy(item){
-    if(!confirm(local?'删除这张本机便利贴？':'删除这张已发布的便利贴？所有访客都将看不到它。'))return;
+    if(!(await window.BlogDialog.confirm({title:'删除便利贴？',confirmText:'删除',danger:true,message:local?'删除这张本机便利贴？':'删除这张已发布的便利贴？所有访客都将看不到它。'})))return;
     await write(null,item.row);
     remove(item);
   }

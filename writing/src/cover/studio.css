@@ -242,7 +242,7 @@ dialog.cv-studio {
 }
 .cv-work {
   display: grid;
-  grid-template-rows: 44px minmax(0, 1fr) minmax(32px, auto);
+  grid-template-rows: 44px minmax(0, 1fr) auto minmax(32px, auto);
   min-width: 0;
   border-inline: 1px solid var(--line);
 }
@@ -703,7 +703,9 @@ dialog.cv-studio {
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 10px;
-  box-shadow: 0 8px 28px #0002, 0 2px 5px #0001;
+  box-shadow:
+    0 8px 28px #0002,
+    0 2px 5px #0001;
   font-size: 13px;
   scrollbar-width: thin;
 }
@@ -758,5 +760,51 @@ dialog.cv-studio {
 @media (pointer: coarse) {
   .cv-studio .cv-context button:has(svg) {
     min-height: 44px;
+  }
+}
+
+.cv-dock {
+  width: min(570px, calc(100% - 16px));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin: 8px auto 2px;
+  padding: 6px;
+  border-radius: 18px;
+  position: relative;
+  z-index: 6;
+}
+.cv-studio .cv-dock button[data-cv-origin]:has(svg) {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 11px;
+  color: inherit;
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px #80808024;
+  white-space: nowrap;
+  font: 550 13px/1.4 system-ui;
+}
+.cv-studio .cv-dock button[data-cv-origin]:last-child:has(svg) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cv-dock button:hover {
+  filter: brightness(0.94);
+}
+.cv-dock button.cv-away {
+  opacity: 0.28;
+}
+.cv-studio:has(.cv-confirm:not([inert] *)) .cv-dock {
+  z-index: 5010;
+}
+@media (max-width: 620px), (min-width: 1101px) and (max-width: 1140px) {
+  .cv-studio .cv-dock button[data-cv-origin]:has(svg) {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    min-height: 52px;
   }
 }

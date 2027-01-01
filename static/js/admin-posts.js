@@ -190,8 +190,8 @@ window.mountAdminPosts = function ({
           render()
           if (!picked) list.scrollIntoView({ block: 'nearest' })
         }
-        line.lastElementChild.onclick = () => {
-          const next = window.prompt('输入新的' + label + '名。若已存在，将合并到该名称。', name)?.trim()
+        line.lastElementChild.onclick = async () => {
+          const next = (await window.BlogDialog.input({title:'改名或合并',message:'若已存在，将合并到该名称。',label:'新的' + label + '名',value:name,confirmText:'下一步'}))?.trim()
           if (next && next !== name) act('rename', items, { field, name, next })
         }
         area.append(line)

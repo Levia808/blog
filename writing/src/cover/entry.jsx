@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { original, fieldsFor, importLegacy } from './design.js'
 import { validateDesign } from '../../../static/js/cover-model.js'
 import { Frame } from './frame.jsx'
+import { ClearDesign } from './confirm.jsx'
 const Studio = lazy(() => import('./studio.jsx'))
 export default function Entry({ data, bridge, set, layout, fullscreen, quickCover, launchCover }) {
   const [open, toggle] = useState(false),
@@ -70,9 +71,7 @@ export default function Entry({ data, bridge, set, layout, fullscreen, quickCove
               {active && (
                 <button onClick={() => update({ ...design, enabled: false })}>恢复原版</button>
               )}
-              <button onClick={() => confirm('清除全部分层设计？原版字段将保留。') && update(null)}>
-                清除设计
-              </button>
+              <ClearDesign dark={bridge.dark()} onClear={() => update(null)} />
             </div>
           )}
           {open &&

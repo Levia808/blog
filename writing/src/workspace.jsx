@@ -13,13 +13,14 @@ import {
   PenLine,
   Search,
 } from 'lucide'
+import { useArticleConfirm } from './cover/confirm.jsx'
 import { engine } from './editor.js'
 import { safeURL } from './media.js'
 import { stamp, validate, uploadManager } from './storage.js'
 import React, { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from 'react'
 const Panel = lazy(() => import('./panel.jsx').then((m) => ({ default: m.Panel })))
 import {Button} from './icon.jsx'
-function preference() {
+export function preference() {
   const theme = localStorage.getItem('writing-theme') || localStorage.getItem('theme')
   return theme ? theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches
 }
@@ -35,6 +36,7 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
   const [dark, theme] = useState(preference),
     [focus, concentrate] = useState(false),
     [raw, mode] = useState(false)
+  const { ask, prompt } = useArticleConfirm(dark)
   const [section, setSection] = useState(-1),
     [quickCover, launchCover] = useState(false),
     [seen, visit] = useState(false)
@@ -219,7 +221,7 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
   }, [focus, wide, toc, raw])
-  async function submit(publish) {
+  async function submit(publish, source) {
     state('正在检查文章…')
     if (
       root.current.querySelector('.fp-root[data-uploading]') ||
@@ -256,14 +258,15 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
       return notice('文章包含未暂存的临时媒体，请重新选择该文件。')
     const error = validate({ ...sourceData, body: text.replace(/blob:https?:\/\/[^\s)"']+/gi, '/pending') }, true)
     if (error) return (state('检查未通过'), notice(error))
-    if (
-      !confirm(
-        action +
-          '？将提交到 GitHub 并触发自动构建。' +
-          (draft ? '文章不会在站点展示，附件仍可能公开。' : ''),
-      )
-    )
-      return
+    const accepted = await ask({
+      kind: 'submit',
+      title: action + '？',
+      detail: ['将提交到 GitHub 并触发自动构建。', ...(draft ? ['文章不会在站点展示，附件仍可能公开。'] : [])],
+      accept: publish ? '确认发布' : '确认提交',
+      cancel: '再检查一下',
+    }, source)
+    if (bridge.closed || bridge.busy) return
+    if (!accepted) return state('已取消提交')
     bridge.busy = true
     let draftSnapshot
     try {
@@ -362,6 +365,7 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
       onCompositionStart={() => bridge.editor.composition(true)}
       onCompositionEnd={() => bridge.editor.composition(false)}
     >
+      {prompt}
       <header className="wa-top">
         <div className="wa-left">
           {!focus && (
@@ -423,7 +427,7 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
               />
               <button
                 disabled={!ready || jobs.length > 0}
-                onClick={() => submit(false)}
+                onClick={(e) => submit(false, e.currentTarget)}
                 className={data.draft ? '' : 'primary'}
               >
                 {data.draft ? '保存草稿' : data.archived ? '保存归档' : '保存更新'}
@@ -432,7 +436,7 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
                 <button
                   disabled={!ready || jobs.length > 0}
                   className="primary"
-                  onClick={() => submit(true)}
+                  onClick={(e) => submit(true, e.currentTarget)}
                 >
                   发布
                 </button>

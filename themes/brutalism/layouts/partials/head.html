@@ -1,6 +1,7 @@
 
 {{- $P := hugo.Data.site -}}{{- if not $P }}{{ $P = site.Params }}{{ end -}}{{- $proseCSS := resources.FromString "css/article-prose.css" (readFile "static/css/article-prose.css") -}}{{- $css := slice (resources.Get "css/main.css") (resources.Get "css/features.css") (resources.Get "css/swiss.css") (resources.Get "css/open-components.css") (resources.Get "css/mobile.css") $proseCSS | resources.Concat "css/bundle.css" -}}
 {{- if hugo.IsProduction }}{{ $css = $css | minify | fingerprint }}{{ end }}
+{{ partial "dialog-assets.html" . }}
 <meta name="description" content="{{ with $P.description }}{{ . }}{{ else }}{{ with .Summary }}{{ . | plainify }}{{ end }}{{ end }}">
 <meta property="og:title" content="{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}">
 <meta property="og:description" content="{{ with $P.description }}{{ . }}{{ else }}{{ with .Summary }}{{ . | plainify }}{{ end }}{{ end }}">

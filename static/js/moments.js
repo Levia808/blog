@@ -1325,7 +1325,7 @@
 
   var noticeTimer = null;
   function flashNotice(text, tone) {
-    if (window.showMobileToast && window.showMobileToast(text)) return;
+    if (window.showMobileToast && window.showMobileToast(text,tone)) return;
     hintEl.hidden = false;
     hintEl.textContent = text;
     hintEl.style.color = tone === 'success' ? 'var(--accent)' : 'var(--danger)';
@@ -3274,7 +3274,7 @@
     }
   });
 
-  listEl.addEventListener('click', function (e) {
+  listEl.addEventListener('click', async function (e) {
     var retrySync = e.target.closest('[data-moment-sync-retry]');
     if (retrySync) {
       retrySync.disabled = true;
@@ -3532,8 +3532,8 @@
     if (deleteBtn) {
       if (!currentUser) { window.BlogAuth.open('login'); return; }
       /* 瑞士风确认弹窗 (原生 confirm 在某些环境被禁用导致删除失效) */
-      window.Admin.confirmDialog({
-        title: '[ 删除动态 ]',
+      window.BlogDialog.confirm({
+        title: '删除动态？',
         message: '确认删除这条动态？此操作不可恢复。',
         confirmText: '删除',
         danger: true
@@ -3582,7 +3582,7 @@
 
     var report=e.target.closest('[data-report-moment]');
     if(report){
-      var reason=window.prompt('请简要说明举报原因（最多 500 字）');
+      var reason=await window.BlogDialog.input({title:'举报动态',label:'举报原因（最多 500 字）',maxLength:500,confirmText:'提交举报',source:report});
       if(!reason || !reason.trim())return;
       if(reason.trim().length>500){flashNotice('举报原因请控制在 500 字以内。');return;}
       report.disabled=true;
@@ -3633,8 +3633,8 @@
 
     var cmtDeleteBtn = e.target.closest('[data-cmt-delete]');
     if (cmtDeleteBtn) {
-      window.Admin.confirmDialog({
-        title: '[ 删除评论 ]',
+      window.BlogDialog.confirm({
+        title: '删除评论？',
         message: '确认删除这条评论？此操作不可恢复。',
         confirmText: '删除',
         danger: true

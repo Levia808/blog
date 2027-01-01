@@ -3,7 +3,7 @@ import { writeDraft, packDraft, unpackDraft, readCover, dropCover } from '../dra
 import { validateDesign, resource } from '../../../static/js/cover-model.js'
 import { original } from './design.js'
 
-export function useCopy(data, bridge, close) {
+export function useCopy(data, bridge, close, ask) {
   const [selection, choose] = useState(['heading'])
   const [cover, render] = useState(() => ({
     ...data.cover,
@@ -80,8 +80,13 @@ export function useCopy(data, bridge, close) {
           say('封面已存本机')
           bridge.coverDirty = false
         }
+        return true
       })
-      .catch(() => say('本地保存失败，请保持页面打开'))
+      .catch(() => {
+        say('本地保存失败，请保持页面打开')
+        return false
+      })
+    return s.queue
   }
   function finish(apply = false) {
     if (!s.alive || !s.ready) return
@@ -107,10 +112,18 @@ export function useCopy(data, bridge, close) {
   }
   useLayoutEffect(() => {
     readCover(s.key)
-      .then((draft) => {
+      .then(async (draft) => {
         if (!s.alive || !draft) return
-        if (!confirm('发现同一版本的未应用封面。继续编辑？选择取消将丢弃这份副本。'))
-          return dropCover(s.key)
+        const restore = await ask({
+          kind: 'restore',
+          title: '恢复未应用封面？',
+          detail: ['发现同一版本的本机副本。', '选择返回会保留副本，稍后仍可恢复。'],
+          accept: '继续编辑',
+          cancel: '返回文章',
+        })
+        if (!s.alive) return
+        if (!restore) return close(null)
+        s.restored = true
         const copy = unpackDraft(draft)
         for (const { url, file, path, publicUrl } of copy.files)
           s.pending.set(url, { file, path, publicUrl })

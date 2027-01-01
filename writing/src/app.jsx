@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Workspace } from './workspace.jsx'
+import { useArticleConfirm } from './cover/confirm.jsx'
+import { Workspace, preference } from './workspace.jsx'
 import { articlePath, defaultPost, parsePost, serializePost } from './post.js'
 import { findDraft, markDraftsSubmitted, packDraft, unpackDraft, writeDraft } from './drafts.js'
 
@@ -72,6 +73,7 @@ function AccessScreen({ busy, error, connect }) {
 }
 
 export function App({ schema }) {
+  const { ask, prompt, dismiss } = useArticleConfirm(preference())
   const [route, setRoute] = useState(routeFromLocation)
   const [repoUser, setRepoUser] = useState(null)
   const [authBusy, setAuthBusy] = useState(true)
@@ -168,12 +170,18 @@ export function App({ schema }) {
         if (!live) return
         const user = await window.Auth.user()
         const local = await findDraft(user.id, value.post.path)
+        if (!live) return
         if (local) {
           const changed = local.baseSha !== value.post.sha
-          const prompt = changed
-            ? '发现基于较早 GitHub 版本的本地草稿。恢复后请核对远端改动，再决定是否保存。是否恢复？'
-            : '发现这篇文章的本地未提交草稿。是否恢复？'
-          if (window.confirm(prompt)) {
+          const restore = await ask({
+            kind: 'restore', title: '恢复本地文章草稿？',
+            detail: changed
+              ? ['发现基于较早 GitHub 版本的本地草稿。', '恢复后请核对远端改动，再决定是否保存。']
+              : ['发现本机未提交的草稿。', '暂不恢复会保留本机副本。'],
+            accept: '恢复草稿', cancel: '暂不恢复',
+          })
+          if (!live) return
+          if (restore) {
             const restored = unpackDraft(local)
             value = { ...value, data: restored.data, body: restored.body, files: restored.files }
             if (changed) setMessage('已恢复较早版本的本地草稿；保存前请核对远端改动。')
@@ -192,7 +200,7 @@ export function App({ schema }) {
       }
     }
     load()
-    return () => { live = false }
+    return () => { live = false; dismiss(null) }
   }, [route, repoUser, schema])
 
   async function connect() {
@@ -264,7 +272,7 @@ export function App({ schema }) {
       create={() => navigate({ type: 'new' })}
     />
   )
-  if (recordLoading || !record) return <main className="wl"><p role="status">{message || '正在打开文章…'}</p><button type="button" onClick={() => navigate({ type: 'list' })}>返回文章列表</button></main>
+  if (recordLoading || !record) return <main className="wl">{prompt}<p role="status">{message || '正在打开文章…'}</p><button type="button" onClick={() => navigate({ type: 'list' })}>返回文章列表</button></main>
   return (
     <>
       {message && <p className="wl-message" role="status">{message}</p>}

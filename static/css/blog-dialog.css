@@ -1,0 +1,348 @@
+.cv-dock,
+.cv-flight {
+  --glass: rgb(255 255 255 / 0.69);
+  --rim: rgb(255 255 255 / 0.8);
+  --tile: rgb(255 255 255 / 0.58);
+  --accent: #20211f;
+  --on-accent: white;
+  --danger: #b92f25;
+  color: #191a19;
+}
+[data-scheme='dark'] :is(.cv-dock, .cv-flight) {
+  --glass: rgb(27 28 28 / 0.74);
+  --rim: rgb(255 255 255 / 0.18);
+  --tile: rgb(255 255 255 / 0.11);
+  --accent: #f5f5f3;
+  --on-accent: #161715;
+  --danger: #ff9286;
+  color: white;
+}
+.cv-dock,
+.cv-glass {
+  box-sizing: border-box;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  -webkit-backdrop-filter: blur(24px) saturate(1.38);
+  backdrop-filter: blur(24px) saturate(1.38);
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 8px 30px #13171718;
+}
+.cv-clear-host {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+}
+.cv-clear-host::backdrop {
+  background: transparent;
+}
+.cv-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: rgb(13 17 16 / 0.26);
+}
+.cv-flight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5012;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+.cv-flight[data-out] {
+  z-index: 5011;
+}
+.cv-flight * {
+  box-sizing: border-box;
+}
+.cv-glass {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 20px 56px #10130c30;
+}
+.cv-target {
+  position: absolute;
+  inset: 0 0 52px;
+  margin: auto;
+  width: min(382px, calc(100vw - 32px));
+  height: fit-content;
+}
+.cv-confirm {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 154px);
+  padding: 29px 25px 23px;
+  border-radius: 25px;
+  text-align: center;
+}
+.cv-flight .cv-confirm h2 {
+  font: 650 21px/1.4 system-ui;
+  margin: 0 0 9px;
+  color: inherit;
+}
+.cv-flight .cv-confirm p {
+  font: 14px/1.7 system-ui;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.cv-symbol {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  border: 1px solid var(--rim);
+  border-radius: 17px;
+  background: var(--tile);
+}
+.cv-symbol svg {
+  width: 28px;
+  height: 28px;
+}
+.cv-confirm[data-danger='true'] .cv-symbol,
+.cv-confirm small {
+  color: var(--danger);
+}
+.cv-confirm label {
+  display: block;
+  margin-top: 18px;
+  text-align: left;
+  font-weight: 600;
+}
+.cv-flight .cv-confirm input {
+  width: 100%;
+  display: block;
+  margin-top: 7px;
+  border: 1px solid #8886;
+  background: var(--tile);
+  color: inherit;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: 16px system-ui;
+}
+.cv-flight .cv-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 25px;
+}
+.cv-flight .cv-confirm-actions button {
+  min-height: 45px;
+  border: 1px solid #8883;
+  border-radius: 12px;
+  background: var(--tile);
+  color: inherit;
+  font: 550 14px system-ui;
+  cursor: pointer;
+}
+.cv-flight .cv-confirm-actions button:last-child {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cv-flight .cv-confirm[data-danger='true'] .cv-confirm-actions button:last-child {
+  background: #bc372d;
+  color: white;
+}
+.cv-flight .cv-confirm .cv-confirm-close,
+.cv-flight .cv-notice button {
+  border: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  background: transparent;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.cv-flight .cv-confirm .cv-confirm-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.cv-flight button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cv-flight button:hover {
+  filter: brightness(0.93);
+}
+.cv-flight[data-notice='true'] .cv-target {
+  inset: auto 0 148px;
+  width: max-content;
+  max-width: calc(100vw - 22px);
+}
+.cv-notice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px 6px 16px;
+}
+@media (max-height: 540px) {
+  .cv-confirm {
+    padding: 15px 18px;
+    max-height: calc(100dvh - 165px);
+  }
+  .cv-symbol {
+    display: none;
+  }
+  .cv-flight .cv-confirm-actions {
+    margin-top: 12px;
+  }
+  .cv-target {
+    bottom: 120px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .cv-dock,
+  .cv-glass {
+    background: var(--on-accent);
+    backdrop-filter: none;
+  }
+}
+
+/* The shared card lives in the top layer even inside another editor. */
+body dialog.blog-dialog.cv-flight {
+  margin: auto;
+  inset: 0;
+  padding: 0;
+  border: none;
+  width: min(382px, calc(100vw - 32px));
+  max-width: none;
+  max-height: none;
+  height: fit-content;
+  background: transparent;
+  color: var(--dialog-ink, #191a19);
+  overflow: visible;
+  pointer-events: auto;
+  transform: none;
+  opacity: 1;
+  transition: none;
+  animation: none;
+  box-shadow: none;
+  text-align: center;
+}
+body dialog.blog-dialog::backdrop {
+  background: rgb(13 17 16 / 0.26);
+  opacity: var(--shade, 1);
+  transition: none;
+  animation: none;
+}
+body .blog-dialog.cv-flight .cv-confirm {
+  max-height: calc(100dvh - 32px);
+  padding: 29px 25px 23px;
+  margin: 0;
+  display: block;
+  background: transparent;
+  border: 0;
+  color: inherit;
+}
+body .blog-dialog .cv-confirm :is(h2, p) {
+  text-align: center;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: pre-line;
+}
+body .blog-dialog .cv-confirm :is(button, input) {
+  margin: 0;
+  min-width: 0;
+  letter-spacing: normal;
+  text-transform: none;
+  box-shadow: none;
+}
+body .blog-dialog .cv-confirm input {
+  margin-top: 8px;
+}
+body .blog-dialog .cv-confirm-actions button {
+  padding: 7px 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body .blog-dialog .cv-confirm-actions button:focus-visible,
+body .blog-dialog input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.blog-dialog .cv-glass {
+  pointer-events: none;
+}
+.blog-dialog svg,
+.blog-toast svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.blog-dialog .cv-symbol svg {
+  width: 28px;
+  height: 28px;
+}
+.blog-dialog.cv-flight[data-dark],
+.blog-toast.cv-flight[data-dark] {
+  --dialog-ink: #fff;
+  --glass: rgb(27 28 28 / 0.74);
+  --rim: rgb(255 255 255 / 0.18);
+  --tile: rgb(255 255 255 / 0.11);
+  --accent: #f5f5f3;
+  --on-accent: #161715;
+  --danger: #ff9286;
+  color-scheme: dark;
+}
+body .blog-toast.cv-flight {
+  position: fixed;
+  inset: auto 0 calc(98px + env(safe-area-inset-bottom));
+  margin: auto;
+  width: fit-content;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dialog-ink, #191a19);
+  z-index: 2147483646;
+  overflow: visible;
+}
+.blog-toast .cv-notice {
+  position: relative;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  max-height: calc(100dvh - 110px);
+  overflow: auto;
+}
+.blog-toast .cv-notice button {
+  flex: none;
+}
+.blog-toast[data-error] .cv-notice > svg {
+  color: var(--danger);
+}
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  .cv-glass {
+    background: var(--on-accent);
+  }
+}
+
+/* A top-layer backdrop can remain sharp in WebKit even when it reports blur support. */
+@supports (-webkit-backdrop-filter: blur(2px)) {
+  :is(.blog-dialog, .blog-toast).cv-flight {
+    --glass: rgb(255 255 255 / 0.87);
+  }
+  :is(.blog-dialog, .blog-toast).cv-flight[data-dark] {
+    --glass: rgb(27 28 28 / 0.9);
+  }
+}

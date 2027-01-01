@@ -172,8 +172,8 @@
       var profilePromise = window.PwaSync && window.PwaSync.enabled
         ? Promise.resolve(window.__profileData || {})
         : Profile.get(user.id);
-      profilePromise.then(function (p) {
-        var gh = p.github_username || prompt('输入你的 GitHub 用户名：');
+      profilePromise.then(async function (p) {
+        var gh = p.github_username || await window.BlogDialog.input({title:'关联 GitHub',label:'GitHub 用户名'});
         if (!gh) return;
         if (window.PwaSync && window.PwaSync.enabled) {
           window.PwaSync.enqueue(user.id, 'profile.github', { username: gh }, 'profile:github')

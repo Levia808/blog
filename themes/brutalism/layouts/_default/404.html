@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
+  {{ partial "dialog-assets.html" . }}
   <title>404 · {{ site.Title }}</title>
   <link rel="icon" href="{{ "favicon.svg" | relURL }}?v={{ partialCached "asset-version.html" "static/favicon.svg" "static/favicon.svg" }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ "fonts/JetBrains_Mono.css" | relURL }}">

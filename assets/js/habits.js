@@ -490,11 +490,16 @@
   };
   editor.oncancel = event => { if ($('#dismiss').disabled) event.preventDefault(); };
   $('#dismiss').onclick = () => editor.close();
-  $('#remove-habit').onclick = () => {
-    if (confirm('Delete this habit and all its check-ins?')) save(habits.filter((_,i) => i!==editing));
+  $('#remove-habit').onclick = async () => {
+    const target = habits[editing];
+    const confirmed = await window.BlogDialog.confirm({
+      title:'Delete habit?', confirmText:'Delete', cancelText:'Cancel', danger:true,
+      message:'Delete this habit and all its check-ins?'
+    });
+    if (confirmed && editor.open && target && habits[editing]===target) save(habits.filter(habit=>habit!==target));
   };
   $('#add-habit').onclick = () => openEditor(habits.length);
-  table.onclick = event => {
+  table.onclick = async event => {
     const button = event.target.closest('button');
     if (!button || root.inert) return;
     const {edit,day,row,openDay} = button.dataset;
@@ -515,7 +520,14 @@
     }
     if (!done && next[row].times?.[day]) {
       const times = next[row].times[day];
-      if ((times.length>1 || times.some(t=>t?.stamp)) && !confirm('Remove all check-ins and attachments for this day? You can undo individual entries in the day view.')) return;
+      if (times.length>1 || times.some(t=>t?.stamp)) {
+        const previous = habits;
+        const confirmed = await window.BlogDialog.confirm({
+          title:'Clear this day?', confirmText:'Clear', cancelText:'Cancel', danger:true,
+          message:'Remove all check-ins and attachments for this day? You can undo individual entries in the day view.'
+        });
+        if (!confirmed || previous!==habits || root.inert) return;
+      }
       next[row].times = {...next[row].times};
       delete next[row].times[day];
       save(next);

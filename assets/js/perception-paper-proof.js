@@ -46,8 +46,8 @@ async function load() {
     select.disabled = false;
   }
 }
-select.onchange = () => {
-  if (!save.disabled && !confirm('放弃未保存的纸张调整？')) {
+select.onchange = async () => {
+  if (!save.disabled && !(await window.BlogDialog.confirm({title:'放弃纸张调整？',confirmText:'放弃修改',danger:true,message:'放弃未保存的纸张调整？'}))) {
     select.value = current.id;
     return;
   }

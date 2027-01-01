@@ -471,7 +471,7 @@ function themePanel(){
   btn('恢复自动主题',async()=>{await save();setDoc(await api('restoreAuto'))},tools).disabled=!doc.autoTheme;
   btn('全部解锁',()=>change(()=>{doc.themeLocks={}},true),tools);
   btn('保存预设',async()=>{
-    const name=prompt('为预设命名');if(!name)return;
+    const name=await window.BlogDialog.input({title:'保存预设',label:'为预设命名'});if(!name)return;
     await save();state.palettes=await api('palette',{name});properties();
   },tools);
   for(const preset of state.palettes) btn('套用 · '+preset.name,()=>paint(preset.theme,true),tools);
@@ -803,11 +803,9 @@ async function jobsPanel() {
     const estimate = await api('estimate', { options: opts });
     return (
       state.mock ||
-      confirm(
-        '按配置上限估算，单次调用约 ' +
+      (await window.BlogDialog.confirm({title:'确认任务预算',confirmText:'开始任务',message:'按配置上限估算，单次调用约 ' +
           (estimate.amount ?? '未知') +
-          '，还可能产生重试和多阶段费用。确认预算并继续？',
-      )
+          '，还可能产生重试和多阶段费用。确认预算并继续？'}))
     );
   };
   btn('开始任务', async () => {
@@ -849,7 +847,7 @@ async function jobsPanel() {
       const control = async (operation) => {
         await save();
         if (['rerun', 'resume'].includes(operation) && !(await confirmCost(job.options))) return;
-        const reconciled = operation === 'resume' && job.unknown ? prompt('服务商已核实的未结算金额') : null;
+        const reconciled = operation === 'resume' && job.unknown ? await window.BlogDialog.input({title:'核对结算',label:'服务商已核实的未结算金额'}) : null;
         if (job.unknown && operation === 'resume' && !reconciled) return;
         await api('control', {
           job: job.id,
@@ -936,7 +934,7 @@ async function templates() {
   btn(
     '存为模板',
     async () => {
-      const name = prompt('模板名称');
+      const name = await window.BlogDialog.input({title:'存为模板',label:'模板名称'});
       if (name) {
         state.templates = await api('template', { name });
         await templates();
@@ -1017,7 +1015,7 @@ async function review() {
   btn(
     state.preview ? '本地演练导出' : '确认发布',
     async () => {
-      if (!confirm(state.preview ? '生成本地校验清单？' : '确认公开当前版本并提交到 main？')) return;
+      if (!(await window.BlogDialog.confirm({title:'核对导出内容',confirmText:'确认继续',message:state.preview ? '生成本地校验清单？' : '确认公开当前版本并提交到 main？'}))) return;
       const result2 = await api('publish', { nonce: result.nonce, confirm: true });
       dialog(result2.dryRun ? '仅本地演练' : '已提交构建');
       el('pre', result2.sha || result2.files.join('\n'), sheet);

@@ -213,6 +213,8 @@ async function admin(browser) {
   const panel = html.match(/<section[^>]+data-admin-panel="perception-films"[\s\S]*?<\/section>/)[0];
   await page.route(adminUrl, r => r.fulfill({contentType:'text/html', body:panel}));
   await page.goto(adminUrl);
+  await page.addStyleTag({url:'/css/blog-dialog.css'});
+  await page.addScriptTag({url:'/js/blog-dialog.js'});
   await page.addScriptTag({url:'/js/perception-films-data.js'});
   await page.evaluate(async data => {
     const panel = document.querySelector('.film-admin');
@@ -246,8 +248,9 @@ async function admin(browser) {
   await page.uncheck('[data-film-field=visible]');
   await page.click('[data-film-new]');
   await page.click('[data-import] [data-manual]');
-  page.once('dialog', dialog=>dialog.accept());
+  await page.fill('[data-film-field=title]','待删除的测试草稿');
   await page.click('[data-film-action=delete]');
+  await page.click('.blog-dialog [data-cf-yes]');
   await page.click('[data-film-new]');
   await page.click('[data-film-new-kind=series]');
   await page.fill('[data-film-field=title]','本地测试');
@@ -256,8 +259,8 @@ async function admin(browser) {
   await page.click('[data-film-action=start]');
   const png = await page.locator('#filmAdminStart').screenshot();
   await page.setInputFiles('#filmAdminCoverInput',{name:'fixture.png',mimeType:'image/png',buffer:png});
-  page.on('dialog', dialog=>dialog.accept());
   await page.click('#filmAdminSave');
+  await page.click('.blog-dialog [data-cf-yes]');
   await page.waitForFunction(()=>window.saved);
   const {saved,uploads} = await page.evaluate(()=>({saved:window.saved,uploads:window.uploads}));
   assert.equal(saved.sha,'first');
@@ -283,9 +286,10 @@ async function manualPosters(browser) {
   page.on('request', request => {
     if (/\/api\/journal\/|tmdb\.org/.test(request.url())) requests.push(request.url());
   });
-  page.on('dialog',dialog=>dialog.accept());
   await page.route(adminUrl, r => r.fulfill({contentType:'text/html; charset=utf-8',body:panel}));
   await page.goto(adminUrl);
+  await page.addStyleTag({url:'/css/blog-dialog.css'});
+  await page.addScriptTag({url:'/js/blog-dialog.js'});
   await page.addScriptTag({url:'/js/perception-films-data.js'});
   await page.evaluate(async data => {
     const panel = document.querySelector('.film-admin');
@@ -348,6 +352,7 @@ async function manualPosters(browser) {
   await faces.last().locator('summary').click();
   await faces.last().locator('select').selectOption('cover');
   await page.click('#filmAdminSave');
+  await page.click('.blog-dialog [data-cf-yes]');
   await page.waitForFunction(()=>window.saved);
   const {catalog:saved,files,sha}=await page.evaluate(()=>window.saved);
   const f=saved.films[saved.startIndex],pair=f.visual.posters;

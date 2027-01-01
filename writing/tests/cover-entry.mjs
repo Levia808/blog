@@ -63,6 +63,7 @@ cover:
     await btn('继续编辑').waitFor()
     await btn('关闭设置').click()
     await btn(width === 320 ? '保存草稿' : '保存更新').click()
+    await p.locator('.cv-clear-host[open] button[type=submit]').click()
     await p.locator('.wa-top output').filter({ hasText: 'GitHub 提交成功' }).waitFor()
     assert.equal(git.received.length, 1)
     const saved = parsePost(git.readFile(git.file)).data

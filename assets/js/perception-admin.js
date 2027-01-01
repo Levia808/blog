@@ -211,8 +211,10 @@ export function mount(panel, api) {
   });
   ui('Visible').onchange = () => { current.hidden = !ui('Visible').checked; updateCollection(); };
   ui('Start').onclick = () => { first = current; updateCollection(); };
-  ui('Delete').onclick = () => {
-    if (!confirm('从感知页删除「' + (current.title || '未命名') + '」及其曲目？音乐库中的原文件会保留。')) return;
+  ui('Delete').onclick = async () => {
+    const target = current;
+    if (!(await window.BlogDialog.confirm({title:'删除唱片？',confirmText:'删除',danger:true,message:'从感知页删除「' + (current.title || '未命名') + '」及其曲目？音乐库中的原文件会保留。'}))) return;
+    if (target !== current || !albums.includes(target)) return;
     const i = albums.indexOf(current);
     albums.splice(i, 1);
     current = albums[i] || albums.at(-1);
@@ -283,7 +285,7 @@ export function mount(panel, api) {
       } else {
         const duplicate = albums.some(a => single ? a.kind === 'single' && a.tracks[0]?.id === record.tracks[0].id
           : a.kind !== 'single' && a.id === record.id);
-        if (duplicate && !confirm('「' + record.title + '」已收录，仍要新建一张吗？已有唱片会保留。')) {
+        if (duplicate && !(await window.BlogDialog.confirm({title:'重复收录',confirmText:'新建唱片',message:'「' + record.title + '」已收录，仍要新建一张吗？已有唱片会保留。'}))) {
           message('已取消导入。');
           return;
         }
@@ -324,7 +326,7 @@ export function mount(panel, api) {
   }
 
   async function load() {
-    if (dirty && !confirm('重新加载将舍弃尚未发布的修改，继续吗？')) return;
+    if (dirty && !(await window.BlogDialog.confirm({title:'放弃修改？',confirmText:'重新加载',danger:true,message:'重新加载将舍弃尚未发布的修改，继续吗？'}))) return;
     problem();
     lock(true);
     message('正在读取唱片…');
@@ -373,7 +375,7 @@ export function mount(panel, api) {
       render();
       return problem((album.title || '未命名') + ' · ' + issue);
     }
-    if (!first && !confirm('目前没有公开唱片，发布后感知页将显示空状态。继续发布吗？')) return;
+    if (!first && !(await window.BlogDialog.confirm({title:'发布空列表？',confirmText:'继续发布',message:'目前没有公开唱片，发布后感知页将显示空状态。继续发布吗？'}))) return;
     problem();
     lock(true);
     message('正在保存唱片资料和媒体库封面…');

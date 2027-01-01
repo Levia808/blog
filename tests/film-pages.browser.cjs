@@ -7,7 +7,7 @@ const path = require('node:path');
 const { sessions } = require('../music-api/journal/pages.cjs');
 const { fixture } = require('../music-api/journal/test/film-fixture.cjs');
 
-const site = path.resolve(__dirname, '../public');
+const site = process.env.FILM_SITE || path.resolve(__dirname, '../public');
 const html = fs.readFileSync(path.join(site, 'admin/index.html'), 'utf8');
 const panel = html.match(/<section[^>]*data-admin-panel="perception-films"[\s\S]*?<\/template>\s*<\/section>/)[0];
 assert.match(panel, /data-film-remote/);
@@ -55,6 +55,8 @@ async function check(browser, mobile) {
     return route.abort();
   });
   await page.goto(origin + '/admin/');
+  await page.addStyleTag({url:'/css/blog-dialog.css'});
+  await page.addScriptTag({url:'/js/blog-dialog.js'});
   await page.addScriptTag({ url: '/js/perception-films-data.js' });
   await page.evaluate(async () => {
     const panel = document.querySelector('.film-admin');
@@ -144,8 +146,8 @@ async function check(browser, mobile) {
     await page.getByRole('button', { name: '交换正反面' }).click();
     await page.waitForFunction(() => !document.querySelector('.fi-job .film-admin-check input').checked);
     await approval.check();
-    page.on('dialog', d => d.accept());
     await page.click('[data-confirm]');
+    await page.click('.blog-dialog [data-cf-yes]');
     await saved(2);
     const second = await page.evaluate(() => window.saves[1]);
     assert.equal(second.films.length, 1);
@@ -160,10 +162,12 @@ async function check(browser, mobile) {
     await checkFit('batch-pages');
     await page.evaluate(() => { window.conflict = true; });
     await page.click('[data-confirm]');
+    await page.click('.blog-dialog [data-cf-yes]');
     await page.getByText(/仓库已更新，请重新加载/).waitFor();
     assert.equal(await page.evaluate(() => window.saves.length), 2);
     await page.evaluate(() => { window.conflict = false; });
     await page.click('#filmAdminSave');
+    await page.click('.blog-dialog [data-cf-yes]');
     await saved(3);
     const batch = await page.evaluate(() => window.saves[2]);
     assert.deepEqual(batch.films.map(f => f.title), ['降临', '盗梦空间', '星际穿越']);
@@ -179,6 +183,7 @@ async function check(browser, mobile) {
     await page.click('[data-research]');
     await page.locator('[data-faces] img[src^="blob:"]').nth(1).waitFor();
     await page.click('#filmAdminSave');
+    await page.click('.blog-dialog [data-cf-yes]');
     await saved(4);
     const last = await page.evaluate(() => window.saves[3]);
     assert.equal(last.files.length, 2);

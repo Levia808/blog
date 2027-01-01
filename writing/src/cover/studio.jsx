@@ -16,6 +16,9 @@ import Canvas from './canvas.jsx'
 import LayerMenu from './layer-menu.jsx'
 import Inspector, { NumberField } from './inspector.jsx'
 import { contrast, proof, download, inspect } from './proof.js'
+import { useConfirm } from './confirm.jsx'
+import { LogOut, Trash2, LayoutTemplate, Save, Check } from 'lucide'
+import { Icon } from '../icon.jsx'
 
 const devices = { 桌面: [1440, 900], 平板: [980, 720], 手机: [390, 844] }
 const labels = { base: '基础', tablet: '平板', mobile: '手机' }
@@ -88,6 +91,8 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
     sceneRef = useRef(),
     space = useRef(false),
     pt = useRef()
+  const { ask, modal, overlay, dismiss, notifySaving } = useConfirm()
+  const dock = useRef()
   const {
     cover,
     selection,
@@ -101,7 +106,7 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
     save,
     upload,
     session,
-  } = useCopy(data, bridge, close)
+  } = useCopy(data, bridge, close, ask)
   function undo(redo = false) {
     setCompose(false)
     restore(redo)
@@ -345,6 +350,7 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
   useEffect(() => {
     const keydown = (e) => {
       if (
+        modal ||
         !dialog.current?.open ||
         document.querySelector('.server-media-dialog[open]') ||
         e.isComposing ||
@@ -423,16 +429,109 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
       return {}
     }
   })
-  function saveTemplate() {
-    const name = prompt('模板名称 · 不保存文案和媒体')?.trim()
-    if (!name || (Object.hasOwn(templates, name) && !confirm('覆盖同名模板？'))) return
-    const values = { ...templates, [name]: template(design) }
-    try {
-      localStorage.setItem(templateKey, JSON.stringify(values))
-      presets(values)
-    } catch {
-      say('模板保存失败')
+  async function saveTemplate(e) {
+    const source = e.currentTarget
+    let value = ''
+    while (session.alive) {
+      const name = await ask(
+        {
+          kind: 'template',
+          title: '保存为模板',
+          detail: ['仅保留图层样式与排版，不包含文案和媒体。'],
+          input: true,
+          value,
+          accept: '保存模板',
+        },
+        source,
+      )
+      if (!name || !session.alive) return
+      if (Object.hasOwn(templates, name)) {
+        const result = await ask(
+          {
+            kind: 'overwrite',
+            title: '覆盖同名模板？',
+            detail: ['将替换「' + name + '」的样式与排版。'],
+            danger: true,
+            back: true,
+            accept: '覆盖模板',
+            cancel: '返回修改',
+          },
+          source,
+        )
+        if (result === 'back') {
+          value = name
+          continue
+        }
+        if (!result || !session.alive) return
+      }
+      const values = { ...templates, [name]: template(design) }
+      try {
+        localStorage.setItem(templateKey, JSON.stringify(values))
+        presets(values)
+        ask({ kind: 'template', message: '模板已保存到本机' }, source)
+      } catch {
+        say('模板保存失败')
+      }
+      return
     }
+  }
+  async function clearLayers(e) {
+    const source = e.currentTarget
+    if (
+      !(await ask(
+        {
+          kind: 'clear',
+          title: '清除封面设计？',
+          danger: true,
+          detail: ['将重置所有图层和排版，保留原图和正文。', '应用前可以撤销。'],
+          accept: '清除设计',
+        },
+        source,
+      ))
+    )
+      return
+    replace(original(data))
+    ask({ kind: 'clear', message: '已恢复初始布局，可撤销' }, source)
+  }
+  function saveLocal(e) {
+    if (session.ready && session.alive) notifySaving(e.currentTarget, save())
+  }
+  async function applyFromDock(e) {
+    if (
+      await ask(
+        {
+          kind: 'apply',
+          title: '应用封面？',
+          detail: [
+            fullscreen ? '将当前设计应用到文章。' : '将应用当前设计，并切换到全屏卡片。',
+            '文章仍需单独保存或发布。',
+          ],
+          accept: '确认应用',
+          cancel: '再检查一下',
+        },
+        e.currentTarget,
+      )
+    )
+      finish(true)
+  }
+  async function leave(e) {
+    const source = e?.currentTarget || dock.current.firstElementChild
+    if (
+      (session.restored || session.past.length || source.closest('.cv-dock')) &&
+      !(await ask(
+        {
+          kind: 'leave',
+          title: '退出封面编辑？',
+          detail: ['退出将丢弃未应用的修改和本机封面副本。', '文章内容不受影响。'],
+          danger: true,
+          accept: '放弃修改',
+          cancel: '继续编辑',
+        },
+        source,
+      ))
+    )
+      return
+    finish()
   }
   function copyTo(dest) {
     const overrides = { ...design.overrides }
@@ -463,7 +562,7 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
       setCompose(false)
       return
     }
-    finish()
+    leave()
   }
   const current = peek ? 'still' : mode
 
@@ -495,22 +594,23 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
       data-scheme={bridge.dark() ? 'dark' : 'light'}
       onCancel={(e) => {
         e.preventDefault()
-        cancel()
+        if (modal) dismiss(null)
+        else cancel()
       }}
       onBlur={end}
       onDrop={(e) => {
         e.preventDefault()
-        receive(e.dataTransfer.files[0])
+        if (!modal) receive(e.dataTransfer.files[0])
       }}
       onDragOver={(e) => e.preventDefault()}
       onPaste={(e) => {
-        if (e.clipboardData.files.length) {
+        if (!modal && e.clipboardData.files.length) {
           e.preventDefault()
           receive(e.clipboardData.files[0])
         }
       }}
     >
-      <header>
+      <header inert={!!modal}>
         <Tool name="返回" onClick={cancel} />
         <strong title={data.title}>{data.title || '未命名文章'}</strong>
         <small role="status">{status}</small>
@@ -545,12 +645,12 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
             open('')
           }}
         />
-        <button onClick={() => finish()}>取消</button>
+        <button onClick={leave}>取消</button>
         <button className="cv-primary" onClick={() => finish(true)}>
           {fullscreen ? '应用' : '应用并切换全屏'}
         </button>
       </header>
-      <aside className="cv-left">
+      <aside inert={!!modal} className="cv-left">
         <div className="cv-row">
           <b>图层</b>
           <Tool
@@ -789,8 +889,9 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
           </div>
         </details>
       </aside>
+      {overlay}
       <div className="cv-work">
-        <div className="cv-tools">
+        <div inert={!!modal} className="cv-tools">
           <Tool
             name="图层"
             className="cv-drawer"
@@ -855,7 +956,7 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
             }}
           />
         </div>
-        <div className="cv-views" onPointerDown={() => open('')}>
+        <div inert={!!modal} className="cv-views" onPointerDown={() => open('')}>
           <Canvas
             {...{
               view,
@@ -893,6 +994,20 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
             />
           )}
         </div>
+        <div className="cv-dock" ref={dock} role="group" aria-label="封面操作">
+          {[
+            ['leave', '退出编辑', LogOut, leave],
+            ['clear', '清除设计', Trash2, clearLayers],
+            ['template', '存为模板', LayoutTemplate, saveTemplate],
+            ['save', '保存草稿', Save, saveLocal],
+            ['apply', '应用封面', Check, applyFromDock],
+          ].map(([id, label, glyph, run]) => (
+            <button key={id} data-cv-origin={id} onClick={run} disabled={modal?.kind === 'restore'}>
+              <Icon glyph={glyph} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
         <footer>
           <span ref={pt} />
           <span>
@@ -905,7 +1020,7 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
           </span>
         </footer>
       </div>
-      <aside className="cv-right">
+      <aside inert={!!modal} className="cv-right">
         {others.length > 0 && (
           <details>
             <summary>对齐与分布</summary>

@@ -2,7 +2,8 @@
   'use strict';
   var region;
   var timer;
-  window.showMobileToast = function (message) {
+  window.showMobileToast = function (message, type) {
+    if (window.BlogDialog) return window.BlogDialog.toast(message, type);
     if (!region) {
       region = document.createElement('div');
       region.className = 'mobile-toast-region';

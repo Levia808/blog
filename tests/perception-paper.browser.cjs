@@ -69,6 +69,8 @@ const config = {
       return req.url().startsWith(origin + '/') ? route.continue() : route.abort();
     });
     await page.goto(url);
+    await page.addStyleTag({url:'/css/blog-dialog.css'});
+    await page.addScriptTag({url:'/js/blog-dialog.js'});
     await page.addScriptTag({ url: '/js/perception-films-data.js' });
     await page.evaluate(
       async ({ data, token }) => {
@@ -131,13 +133,14 @@ const config = {
     assert.equal(await seed(), old);
     assert.equal(previews, 2);
     assert.equal(full, 0);
-    page.on('dialog', dialog=>dialog.accept());
     await page.click('#filmAdminSave');
+    await page.click('.blog-dialog [data-cf-yes]');
     await page.waitForSelector('#filmAdminError:not([hidden])');
     assert.match(await page.textContent('#filmAdminError'), /模拟缓存失败/);
     assert.deepEqual(await page.evaluate(() => Object.keys(files)), []);
     fail = false;
     await page.click('#filmAdminSave');
+    await page.click('.blog-dialog [data-cf-yes]');
     await page.waitForFunction(() => !!window.saved);
     const film = await page.evaluate(() => saved.films[2]);
     assert.equal(film.cover, film.collectionPoster.source);

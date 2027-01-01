@@ -302,17 +302,10 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
   const entryError = $('entry-error'), close = $('entry-close');
   let detailVersion = 0, selectedEntry;
 
-  let deleteTimer, armedAt;
-  function setConfirmation(armed, busy=false) {
-    clearTimeout(deleteTimer);
-    remove.toggleAttribute('data-armed',armed);
-    remove.querySelector('span').textContent = busy ? 'Deleting…' : armed ? 'Confirm delete' : 'Delete';
+  function setDeleting(busy) {
+    remove.querySelector('span').textContent = busy ? 'Deleting…' : 'Delete';
     remove.disabled = close.disabled = busy;
     entryError.textContent = '';
-    if (armed && !busy) {
-      armedAt = performance.now();
-      deleteTimer = setTimeout(()=>setConfirmation(false),5000);
-    }
   }
   remove.onkeydown = event => {
     if (event.repeat && event.key==='Enter') event.preventDefault();
@@ -320,10 +313,13 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
   remove.onclick = async () => {
     const entry = selectedEntry, request = generation;
     if (!entry || remove.disabled || !detail.classList.contains('expanded')) return;
-    if (!remove.hasAttribute('data-armed')) return setConfirmation(true);
-    // Ignore a double tap while the same button is changing its label.
-    if (performance.now()-armedAt < 300) return;
-    setConfirmation(true,true);
+    const confirmed = await window.BlogDialog.confirm({
+      title:entry.source==='note' ? 'Delete note?' : 'Delete check-in?',
+      message:'This entry and its attachments will be removed.',
+      confirmText:'Delete', cancelText:'Cancel', danger:true, source:remove
+    });
+    if (!confirmed || entry!==selectedEntry || request!==generation || !detail.open) return;
+    setDeleting(true);
     try {
       if (entry.source==='note') {
         const result = await window.blogSupabase.rpc('habit_remove_note',{p_id:entry.id});
@@ -345,7 +341,7 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
       if (request===generation) closeDetail(false,entry.source==='note');
     } catch {
       if (request!==generation) return;
-      setConfirmation(false);
+      setDeleting(false);
       entryError.textContent = entry.undo && $('habit-status').textContent || '无法确认删除结果，请刷新后查看。';
       remove.focus({preventScroll:true});
     }
@@ -358,7 +354,7 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
       if (version!==detailVersion) return;
       selectedEntry = null;
       detail.close();
-      setConfirmation(false);
+      setDeleting(false);
       remove.hidden = true;
       detail.classList.remove('closing');
       detailMedia.replaceChildren();
@@ -375,7 +371,7 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
     ++detailVersion;
     selectedEntry = (entry.source==='note' || entry.undo) ? entry : null;
     remove.hidden = !selectedEntry;
-    setConfirmation(false);
+    setDeleting(false);
     const from = button.getBoundingClientRect();
     $('entry-title').textContent=entry.name || '';
     $('entry-time').dateTime=entry.created_at;
@@ -401,13 +397,10 @@ function habitTimeline({dateKey, midnight, arrive, reset, checkins, closeQuick})
   detail.oncancel=event=>{
     event.preventDefault();
     if (remove.disabled) return;
-    if (!remove.hasAttribute('data-armed')) return closeDetail();
-    setConfirmation(false);
-    remove.focus({preventScroll:true});
+    closeDetail();
   };
   detail.onclick=event=>{
     if (remove.disabled || remove.contains(event.target)) return;
-    if (remove.hasAttribute('data-armed')) setConfirmation(false);
     if (event.target!==detail) return;
     const rect=detail.getBoundingClientRect();
     if (event.clientX>=rect.left && event.clientX<=rect.right && event.clientY>=rect.top && event.clientY<=rect.bottom) return;

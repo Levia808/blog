@@ -14,7 +14,7 @@ const origin = 'http://127.0.0.1:1313';
   const config = {
     directory,
     origin,
-    catalog: path.resolve('data/perception-films.json'),
+    catalog: require.resolve('../music-api/journal/test/film-catalog.json'),
     preview: randomBytes(32).toString('hex'),
     sources: [],
     images: [],
@@ -74,8 +74,9 @@ const origin = 'http://127.0.0.1:1313';
     await p.waitForTimeout(300);
     assert(draft().doc.blocks[0].body.includes('富文本检查'));
     await button('模板与历史');
-    p.once('dialog', (d) => d.accept('结构测试'));
     await button('存为模板');
+    await p.fill('.blog-dialog input', '结构测试')
+    await p.click('.blog-dialog [data-cf-yes]')
     await p.getByText('结构测试 · v1').waitFor();
     assert(!JSON.stringify(service.store.all('template')).includes('Interstellar'));
     await button('创建关键快照');

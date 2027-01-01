@@ -26,6 +26,10 @@ assert.equal(new URL(origin).hostname,'127.0.0.1');
       assert(b.x>=9 && b.y>=9 && b.x+b.width<=width-9 && b.y+b.height<=height-9,JSON.stringify(b));
       return b;
     };
+    // Hugo's local player controls otherwise cover the note's drop position.
+    await page.addInitScript(()=>addEventListener('DOMContentLoaded',()=>{
+      document.querySelector('#fpTuning')?.removeAttribute('open');
+    }));
     await page.goto(origin+'/archives/?notes=preview');
     await page.waitForTimeout(450);
     for(const [x,y] of [[1,1],[1149,1],[1149,749],[1,749]]){
@@ -49,7 +53,7 @@ assert.equal(new URL(origin).hostname,'127.0.0.1');
     await page.waitForTimeout(290);
     assert((await within(main)).x>720);
     assert.equal(await main.locator('.panel').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(255, 255, 255, 0.4)');
-    await page.mouse.click(20,30);
+    await page.mouse.click(220,300);
     await main.waitFor({state:'hidden'});
     await page.emulateMedia({reducedMotion:'reduce'});
     await rc(550,330);
@@ -110,8 +114,8 @@ assert.equal(new URL(origin).hostname,'127.0.0.1');
     await page.goto(origin+'/archives/?notes=preview');
     await sheet.waitFor();
     await rc(845,330);
-    page.once('dialog',d=>d.accept());
     await command('删除便利贴').click();
+    await page.click('.blog-dialog [data-cf-yes]')
     await sheet.waitFor({state:'detached'});
     await page.reload();
     assert.equal(await sheet.count(),0);

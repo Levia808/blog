@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  {{ partial "dialog-assets.html" . }}
   <title>{{ .Title }} · Film Journal · {{ site.Title }}</title>
   <meta name="description" content="{{ .Description }}">
   {{ if .Params.proof }}<meta name="robots" content="noindex,nofollow">{{ else }}<link rel="canonical" href="{{ .Permalink }}">{{ end }}

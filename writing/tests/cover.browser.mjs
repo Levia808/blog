@@ -100,6 +100,7 @@ async function run(browser) {
   const save = async () => {
     await btn('应用').click()
     await btn('保存更新').click()
+    await p.locator('.cv-clear-host[open] button[type=submit]').click()
     await p.locator('.wa-top output').filter({ hasText: 'GitHub 提交成功' }).waitFor()
     return git.readFile(git.file)
   }
