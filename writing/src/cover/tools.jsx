@@ -1,6 +1,7 @@
 import React from 'react'
 import { Icon, Button } from '../icon.jsx'
 import {
+  Ellipsis,
   Contrast,
   Magnet,
   ArrowLeft,
@@ -87,6 +88,7 @@ import {
   Tags,
 } from 'lucide'
 const icons = {
+  更多操作: Ellipsis,
   对比: Contrast,
   吸附: Magnet,
   返回: ArrowLeft,

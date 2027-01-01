@@ -50,6 +50,7 @@ export default function Canvas(props) {
     return [(e.clientX - r.left) / w, (e.clientY - r.top) / h]
   }
   function drag(e, move, finish) {
+    if (e.button !== 0) return
     e.stopPropagation()
     e.preventDefault()
     const el = e.currentTarget
@@ -163,6 +164,7 @@ export default function Canvas(props) {
     proxy.onpointerup = proxy.onpointercancel = proxy.onlostpointercapture = stop
   }
   function adjust(e, zoom) {
+    if (!zoom && e.button !== 0) return
     const l = item
     const el = sceneRef.current?.querySelector('[data-layer="' + l.id + '"]')
     const m = el?.querySelector('img')
@@ -390,7 +392,7 @@ export default function Canvas(props) {
             : '')
       }}
       onPointerDownCapture={(e) => {
-        if (!editing) return
+        if (!editing || e.button === 2) return
         stage.current.focus({ preventScroll: true })
         if (!props.space.current && e.button !== 1) return
         e.stopPropagation()

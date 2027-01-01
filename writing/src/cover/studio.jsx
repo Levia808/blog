@@ -13,6 +13,7 @@ import {
 import { original, change, fieldsFor, element, uid, template, magazine, prune } from './design.js'
 import { useCopy } from './history.js'
 import Canvas from './canvas.jsx'
+import LayerMenu from './layer-menu.jsx'
 import Inspector, { NumberField } from './inspector.jsx'
 import { contrast, proof, download, inspect } from './proof.js'
 
@@ -128,9 +129,32 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
         : design,
     [raw, design, item, key],
   )
-  const others = layers.filter(
-    (l) => selection.includes(l.id) && l.id !== 'background' && !l.locked,
-  )
+  const [menu, setMenu] = useState(null)
+  const selected = layers.filter((l) => selection.includes(l.id))
+  const others = selected.filter((l) => l.id !== 'background' && !l.locked)
+  function editText() {
+    focus((n) => n + 1)
+    open('right')
+  }
+  function context(e) {
+    if (current !== 'edit') return
+    const row = e.target.closest('[data-layer-row]')
+    const stage = e.target.closest('.cv-stage')
+    if (!row && !stage) return
+    e.preventDefault()
+    e.stopPropagation()
+    const id = row?.dataset.layerRow || e.target.closest('[data-id]')?.dataset.id
+    if (id && !selection.includes(id)) select([id])
+    if (!id && !selected.length) select(['background'])
+    const trigger = row?.querySelector('button') || stage
+    const rect = trigger.getBoundingClientRect()
+    const keyboard = !e.clientX && !e.clientY && e.button !== 2
+    setMenu({
+      trigger,
+      x: keyboard ? rect.left + 12 : e.clientX,
+      y: keyboard ? rect.top + 12 : e.clientY,
+    })
+  }
   const multiple = others.length > 1
   function select(ids, group = true) {
     const groups = group
@@ -323,7 +347,20 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
         save()
         return
       }
+      if (menu) {
+        if ((mod && k === 'd') || k === 'delete' || k === 'backspace') {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          if (others.length === selected.length) {
+            if (k === 'd') duplicate()
+            else remove()
+          }
+          setMenu(null)
+        }
+        return
+      }
       if (e.target.closest('input,textarea,select,[contenteditable]')) return
+      if (k === 'contextmenu' || (k === 'f10' && e.shiftKey)) return context(e)
       if (mod && k === 'z') undo(e.shiftKey)
       else if (mod && k === 'd') duplicate()
       else if (k === 'delete' || k === 'backspace') remove()
@@ -441,6 +478,7 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
       ref={dialog}
       aria-label="全屏封面编辑器"
       className="cv-studio"
+      onContextMenu={context}
       data-drawer={drawer}
       data-scheme={bridge.dark() ? 'dark' : 'light'}
       onCancel={(e) => {
@@ -503,6 +541,17 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
       <aside className="cv-left">
         <div className="cv-row">
           <b>图层</b>
+          <Tool
+            name="更多操作"
+            aria-haspopup="menu"
+            aria-expanded={!!menu}
+            disabled={!selected.length || current !== 'edit'}
+            onClick={(e) => {
+              const trigger = e.currentTarget
+              const r = trigger.getBoundingClientRect()
+              setMenu({ trigger, x: r.left, y: r.bottom })
+            }}
+          />
           <Tool name="复制" disabled={!others.length} onClick={duplicate} />
           <Tool name="删除" disabled={!others.length} onClick={remove} />
         </div>
@@ -511,6 +560,7 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
             <div
               key={l.id}
               className="cv-row"
+              data-layer-row={l.id}
               data-selected={selection.includes(l.id)}
               draggable={l.id !== 'background'}
               onDragStart={(e) => e.dataTransfer.setData('text/levia', l.id)}
@@ -822,10 +872,7 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
             }}
             design={display}
             mode={current}
-            editText={() => {
-              focus((n) => n + 1)
-              open('right')
-            }}
+            editText={editText}
           />
           {current === 'compare' && (
             <Comparison
@@ -902,6 +949,32 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
           <p>在画板或图层列表选择元素。按住 Shift 多选。</p>
         )}
       </aside>
+      {menu && selected.length > 0 && (
+        <LayerMenu
+          anchor={menu}
+          dismiss={setMenu}
+          {...{
+            selected,
+            layers,
+            patch,
+            duplicate,
+            remove,
+            order,
+            group,
+            align,
+            editText,
+            compose,
+          }}
+          crop={() => {
+            setCompose(!compose)
+            open('right')
+          }}
+          properties={() => {
+            open('right')
+            dialog.current.querySelector('.cv-right').scrollTop = 0
+          }}
+        />
+      )}
     </dialog>
   )
 }

@@ -681,3 +681,75 @@ dialog.cv-studio {
   background: var(--ink);
   border-color: var(--ink);
 }
+
+.cv-studio .cv-context {
+  position: fixed;
+  z-index: 4000;
+  visibility: hidden;
+  inset: 0 auto auto 0;
+  width: min(234px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px #0002, 0 2px 5px #0001;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+.cv-context strong {
+  display: block;
+  margin: 4px 9px 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--sub);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cv-studio .cv-context button:has(svg) {
+  border: 0;
+  min-height: 35px;
+  padding: 6px;
+  border-radius: 5px;
+  outline-offset: -2px;
+}
+.cv-studio .cv-context > button:has(svg) {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding-inline: 10px;
+}
+.cv-context .cv-row {
+  gap: 2px;
+  padding-block: 3px;
+  border-block: 1px solid var(--line);
+  margin-block: 3px;
+}
+.cv-context .cv-row button {
+  flex: 1;
+}
+.cv-context hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 6px;
+}
+.cv-context kbd {
+  margin-left: auto;
+  font: 12px system-ui;
+  color: var(--sub);
+}
+.cv-studio .cv-context > button.cv-remove:has(svg) {
+  color: #b62b24;
+}
+.cv-studio[data-scheme='dark'] .cv-context > button.cv-remove:has(svg) {
+  color: #ff938b;
+}
+@media (pointer: coarse) {
+  .cv-studio .cv-context button:has(svg) {
+    min-height: 44px;
+  }
+}

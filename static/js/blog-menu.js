@@ -261,6 +261,8 @@
     place(main,point(x,y),keyboard);
   }
   function intercept(event) {
+    // The modal owns layer actions. Leave native editing menus available in its text fields.
+    if (event.target.closest?.('dialog.cv-studio[open] :is(.cv-stage,.cv-stack,.cv-context,input,textarea,[contenteditable])')) return;
     event.preventDefault();
     event.stopPropagation();
 
