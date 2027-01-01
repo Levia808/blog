@@ -4,16 +4,28 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { homeLayout } from './cover/frame.jsx'
 const Entry = React.lazy(() => import('./cover/entry.jsx'))
-function Cover({ data, set, bridge, visible }) {
+function Cover({ data, set, bridge, visible, quickCover, launchCover }) {
   const root = useRef()
   useEffect(() => {
     const fp = root.current.querySelector('.fp-root')
     return () => fp?.fontObserver?.disconnect()
   }, [])
   const Font = window.FontPreviewWidget.Control
-  const [layout, setLayout] = useState({style:GLOBAL_CARD,css:[],estimate:true})
-  useEffect(() => { if (visible) homeLayout(true).then(setLayout) }, [visible])
-  const style = data.card_style && data.card_style !== 'inherit' ? data.card_style : layout.style
+  const [layout, setLayout] = useState(null)
+  useEffect(() => {
+    if (!visible) {
+      setLayout(null)
+      return
+    }
+    let current = true
+    homeLayout(true).then((result) => {
+      if (current) setLayout(result)
+    })
+    return () => {
+      current = false
+    }
+  }, [visible])
+  const style = data.card_style && data.card_style !== 'inherit' ? data.card_style : layout?.style ?? GLOBAL_CARD
   const large = ['fullscreen', 'feature'].includes(style)
   const image = data.cover?.image || (large ? data.background : null)
   const movie = large && data.cover?.video
@@ -144,8 +156,14 @@ function Cover({ data, set, bridge, visible }) {
   }
   return (
     <div ref={root} className="wa-cover">
+      {visible && (
+        <React.Suspense fallback={<p role="status">正在加载封面编辑器…</p>}>
+          {layout ? (
+            <Entry {...{ data, bridge, set, layout, quickCover, launchCover }} fullscreen={style === 'fullscreen'} />
+          ) : <p role="status">正在读取首页样式…</p>}
+        </React.Suspense>
+      )}
       {asset('background', '文章顶部底图')}
-      {visible && style === 'fullscreen' && <React.Suspense><Entry {...{data,bridge,set,layout}} /></React.Suspense>}
       <div hidden={style === 'fullscreen' && !!data.cover?.design?.enabled} style={{display: style === 'fullscreen' && data.cover?.design?.enabled ? 'none' : 'contents'}}>
       {asset('image', '卡片封面图片')}
       <details open={large}>
@@ -266,7 +284,7 @@ function Tags({ value = [], name, onChange }) {
     </div>
   )
 }
-export function Panel({ section, open, data, set, bridge }) {
+export function Panel({ section, open, data, set, bridge, quickCover, launchCover }) {
   const names = ['基础信息', '卡片设计', '封面与标题', '发布管理']
   const [seen, visit] = useState(false)
   useEffect(() => {
@@ -336,7 +354,7 @@ export function Panel({ section, open, data, set, bridge }) {
         <button onClick={() => open(2)}>编辑封面与标题 →</button>
       </section>
       <section hidden={section !== 2}>
-        {seen && <Cover visible={section === 2} {...{ data, set, bridge }} />}
+        {seen && <Cover visible={section === 2} {...{ data, set, bridge, quickCover, launchCover }} />}
       </section>
       <section hidden={section !== 3}>
         <label className="wa-toggle">

@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ListTree,
   Settings2,
+  LayoutTemplate,
   Images,
   Sun,
   Moon,
@@ -34,7 +35,8 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
   const [dark, theme] = useState(preference),
     [focus, concentrate] = useState(false),
     [raw, mode] = useState(false)
-  const [section, open] = useState(-1),
+  const [section, setSection] = useState(-1),
+    [quickCover, launchCover] = useState(false),
     [seen, visit] = useState(false)
   const [toc, toggle] = useState(null),
     [rows, outline] = useState([]),
@@ -52,6 +54,10 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
   }, [ready])
   const kind = data.draft ? '草稿' : data.archived ? '归档' : '公开'
   const wide = section >= 0
+  const open = (index) => {
+    launchCover(false)
+    setSection(index)
+  }
   const set = (key, value) => {
     if (bridge.closed) return
     bridge.draftSaved = false
@@ -379,9 +385,23 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
           {kind}
           {status && ' · ' + status}
         </output>
-        <div className="wa-right">
+        <div className="wa-right" data-draft={!!data.draft}>
           {!focus && (
             <>
+              <Button
+                glyph={LayoutTemplate}
+                name="封面编辑器"
+                className="wa-cover-shortcut"
+                aria-haspopup="dialog"
+                aria-busy={quickCover}
+                onClick={() => {
+                  toggle(null)
+                  setSection(2)
+                  launchCover(true)
+                }}
+              >
+                <span>封面<span>编辑器</span></span>
+              </Button>
               <Button glyph={ImagePlus} name="上传图片" onClick={() => file.current.click()} />
               <input
                 hidden
@@ -474,7 +494,7 @@ export function Workspace({ post, initialData, initialFiles = [], schema, onSave
       </main>
       {seen && (
         <Suspense fallback={null}>
-          <Panel {...{ section, open, data, set, bridge }} />
+          <Panel {...{ section, open, data, set, bridge, quickCover, launchCover }} />
         </Suspense>
       )}
       <div className="wa-feedback" role="status">

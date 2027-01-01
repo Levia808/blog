@@ -82,7 +82,7 @@ function Media({ type, source, set, upload, bridge, say }) {
     </div>
   )
 }
-export default function Studio({ data, bridge, layout, close }) {
+export default function Studio({ data, bridge, layout, close, fullscreen }) {
   const dialog = useRef(),
     sceneRef = useRef(),
     space = useRef(false),
@@ -497,7 +497,7 @@ export default function Studio({ data, bridge, layout, close }) {
         />
         <button onClick={() => finish()}>取消</button>
         <button className="cv-primary" onClick={() => finish(true)}>
-          应用
+          {fullscreen ? '应用' : '应用并切换全屏'}
         </button>
       </header>
       <aside className="cv-left">

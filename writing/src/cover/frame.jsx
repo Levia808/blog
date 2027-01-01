@@ -4,7 +4,7 @@ import { paint, scramble } from '../../../static/js/cover-render.js'
 let home
 export async function homeLayout(refresh = false) {
   if (refresh || !home)
-    home = fetch('/', { cache: 'no-store' })
+    home = fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
       .then(async (r) => {
         if (!r.ok) throw Error()
         const doc = new DOMParser().parseFromString(await r.text(), 'text/html')
