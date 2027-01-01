@@ -88,13 +88,25 @@ export default function Studio({ data, bridge, layout, close, fullscreen }) {
     sceneRef = useRef(),
     space = useRef(false),
     pt = useRef()
-  const { cover, set, status, say, finish, end, undo, save, upload, session } = useCopy(
-    data,
-    bridge,
-    close,
-  )
-  const [selection, choose] = useState(['heading']),
-    [view, setView] = useState([1440, 900]),
+  const {
+    cover,
+    selection,
+    choose,
+    set,
+    status,
+    say,
+    finish,
+    end,
+    undo: restore,
+    save,
+    upload,
+    session,
+  } = useCopy(data, bridge, close)
+  function undo(redo = false) {
+    setCompose(false)
+    restore(redo)
+  }
+  const [view, setView] = useState([1440, 900]),
     [zoom, setZoom] = useState(0),
     [pan, setPan] = useState([0, 0]),
     [mode, setMode] = useState('edit'),

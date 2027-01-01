@@ -4,6 +4,7 @@ import { validateDesign, resource } from '../../../static/js/cover-model.js'
 import { original } from './design.js'
 
 export function useCopy(data, bridge, close) {
+  const [selection, choose] = useState(['heading'])
   const [cover, render] = useState(() => ({
     ...data.cover,
     design: { ...(data.cover?.design || original(data)), enabled: true },
@@ -39,7 +40,7 @@ export function useCopy(data, bridge, close) {
     if (typeof next === 'function') next = next(s.value)
     if (next === s.value) return
     if (!batch || s.batch !== batch) {
-      s.past.push(s.value)
+      s.past.push({ cover: s.value, selection })
       if (s.past.length > 150) s.past.shift()
     }
     s.batch = batch
@@ -58,8 +59,10 @@ export function useCopy(data, bridge, close) {
     end()
     const [from, to] = redo ? [s.future, s.past] : [s.past, s.future]
     if (!from.length) return
-    to.push(s.value)
-    commit(from.pop())
+    to.push({ cover: s.value, selection })
+    const previous = from.pop()
+    choose(previous.selection)
+    commit(previous.cover)
   }
   function referenced() {
     const json = JSON.stringify(s.value)
@@ -84,7 +87,10 @@ export function useCopy(data, bridge, close) {
     if (!s.alive || !s.ready) return
     if (apply) {
       const c = s.value
-      if (!validateDesign(c.design, true) || [c.image, c.video].some((u) => u && !resource(u, true)))
+      if (
+        !validateDesign(c.design, true) ||
+        [c.image, c.video].some((u) => u && !resource(u, true))
+      )
         return say('检查图层数值、字体或媒体地址')
       const used = referenced()
       for (const [url, item] of s.pending)
@@ -143,5 +149,5 @@ export function useCopy(data, bridge, close) {
     if (!url) say('请选择 25 MiB 内的图片或视频，不支持 SVG')
     return url
   }
-  return { cover, set, status, say, finish, end, undo, save, upload, session }
+  return { cover, selection, choose, set, status, say, finish, end, undo, save, upload, session }
 }

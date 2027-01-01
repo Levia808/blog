@@ -87,6 +87,13 @@ dialog.cv-studio {
   cursor: move;
   touch-action: none;
 }
+.cv-locked-outline {
+  position: absolute;
+  pointer-events: none;
+  outline: 1px dashed #4285ff;
+  outline-offset: -1px;
+}
+.cv-proxy[data-active='true'],
 .cv-proxy:hover {
   outline: 1px solid #4285ff;
 }

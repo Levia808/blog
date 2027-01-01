@@ -31,7 +31,7 @@ export default function Canvas(props) {
     plane = useRef(),
     current = useRef(),
     control = useRef(),
-    moving = useRef(false)
+    moving = useRef(null)
   const [[sw, sh], resize] = useState([1, 1])
   const scale = zoom || clamp(Math.min((sw - 56) / box.width, (sh - 56) / box.height), 0.1, 4)
   const w = box.width * scale,
@@ -107,7 +107,10 @@ export default function Canvas(props) {
     const hints = [...root.querySelectorAll('.cv-snap')]
     let dx = 0,
       dy = 0
-    moving.current = true
+    // A preview or undo can detach the captured node before pointerup.
+    const cancel = () => stop({ pointerId: e.pointerId, type: 'pointercancel' })
+    moving.current = { proxy, cancel }
+    window.addEventListener('blur', cancel)
     const snapDelta = (delta, i, alt) => {
       const hit =
         guides.magnet &&
@@ -141,7 +144,8 @@ export default function Canvas(props) {
         proxy.onlostpointercapture =
         proxy.onpointercancel =
           null
-      moving.current = false
+      window.removeEventListener('blur', cancel)
+      moving.current = null
       for (const n of targets) {
         n.proxy.style.translate = ''
         n.el.style.translate = ''
@@ -155,7 +159,7 @@ export default function Canvas(props) {
             { x: clamp(l.x + dx / w, -4, 5), y: clamp(l.y + dy / h, -4, 5) },
           ]),
         )
-        flushSync(() => patch(edits))
+        flushSync(() => p.patch(edits))
       }
       control.current?.updateRect()
     }
@@ -232,6 +236,7 @@ export default function Canvas(props) {
     const move = (control.current = new Moveable(parent, {
       container: parent,
       draggable: false,
+      passDragArea: true,
       resizable: true,
       checkResizableError: false,
       rotatable: true,
@@ -348,6 +353,7 @@ export default function Canvas(props) {
     stage.current.addEventListener('wheel', wheel, { passive: false })
     const host = stage.current
     return () => {
+      moving.current?.cancel()
       host.removeEventListener('wheel', wheel)
       move.destroy()
       marquee.destroy()
@@ -357,14 +363,22 @@ export default function Canvas(props) {
   useLayoutEffect(() => {
     const move = control.current
     if (!move) return
+    if (moving.current && !moving.current.proxy.isConnected) moving.current.cancel()
     const proxies = [...plane.current.querySelectorAll('.cv-proxy')]
     const targets = proxies.filter((el) => selection.includes(el.dataset.id))
     if (!move.isDragging() && !moving.current) {
-      move.snappable = !!guides.magnet
-      move.target = targets.length === 1 ? targets[0] : targets
-      move.elementGuidelines = proxies.filter((el) => !targets.includes(el))
-      move.verticalGuidelines = snap(w, 'x')
-      move.horizontalGuidelines = snap(h, 'y')
+      const previous = move.getTargets()
+      const changed =
+        previous.length !== targets.length || targets.some((t, i) => previous[i] !== t)
+      move.setState({
+        snappable: !!guides.magnet,
+        target: targets.length === 1 ? targets[0] : targets,
+        elementGuidelines: proxies.filter((el) => !targets.includes(el)),
+        verticalGuidelines: snap(w, 'x'),
+        horizontalGuidelines: snap(h, 'y'),
+      })
+      // Moveable batches property setters. Flush before measuring a different target.
+      if (changed) move.forceUpdate()
       move.updateRect()
     }
   }, [selection, box, mode, w, h, pan, edit, guides, layers])
@@ -415,7 +429,7 @@ export default function Canvas(props) {
           if (layer?.type === 'text') {
             select([id])
             props.editText()
-          } else {
+          } else if (!layer || layer.type === 'image') {
             select([layer?.type === 'image' ? id : 'background'])
             props.setCompose(!compose)
           }
@@ -446,7 +460,7 @@ export default function Canvas(props) {
           layers
             .filter(
               (l) =>
-                !l.locked &&
+                (!l.locked || selection.includes(l.id)) &&
                 !l.hidden &&
                 (l.type === 'text' ||
                   l.type === 'image' ||
@@ -459,7 +473,8 @@ export default function Canvas(props) {
               return (
                 <div
                   key={l.id}
-                  className="cv-proxy"
+                  className={l.locked ? 'cv-locked-outline' : 'cv-proxy'}
+                  data-active={selection.includes(l.id)}
                   data-id={l.id}
                   style={{
                     width: l.w ? w * l.w : (r.width || 0) * scale,
@@ -476,7 +491,7 @@ export default function Canvas(props) {
                       (l.angle || 0) +
                       'deg)',
                   }}
-                  onPointerDown={(e) => translate(e, l)}
+                  onPointerDown={l.locked ? undefined : (e) => translate(e, l)}
                 />
               )
             })}
